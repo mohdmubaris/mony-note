@@ -52,23 +52,49 @@ export function WaterButton({ d }: { d: AppData }) {
   )
 }
 
-/** Slim "water consumed" bar on Tracking (tap → water tracker) */
+/** Slim water row on Tracking: tiny animated glass · progress · quick "+" buttons (tap the row → tracker) */
 export function WaterBar({ d }: { d: AppData }) {
+  const { toast } = useUI()
   const logs = useWater()
   const w = waterSettings(d.settings)
+  const [splash, setSplash] = useState(0)
   if (!w.show) return null
   const drunk = total(todayLogs(logs))
   const pct = Math.min(1, drunk / w.goal)
+  const add = async (ml: number, e: React.MouseEvent) => {
+    e.stopPropagation()
+    await drink(ml)
+    setSplash((x) => x + 1)
+    if ('vibrate' in navigator) navigator.vibrate?.(10)
+    if (drunk < w.goal && drunk + ml >= w.goal) toast('Daily water goal reached! 🎉', '💧')
+  }
   return (
-    <motion.button type="button" className="wbar" onClick={openWater} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} aria-label="Open water tracker">
-      <span className="wbar-ico">💧</span>
-      <span className="wbar-track">
-        <motion.i initial={{ width: 0 }} animate={{ width: `${pct * 100}%` }} transition={{ type: 'spring', stiffness: 80, damping: 18 }} />
+    <motion.div className="wbar" role="button" tabIndex={0} onClick={openWater} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} aria-label="Open water tracker">
+      <span className="wbar-glass">
+        <Glass pct={pct} size={20} />
+        <AnimatePresence>
+          {splash > 0 && (
+            <motion.span key={splash} className="wbar-drop" initial={{ opacity: 1, y: -14, scale: 0.7 }} animate={{ opacity: 0, y: 4, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: 'easeIn' }}>
+              💧
+            </motion.span>
+          )}
+        </AnimatePresence>
       </span>
-      <span className="wbar-txt">
-        {fmtWater(drunk, w.unit)} / {fmtWater(w.goal, w.unit)}
+      <span className="wbar-mid">
+        <span className="wbar-txt">
+          <b>{fmtWater(drunk, w.unit)}</b> / {fmtWater(w.goal, w.unit)}
+          {pct >= 1 && ' 🎉'}
+        </span>
+        <span className="wbar-track">
+          <motion.i initial={{ width: 0 }} animate={{ width: `${pct * 100}%` }} transition={{ type: 'spring', stiffness: 80, damping: 18 }} />
+        </span>
       </span>
-    </motion.button>
+      {w.sizes.slice(0, 2).map((ml) => (
+        <motion.button key={ml} type="button" whileTap={{ scale: 0.85 }} className="wbar-add" onClick={(e) => add(ml, e)} aria-label={`Add ${fmtWater(ml, w.unit)}`}>
+          +{fmtWater(ml, w.unit, true)}
+        </motion.button>
+      ))}
+    </motion.div>
   )
 }
 
