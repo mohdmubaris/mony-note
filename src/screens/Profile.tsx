@@ -6,6 +6,7 @@ import { confirmDialog, Row, Screen, Sheet } from '../components/ui'
 import { setSetting } from '../db'
 import { authConfigured, changePassword, deleteUser, passwordStrength, resendVerification, signOutUser, updateName, watchUser, type AppUser } from '../lib/auth'
 import { compressImage } from '../lib/ocr'
+import { deleteMyCloudData, onSyncStatus, syncNow, syncStatus, type SyncStatus } from '../lib/sync'
 import { useUI, type AppData } from '../store'
 import { Spinner } from './Auth'
 
@@ -37,6 +38,47 @@ export function Avatar({ profile, size = 64 }: { profile?: Profile; size?: numbe
     <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.38 }}>
       {initials || '🙂'}
     </span>
+  )
+}
+
+function ago(t: number) {
+  const s = Math.round((Date.now() - t) / 1000)
+  return s < 45 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : new Date(t).toLocaleDateString()
+}
+
+/** Sync with my other devices: status + "Sync now" */
+export function SyncRow() {
+  const { toast } = useUI()
+  const [s, setS] = useState<SyncStatus>(syncStatus)
+  const [, tick] = useState(0)
+  useEffect(() => onSyncStatus(setS), [])
+  useEffect(() => {
+    const t = setInterval(() => tick((x) => x + 1), 30000)
+    return () => clearInterval(t)
+  }, [])
+  const sub =
+    s.state === 'syncing'
+      ? 'Syncing…'
+      : s.state === 'offline'
+        ? 'Offline · changes will sync when you are back online'
+        : s.state === 'error'
+          ? 'Could not sync · tap to try again'
+          : s.state === 'off'
+            ? 'Starting…'
+            : `On · all your devices are up to date · ${s.at ? ago(s.at) : ''}`
+  return (
+    <Row
+      icon="repeat"
+      color={s.state === 'error' ? '#FF453A' : s.state === 'offline' ? '#FF9F0A' : '#0A84FF'}
+      title="Sync across devices"
+      sub={sub}
+      end={s.state === 'syncing' ? <Spinner size={16} /> : <span className="muted" style={{ fontSize: 13 }}>Sync now</span>}
+      onClick={async () => {
+        const n = await syncNow()
+        const st = syncStatus()
+        toast(st.state === 'synced' ? (n ? `Synced · ${n} update${n === 1 ? '' : 's'} from other devices` : 'Everything is up to date') : st.state === 'offline' ? 'You are offline' : 'Could not sync, try again', st.state === 'synced' ? '☁️' : '⚠️')
+      }}
+    />
   )
 }
 
@@ -163,6 +205,7 @@ export function ProfileScreen({ d }: { d: AppData }) {
       <div className="section-title sm">Account</div>
       {isAccount ? (
         <div className="list">
+          <SyncRow />
           {user && !user.verified && provider === 'password' && (
             <Row icon="mail" color="#FF9F0A" title="Verify your email" sub="Tap to resend the verification link" onClick={async () => (await resendVerification().catch(() => {}), toast('Verification email sent', '📧'))} />
           )}
@@ -174,8 +217,9 @@ export function ProfileScreen({ d }: { d: AppData }) {
             title="Delete account"
             danger
             onClick={async () => {
-              if (!(await confirmDialog({ title: 'Delete your account?', text: 'Your online account will be permanently deleted. Data on this device stays until you remove it in Data settings.', ok: 'Delete', danger: true }))) return
+              if (!(await confirmDialog({ title: 'Delete your account?', text: 'Your online account and everything synced or backed up online will be permanently deleted. Data on this device stays until you remove it in Data settings.', ok: 'Delete', danger: true }))) return
               try {
+                await deleteMyCloudData()
                 await deleteUser()
                 await setSetting('session', null)
               } catch (e) {

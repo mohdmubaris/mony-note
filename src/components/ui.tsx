@@ -24,6 +24,8 @@ export const useIsDesktop = () => useMedia('(min-width: 1024px)')
 export const useIsWide = () => useMedia('(min-width: 768px)')
 
 // ───────── Screen with collapsing large title ─────────
+const TAB_NAMES = new Set(['Tracking', 'Overview', 'Budgets', 'Friends', 'Shared', 'More'])
+
 export function Screen({
   title,
   subtitle,
@@ -46,8 +48,11 @@ export function Screen({
   const ref = useRef<HTMLDivElement>(null)
   const [scrolled, setScrolled] = useState(false)
   const { pop } = useUI()
+  // the main tabs don't repeat their name (the tab bar already shows where you are);
+  // a tab that shows something else (e.g. a chosen month) still says so
+  const quiet = !pushed && TAB_NAMES.has(title)
   return (
-    <div className={`screen${pushed ? ' pushed' : ''}`} ref={ref} onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 36)}>
+    <div className={`screen${pushed ? ' pushed' : ''}${quiet ? ' no-title' : ''}`} ref={ref} onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 36)}>
       <div className={`screen-inner${wide ? ' wide' : ''}`}>
         <div className={`hdr-bar${scrolled ? ' scrolled' : ''}`}>
           {back && (
@@ -56,13 +61,15 @@ export function Screen({
             </motion.button>
           )}
           {left}
-          <div className="small-title">{title}</div>
+          {!quiet && <div className="small-title">{title}</div>}
           <div className="spacer" />
           {right}
         </div>
-        <motion.h1 className="big-title" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}>
-          {title}
-        </motion.h1>
+        {!quiet && (
+          <motion.h1 className="big-title" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}>
+            {title}
+          </motion.h1>
+        )}
         {subtitle && <div className="subtitle">{subtitle}</div>}
         {children}
       </div>

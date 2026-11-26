@@ -98,9 +98,71 @@ export function reminderText(s: PersonSummary) {
     : `Hi ${s.person.name}, I haven't forgotten the ${amt}${due} I owe you. I'll pay you back soon — thank you for your help! 🙏`
 }
 
-/** Opens WhatsApp (if a phone number is saved) or the share sheet with a polite reminder */
-export async function sendReminder(s: PersonSummary) {
-  const text = reminderText(s)
+// ───────── shareable history ("statement") link ─────────
+/**
+ * The friend's statement travels INSIDE the link, after "#": that part of a link is never sent to
+ * any server, so nothing is uploaded. Anyone with the link can read it — like a screenshot.
+ */
+export interface Statement {
+  v: 1
+  /** from (me) · to (friend) */
+  f: string
+  t: string
+  c: string
+  /** balance from my side: + they owe me, − I owe them */
+  b: number
+  at: number
+  /** [yyyy-mm-dd, 'g' = I gave | 'r' = I got, amount, note?, due?] newest first */
+  e: [string, 'g' | 'r', number, string?, string?][]
+}
+
+const b64url = (u: Uint8Array) => {
+  let s = ''
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000))
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+const unb64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
+
+export const PUBLIC_SITE = (import.meta.env.VITE_PUBLIC_URL as string | undefined)?.replace(/\/$/, '') || 'https://mony-note.web.app'
+
+export async function statementLink(s: PersonSummary, debts: Debt[], myName: string) {
+  const list = debts
+    .filter((x) => x.personId === s.person.id)
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt)
+    .slice(0, 40)
+  const st: Statement = {
+    v: 1,
+    f: (myName || 'Your friend').slice(0, 40),
+    t: s.person.name.slice(0, 40),
+    c: getCurrency(),
+    b: s.balance,
+    at: Date.now(),
+    e: list.map((x) => {
+      const row: Statement['e'][number] = [x.date.slice(0, 10), x.kind === 'gave' ? 'g' : 'r', round(x.amount)]
+      if (x.note || x.dueDate) row.push((x.note ?? '').slice(0, 60))
+      if (x.dueDate) row.push(x.dueDate)
+      return row
+    }),
+  }
+  const gz = new Uint8Array(await new Response(new Blob([JSON.stringify(st)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer())
+  return `${PUBLIC_SITE}/#st=${b64url(gz)}`
+}
+
+export async function readStatement(hash: string): Promise<Statement | null> {
+  try {
+    const raw = hash.replace(/^#?st=/, '')
+    const text = await new Response(new Blob([unb64url(raw) as BlobPart]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
+    const st = JSON.parse(text) as Statement
+    return st?.v === 1 && Array.isArray(st.e) ? st : null
+  } catch {
+    return null
+  }
+}
+
+/** Opens WhatsApp (if a phone number is saved) or the share sheet, with a polite message + the history link */
+export async function sendReminder(s: PersonSummary, history?: { debts: Debt[]; myName: string }) {
+  let text = s.balance === 0 ? `Hi ${s.person.name}, here's our money history — we're all settled up 🤝` : reminderText(s)
+  if (history) text += `\n\n📄 Our history: ${await statementLink(s, history.debts, history.myName)}`
   const phone = s.person.phone?.replace(/[^\d]/g, '')
   if (phone && phone.length >= 7) {
     const url = `https://wa.me/${phone}?text=${encodeURIComponent(text)}`

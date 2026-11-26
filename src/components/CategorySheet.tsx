@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { db } from '../db'
 import { useUI } from '../store'
@@ -6,6 +7,30 @@ import type { Category } from '../types'
 import { Icon } from './Icon'
 import { IconLibrary } from './IconLibrary'
 import { ColorPick, confirmDialog, Sheet } from './ui'
+
+// handy categories people often add themselves
+const IDEAS: Record<'expense' | 'income', [string, string, string][]> = {
+  expense: [
+    ['Coffee', '☕', '#AC8E68'],
+    ['Gym', '🏋️', '#32D74B'],
+    ['Subscriptions', '📺', '#5E5CE6'],
+    ['Laundry', '🧺', '#64D2FF'],
+    ['Parking', '🅿️', '#0A84FF'],
+    ['Charity', '🤲', '#30D158'],
+    ['Kids', '🧸', '#FF9F0A'],
+    ['Haircut', '💈', '#FF375F'],
+    ['Taxi', '🚕', '#FFD60A'],
+    ['Gaming', '🎮', '#BF5AF2'],
+  ],
+  income: [
+    ['Bonus', '🎉', '#FFD60A'],
+    ['Side hustle', '🛠️', '#5E5CE6'],
+    ['Cashback', '💳', '#30D158'],
+    ['Interest', '🏦', '#0A84FF'],
+    ['Allowance', '👛', '#FF9F0A'],
+    ['Commission', '🤝', '#64D2FF'],
+  ],
+}
 
 /** Add / edit a category: name, color and an icon from the library */
 export function CategorySheet({ edit, onClose, onCreated }: { edit: Partial<Category> | null; onClose: () => void; onCreated?: (id: number) => void }) {
@@ -16,6 +41,9 @@ export function CategorySheet({ edit, onClose, onCreated }: { edit: Partial<Cate
     setKey(edit)
     setC({ emoji: '🏷️', color: '#0A84FF', ...edit })
   }
+  const have = useLiveQuery(() => db.categories.toArray(), []) ?? []
+  const kind = c.kind ?? 'expense'
+  const ideas = IDEAS[kind].filter(([n]) => !have.some((x) => !x.archived && x.kind === kind && x.name.toLowerCase() === n.toLowerCase())).slice(0, 8)
   const save = async () => {
     const name = c.name?.trim()
     if (!name) return toast('Type a category name', '✏️')
@@ -54,6 +82,15 @@ export function CategorySheet({ edit, onClose, onCreated }: { edit: Partial<Cate
         </motion.span>
         <input autoFocus className="input" placeholder="Category name, e.g. Coffee" value={c.name ?? ''} onChange={(e) => setC((x) => ({ ...x, name: e.target.value }))} onKeyDown={(e) => e.key === 'Enter' && save()} />
       </div>
+      {!c.id && !c.name?.trim() && ideas.length > 0 && (
+        <div className="sugg" style={{ marginBottom: 12 }}>
+          {ideas.map(([name, emoji, color]) => (
+            <motion.button key={name} type="button" whileTap={{ scale: 0.92 }} className="sugg-chip" onClick={() => setC((x) => ({ ...x, name, emoji, color }))}>
+              {emoji} {name}
+            </motion.button>
+          ))}
+        </div>
+      )}
       <div className="mb">
         <ColorPick value={c.color ?? '#0A84FF'} onPick={(color) => setC((x) => ({ ...x, color }))} />
       </div>

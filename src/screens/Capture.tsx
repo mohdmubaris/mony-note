@@ -9,6 +9,8 @@ import { totals } from '../lib/finance'
 import { getCurrency, monthLabel, money, TYPE_META } from '../lib/format'
 import { detectSubscriptions, SAFE_LEVELS, safeToSpend } from '../lib/insights'
 import { SafeSetupSheet } from '../components/SafeSetup'
+import { AndroidCaptureSteps, PopupPreview } from '../components/CaptureTutorial'
+import { canNativeCapture } from '../lib/nativeCapture'
 import { merchantKey } from '../lib/parser'
 import { myDueDebts } from '../lib/ledger'
 import { useUI, type AppData } from '../store'
@@ -167,10 +169,10 @@ function InboxCard({ it, d }: { it: InboxItem; d: AppData }) {
 }
 
 // ───────────────────────── Capture setup guide ─────────────────────────
-export function CaptureSetup() {
+export function CaptureSetup({ d }: { d: AppData }) {
   const [p, setP] = useState<'android' | 'iphone' | 'email' | 'desktop'>(/iphone|ipad/i.test(navigator.userAgent) ? 'iphone' : /android/i.test(navigator.userAgent) ? 'android' : 'desktop')
   const { toast } = useUI()
-  const url = `${location.origin}/?source=sms&capture=`
+  const url = `${location.origin}/?source=sms&cat=&capture=`
   const Step = ({ n, children }: { n: number; children: React.ReactNode }) => (
     <div className="hstack" style={{ alignItems: 'flex-start', gap: 14, padding: '10px 0' }}>
       <span style={{ width: 28, height: 28, borderRadius: '50%', background: 'var(--accent)', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 700, flexShrink: 0, fontSize: 14 }}>{n}</span>
@@ -194,32 +196,44 @@ export function CaptureSetup() {
       <motion.div key={p} className="card" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
         {p === 'android' && (
           <>
-            <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 6 }}>📱 Android — fully automatic</div>
+            <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 6 }}>📱 Android — automatic, even when the app is closed</div>
             <p className="muted" style={{ marginTop: 0, lineHeight: 1.5 }}>
-              The Mony Note Android app reads bank SMS and payment-app notifications (Google Pay, bank apps) the moment they arrive and asks what each one was for.
+              Bank SMS, email alerts and bank / payment-app notifications pop up with category buttons. One tap and the payment is added.
             </p>
-            <Step n={1}>Install the Mony Note Android app.</Step>
-            <Step n={2}>
-              Allow <b>Notification access</b> and <b>SMS</b> when asked.
-            </Step>
-            <Step n={3}>Done — each payment shows a notification: “{getCurrency()} 45 at Carrefour — what was it for?”</Step>
-            <div className="hstack" style={{ marginTop: 8, padding: 12, borderRadius: 12, background: 'var(--card-2)', fontSize: 14, gap: 10 }}>
-              💡 Until then: in your SMS app, long-press a bank message → <b>Share</b> → <b>Mony Note</b> (install this website to your home screen first).
-            </div>
+            <PopupPreview d={d} />
+            {canNativeCapture() ? (
+              <AndroidCaptureSteps d={d} />
+            ) : (
+              <>
+                <Step n={1}>Install the Mony Note Android app (More → Get the app).</Step>
+                <Step n={2}>
+                  Open it and follow the 30-second set-up: allow <b>notifications</b> and <b>notification access</b>.
+                </Step>
+                <Step n={3}>Each payment now asks: “{getCurrency()} 45 at Carrefour — what was it for?” Tap a category and it is added.</Step>
+                <div className="hstack" style={{ marginTop: 8, padding: 12, borderRadius: 12, background: 'var(--card-2)', fontSize: 14, gap: 10 }}>
+                  💡 On this website: copy a bank message and paste it in the Capture Inbox.
+                </div>
+              </>
+            )}
           </>
         )}
         {p === 'iphone' && (
           <>
             <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 6 }}>🍎 iPhone — Shortcuts automation</div>
-            <p className="muted" style={{ marginTop: 0, lineHeight: 1.5 }}>Apple doesn't let any app read your SMS, but the built-in Shortcuts app can forward bank messages to Mony Note automatically.</p>
+            <p className="muted" style={{ marginTop: 0, lineHeight: 1.5 }}>
+              Apple doesn't let any app read your messages, but the built-in Shortcuts app can ask you “what was it for?” with buttons the moment a bank SMS or email arrives.
+            </p>
             <Step n={1}>
-              Open <b>Shortcuts</b> → <b>Automation</b> → <b>+</b> → <b>Message</b>.
+              Open <b>Shortcuts</b> → <b>Automation</b> → <b>+</b> → <b>Message</b> (or <b>Email</b> for bank emails).
             </Step>
             <Step n={2}>
-              <b>Message Contains</b>: type a word your bank uses, e.g. <code>{getCurrency()}</code> or <code>debited</code>. Choose <b>Run Immediately</b>.
+              <b>Message Contains</b>: a word your bank uses, e.g. <code>{getCurrency()}</code> or <code>debited</code>. Choose <b>Run Immediately</b>.
             </Step>
             <Step n={3}>
-              Add action <b>Open URLs</b> with this URL, then insert <b>Shortcut Input → Content</b> at the end:
+              Add <b>Choose from Menu</b>, prompt <i>What was it for?</i>, with your categories: {d.categories.filter((c) => c.kind === 'expense' && !c.archived).slice(0, 4).map((c) => c.name).join(', ')}…
+            </Step>
+            <Step n={4}>
+              Under each choice add <b>Open URLs</b> with this link, then type the category name after <code>cat=</code> and insert <b>Shortcut Input → Content</b> at the very end:
             </Step>
             <button
               className="chip"
@@ -232,17 +246,21 @@ export function CaptureSetup() {
               <code style={{ fontSize: 13 }}>{url}</code>
               <Icon name="clipboard" size={18} />
             </button>
-            <Step n={4}>Every bank SMS now opens Mony Note with the transaction ready to categorize.</Step>
+            <Step n={5}>Done: a banner asks what each payment was for; tap a category and it is added (and synced to your other devices when you are signed in).</Step>
           </>
         )}
         {p === 'email' && (
           <>
             <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 6 }}>✉️ Bank email alerts</div>
-            <Step n={1}>Copy the email text (or share it from the Mail app to Mony Note).</Step>
-            <Step n={2}>Paste it in the Capture Inbox — amount, merchant and card are detected automatically.</Step>
-            <div className="hstack" style={{ marginTop: 8, padding: 12, borderRadius: 12, background: 'var(--card-2)', fontSize: 14, gap: 10 }}>
-              🚀 Coming with cloud sync: a personal forwarding address — set one Gmail/Outlook rule and bank emails are recorded automatically.
-            </div>
+            <Step n={1}>
+              <b>Android app:</b> email alerts from Gmail, Outlook and other mail apps pop up automatically (turn on “Email alerts” in the Android set-up).
+            </Step>
+            <Step n={2}>
+              <b>iPhone:</b> use the iPhone tab, but pick the <b>Email</b> automation and your bank's sender address.
+            </Step>
+            <Step n={3}>
+              <b>Anywhere else:</b> copy the email text and paste it in the Capture Inbox (or press Ctrl + V in the app). Amount, shop and card are detected automatically.
+            </Step>
           </>
         )}
         {p === 'desktop' && (

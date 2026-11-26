@@ -26,7 +26,8 @@ export const PRIVACY: LegalDocDef = {
     {
       h: 'The short version',
       p: [
-        'Your transactions, balances, budgets, goals, friends ledger, receipts and bank messages stay on your device.',
+        'Without an account, your transactions, balances, budgets, goals, friends ledger, receipts and bank messages stay on your device.',
+        'With an account, the same data (except receipt photos and captured bank messages) is synced between your own devices as an encrypted copy that only your signed-in account can open.',
         'We show no ads, we never sell your data, and we do not track you for advertising.',
         'If you turn on cloud backup, it is encrypted on your device with a passphrase only you know — we cannot read it.',
         'You can download or delete your data at any time from inside the app.',
@@ -35,7 +36,7 @@ export const PRIVACY: LegalDocDef = {
     {
       h: 'Data that stays on your device',
       p: [
-        'Transactions, amounts, notes, merchants, categories, accounts and balances, budgets, saving goals, planned payments, widgets, your friends ledger (names, phone numbers and amounts you enter) and receipt photos are stored only in the app on your device.',
+        'Transactions, amounts, notes, merchants, categories, accounts and balances, budgets, saving goals, planned payments, widgets, your friends ledger (names, phone numbers and amounts you enter) and receipt photos are stored in the app on your device. If you sign in, they are also synced (see "Sync between your devices"); receipt photos never leave the device where they were taken.',
         'Receipt and PDF scanning runs on your device. Images and documents are not uploaded.',
         'Bank SMS, notifications and e-mails you capture or paste are read on your device only, to suggest a transaction. They are never uploaded.',
         'The optional app lock PIN is stored only as a salted, slow hash on your device.',
@@ -47,6 +48,14 @@ export const PRIVACY: LegalDocDef = {
         'You can use Mony Note without an account. If you sign in, we store: your name, e-mail address and profile details you choose to add (e.g. country), and how you signed in (e-mail, Google, Apple or Facebook).',
         'To keep the app reliable we also store: the platform and app version you use, when you were last active, and simple usage counts (for example the number of transactions or budgets you have — never the amounts, notes or merchants).',
         'When you sign in with Google, Apple or Facebook, that provider shares your name, e-mail and profile picture with us, according to your settings with them.',
+      ],
+    },
+    {
+      h: 'Sync between your devices',
+      p: [
+        'When you sign in, your data is kept in sync between your phone, computer and browser. It is compressed and encrypted (AES-256-GCM) before upload and stored in your account’s private area.',
+        'The encryption key is kept in that same private area, which only your signed-in account can open: our staff and admin tools cannot read it. Because the key is held in your account, this is not the same as the passphrase backup below, which even we could never open.',
+        'Deleting your account deletes the synced copy. "Remove all user data" also deletes it.',
       ],
     },
     {
@@ -89,7 +98,7 @@ export const PRIVACY: LegalDocDef = {
       h: 'Your rights and choices',
       p: [
         'Download all your data: Privacy settings → Download all my data.',
-        'Delete your account and online data: Privacy settings → Delete my account. This removes your account, profile, encrypted backup and notification tokens immediately.',
+        'Delete your account and online data: Profile → Delete account. This removes your account, profile, synced copy and encrypted backup immediately.',
         'Delete everything on the device: Data settings → Remove all user data.',
         `For any other request (access, correction, objection) contact us at ${CONTACT_EMAIL}. We reply within 30 days.`,
       ],
@@ -128,7 +137,7 @@ export const TERMS: LegalDocDef = {
     {
       h: 'Your data and backups',
       p: [
-        'Your data is stored on your device. You are responsible for keeping your device secure and for making backups (cloud backup or backup file). If you lose your device or forget your backup passphrase, we may not be able to recover your data.',
+        'Your data is stored on your device and, if you sign in, synced between your devices. You are responsible for keeping your devices secure and for making backups (cloud backup, iCloud Drive or backup file). If you lose your device or forget your backup passphrase, we may not be able to recover your data.',
       ],
     },
     {

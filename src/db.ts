@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie'
 import { currencyFromDevice } from './lib/locale'
+import { accountId, categoryId, installSyncHooks, migrateIds } from './lib/syncCore'
 import type { Account, Budget, Category, Debt, Goal, InboxItem, Investment, Notice, Person, Planned, Rule, Setting, Space, SpaceItem, Transaction, WidgetDef } from './types'
 
 export class MonyDB extends Dexie {
@@ -20,8 +21,8 @@ export class MonyDB extends Dexie {
   notices!: EntityTable<Notice, 'id'>
   investments!: EntityTable<Investment, 'id'>
 
-  constructor() {
-    super('mony-note')
+  constructor(name = 'mony-note') {
+    super(name)
     this.version(1).stores({
       accounts: '++id, order',
       categories: '++id, kind, order',
@@ -41,6 +42,8 @@ export class MonyDB extends Dexie {
     this.version(4).stores({ spaces: '&id', spaceItems: '&key, sid' })
     // v5: notification center + investments
     this.version(5).stores({ notices: '++id, &key, at, read', investments: '++id, kind' })
+    // ids, modified times and deletions for multi-device sync
+    installSyncHooks(this)
   }
 }
 
@@ -154,7 +157,8 @@ export async function addMissingDefaultCategories() {
       const have = new Set(all.filter((c) => c.kind === kind).map((c) => c.name.toLowerCase()))
       for (const [name, emoji, color] of list) {
         if (have.has(name.toLowerCase()) || (COVERED[name] ?? []).some((n) => have.has(n))) continue
-        await db.categories.add({ name, emoji, color, kind, order: order++ })
+        // same id on every device (mt 0 = an untouched default)
+        await db.categories.put({ id: categoryId(kind, name), name, emoji, color, kind, order: order++, mt: 0 } as never)
       }
     }
     await db.settings.put({ key: 'catsV2', value: true })
@@ -165,7 +169,11 @@ let seeding: Promise<void> | null = null
 
 /** First-run setup: default wallet, categories and settings (safe to call many times) */
 export function ensureSeed() {
-  seeding ??= seed().then(mergeDuplicateCategories).then(addMissingDefaultCategories)
+  seeding ??= seed()
+    .then(mergeDuplicateCategories)
+    .then(addMissingDefaultCategories)
+    .then(() => migrateIds(db))
+    .then(() => undefined)
   return seeding
 }
 
@@ -174,15 +182,17 @@ async function seed() {
   await db.transaction('rw', [db.accounts, db.categories, db.settings], async () => {
     if (await db.settings.get('seeded')) return
     const now = Date.now()
+    // defaults get the same ids on every device and mt 0 ("untouched"), so devices merge them cleanly
     await db.accounts.bulkAdd([
-      { name: 'Wallet', emoji: '👛', color: '#0A84FF', kind: 'cash', openingBalance: 0, order: 0, createdAt: now },
-      { name: 'Bank', emoji: '🏦', color: '#30D158', kind: 'bank', openingBalance: 0, order: 1, createdAt: now },
-    ])
+      { id: accountId('Wallet'), name: 'Wallet', emoji: '👛', color: '#0A84FF', kind: 'cash', openingBalance: 0, order: 0, createdAt: now, mt: 0 },
+      { id: accountId('Bank'), name: 'Bank', emoji: '🏦', color: '#30D158', kind: 'bank', openingBalance: 0, order: 1, createdAt: now, mt: 0 },
+    ] as never[])
     await db.categories.bulkAdd([
-      ...DEFAULT_EXPENSE.map(([name, emoji, color], i) => ({ name, emoji, color, kind: 'expense' as const, order: i })),
-      ...DEFAULT_INCOME.map(([name, emoji, color], i) => ({ name, emoji, color, kind: 'income' as const, order: i })),
-    ])
-    await db.settings.bulkPut([
+      ...DEFAULT_EXPENSE.map(([name, emoji, color], i) => ({ id: categoryId('expense', name), name, emoji, color, kind: 'expense' as const, order: i, mt: 0 })),
+      ...DEFAULT_INCOME.map(([name, emoji, color], i) => ({ id: categoryId('income', name), name, emoji, color, kind: 'income' as const, order: i, mt: 0 })),
+    ] as never[])
+    await db.settings.bulkPut(
+      [
       { key: 'seeded', value: true },
       { key: 'catsV2', value: true },
       { key: 'catsDedupe1', value: true },
@@ -191,7 +201,8 @@ async function seed() {
       { key: 'theme', value: 'system' },
       { key: 'captureMode', value: 'ask' },
       { key: 'firstOpen', value: Date.now() },
-    ])
+      ].map((s) => ({ ...s, mt: 0 })),
+    )
   })
 }
 

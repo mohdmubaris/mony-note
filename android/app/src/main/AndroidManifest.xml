@@ -28,6 +28,20 @@
             </intent-filter>
         </activity>
 
+        <!-- Reads new notifications (bank SMS, e-mail, payment apps) ONLY after the user allows
+             "Notification access" for Mony Note. Everything stays on the phone. -->
+        <service
+            android:name=".capture.TxListenerService"
+            android:label="Mony Note transaction capture"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+        <!-- category buttons on the "what was it for?" pop-up -->
+        <receiver android:name=".capture.CaptureActionReceiver" android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

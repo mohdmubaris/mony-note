@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Activity, useEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { Icon, type IconName } from './components/Icon'
@@ -21,6 +21,10 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { confirmDialog } from './components/ui'
 import { db } from './db'
 import { autoBackupTick, watchChanges } from './lib/vault'
+import { startSync } from './lib/sync'
+import { autoSaveTick } from './lib/icloud'
+import { canNativeCapture, captureStatus, drainCaptured, onCaptured, pushCaptureConfig } from './lib/nativeCapture'
+import { CaptureTutorial } from './components/CaptureTutorial'
 import { DonatePrompt, DonateScreen } from './screens/Donate'
 import { WidgetsScreen } from './screens/Widgets'
 import { widgetSnapshot } from './lib/widgets'
@@ -37,6 +41,7 @@ import { About, checkPin, DataScreen, General, ImportExport, Notifications, Priv
 import { Tracking } from './screens/Tracking'
 import { AlertsScreen } from './screens/Alerts'
 import { InvestmentsScreen } from './screens/Investments'
+import { StatementView } from './screens/Statement'
 import { runAutoNotices, syncAdminNotices } from './lib/notices'
 import { AppBanner } from './components/AppBanner'
 import { UIProvider, useAppearance, useData, useTheme, useUI, type AppData, type Route, type Tab } from './store'
@@ -51,6 +56,8 @@ const TABS: { id: Tab; label: string; icon: IconName }[] = [
 ]
 
 export default function App() {
+  // a friend opened a shared money history (mony-note.web.app/#st=…): show just that page
+  if (location.hash.startsWith('#st=')) return <StatementView />
   return (
     <UIProvider>
       <Root />
@@ -187,12 +194,70 @@ function Shell({ d }: { d: AppData }) {
     watchChanges()
     const id = setInterval(checkRenewalAlerts, 60 * 60 * 1000)
     const hb = setInterval(beat, 3 * 60 * 60 * 1000)
-    const ab = setInterval(autoBackupTick, 15 * 60 * 1000)
-    const onHide = () => document.visibilityState === 'hidden' && autoBackupTick()
+    const ab = setInterval(() => (autoBackupTick(), autoSaveTick()), 15 * 60 * 1000)
+    const onHide = () => document.visibilityState === 'hidden' && (autoBackupTick(), autoSaveTick())
     document.addEventListener('visibilitychange', onHide)
     return () => (clearInterval(id), clearInterval(hb), clearInterval(ab), document.removeEventListener('visibilitychange', onHide))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Sync with my other devices (same account): starts by itself, merges both ways, updates live
+  const accountUid = (d.settings.session as Session | null)?.mode === 'account' ? ((d.settings.session as Session).uid ?? 'me') : null
+  useEffect(() => {
+    if (!accountUid) return
+    let stop: (() => void) | undefined
+    let dead = false
+    startSync((n) => n > 0 && toast('Synced with your other devices', '☁️'))
+      .then((s) => (dead ? s() : (stop = s)))
+      .catch(() => {})
+    return () => {
+      dead = true
+      stop?.()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accountUid])
+
+  // Android: bank SMS / email / payment-app notifications captured in the background
+  const [capTut, setCapTut] = useState(false)
+  useEffect(() => {
+    if (!canNativeCapture()) return
+    let busy = false
+    const take = async () => {
+      if (busy) return
+      busy = true
+      try {
+        const r = await drainCaptured()
+        if (r.open) {
+          const it = r.open
+          openTx({ inboxId: it.id, type: it.parsed.type ?? 'expense', amount: it.parsed.amount, note: it.parsed.merchant, merchant: it.parsed.merchant, date: new Date(it.receivedAt - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16), source: it.source === 'paste' ? 'share' : it.source })
+        } else if (r.saved) toast(`Added ${r.saved} payment${r.saved === 1 ? '' : 's'} from your notifications`, '⚡')
+        else if (r.waiting) toast(`${r.waiting} new in Capture Inbox — tap to choose what ${r.waiting === 1 ? 'it was' : 'they were'} for`, '📥')
+      } catch {
+        /* the native part is missing (older app build) */
+      } finally {
+        busy = false
+      }
+    }
+    take()
+    const off = onCaptured(take)
+    const vis = () => document.visibilityState === 'visible' && take()
+    document.addEventListener('visibilitychange', vis)
+    // first time in the Android app: the quick tutorial
+    const t = setTimeout(async () => {
+      if (d.settings.captureIntro || live.current.txOpen || live.current.locked) return
+      if (!(await captureStatus()).listener) setCapTut(true)
+    }, 5000)
+    const open = () => setCapTut(true)
+    window.addEventListener('mony-capture-tutorial', open)
+    return () => (off(), document.removeEventListener('visibilitychange', vis), clearTimeout(t), window.removeEventListener('mony-capture-tutorial', open))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  // the pop-up's category buttons follow what I use most
+  useEffect(() => {
+    if (!canNativeCapture()) return
+    const t = setTimeout(() => pushCaptureConfig(d), 2000)
+    return () => clearTimeout(t)
+  }, [d])
 
   // Shared spaces: live subscription + publish my shared items when my data changes
   const spaceList = useLiveQuery(() => db.spaces.toArray(), []) ?? []
@@ -385,21 +450,32 @@ function Shell({ d }: { d: AppData }) {
   }, [openTx])
 
   const top = stack[stack.length - 1]
-  const tabScreen = tab === 'tracking' ? <Tracking d={d} /> : tab === 'overview' ? <Overview d={d} /> : tab === 'budgets' ? <Budgets d={d} /> : tab === 'friends' ? <Friends d={d} /> : <More d={d} />
+  // Tabs stay alive once drawn (React <Activity>): switching only shows/hides them, so it is instant and
+  // keeps each tab's scroll position. The other tabs are drawn in the background shortly after start-up.
+  const [drawn, setDrawn] = useState<Tab[]>([tab])
+  if (!drawn.includes(tab)) setDrawn([...drawn, tab])
+  useEffect(() => {
+    const idle = (cb: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(cb, { timeout: 2500 }) : setTimeout(cb, 1200))
+    const t = setTimeout(() => idle(() => setDrawn(TABS.map((x) => x.id))), 1400)
+    return () => clearTimeout(t)
+  }, [])
+  const screenFor = (t: Tab) => (t === 'tracking' ? <Tracking d={d} /> : t === 'overview' ? <Overview d={d} /> : t === 'budgets' ? <Budgets d={d} /> : t === 'friends' ? <Friends d={d} /> : <More d={d} />)
 
   return (
     <div className="shell">
       {desktop && <Sidebar d={d} />}
       <main className="stage">
-        {/* Tabs swap instantly (no cross-fade overlap); the new screen eases in */}
+        {/* one layer per tab; only the current one is visible (it eases in with a short CSS animation) */}
         <motion.div
-          key={'tab-' + tab}
-          className="tab-layer"
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: top ? 0.55 : 1, scale: top ? 0.97 : 1, y: 0, x: top ? (desktop ? 0 : '-22%') : 0 }}
+          className="tab-host"
+          animate={{ opacity: top ? 0.55 : 1, scale: top ? 0.97 : 1, x: top ? (desktop ? 0 : '-22%') : 0 }}
           transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
         >
-          {tabScreen}
+          {TABS.filter((t) => drawn.includes(t.id)).map((t) => (
+            <Activity key={t.id} mode={tab === t.id ? 'visible' : 'hidden'}>
+              <div className="tab-layer">{screenFor(t.id)}</div>
+            </Activity>
+          ))}
         </motion.div>
         {/* keyed by tab: switching tabs drops pushed screens at once instead of sliding them over the new tab */}
         <AnimatePresence key={'stack-' + tab} initial={false}>
@@ -428,6 +504,7 @@ function Shell({ d }: { d: AppData }) {
       <AppBanner stores={remote?.stores} />
       <TxSheet />
       <DonatePrompt open={askDonate} onClose={() => setAskDonate(false)} />
+      <CaptureTutorial d={d} open={capTut} onClose={() => setCapTut(false)} />
       <ScanBridge />
       <ConfirmHost />
       <AnimatePresence>
@@ -522,7 +599,7 @@ function RouteView({ r, d }: { r: Route; d: AppData }) {
     importexport: <ImportExport />,
     about: <About />,
     inbox: <Inbox d={d} />,
-    'capture-setup': <CaptureSetup />,
+    'capture-setup': <CaptureSetup d={d} />,
     subscriptions: <Subscriptions d={d} />,
     month: <MonthBalance d={d} />,
     safe: <SafeDetail d={d} />,

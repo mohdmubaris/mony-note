@@ -1,9 +1,11 @@
 import { motion } from 'framer-motion'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { Logo } from '../components/Logo'
 import { confirmDialog, Row, Screen, Segmented, Sheet, Toggle } from '../components/ui'
 import { setSetting } from '../db'
+import { SyncRow } from './Profile'
+import { canAutoSave, connectFolder, disconnectFolder, folderState, saveToFolder, saveToICloud, type FolderState } from '../lib/icloud'
 import { cleanTransactions, exportBackup, exportCSV, importCSV, removeAllData, restoreBackup } from '../lib/data'
 import { callFn, logPrivacyRequest, sendFeedback } from '../lib/cloud'
 import { disablePush, enablePush, pushAvailable } from '../lib/push'
@@ -204,6 +206,8 @@ const PALETTES = [
   { id: 'aurora', name: 'Aurora', c: ['#0A84FF', '#BF5AF2', '#5E5CE6', '#30D158'] },
   { id: 'forest', name: 'Forest', c: ['#0A84FF', '#30D158', '#A2D729', '#FFD60A'] },
   { id: 'candy', name: 'Candy', c: ['#0A84FF', '#FF6BD5', '#A78BFA', '#7DD3FC'] },
+  { id: 'azure', name: 'Azure', c: ['#003366', '#00509E', '#007ACC', '#66A3FF'] },
+  { id: 'pure', name: 'Pure Blue', c: ['#007ACC', '#00509E', '#66A3FF', '#CCE0FF'] },
   { id: 'mono', name: 'Mono', c: ['#8E8E93', '#636366', '#AEAEB2', '#48484A'] },
   // Pro (unlocked for life with any donation)
   { id: 'royal', name: 'Royal', c: ['#5E2BFF', '#C9A227', '#8E44FF', '#FFD86B'], pro: true },
@@ -449,6 +453,7 @@ export function DataScreen({ d }: { d: AppData }) {
     <Screen title="Data" back pushed>
       <div className="list">
         <Row icon="globe" color="#64D2FF" title="Stored on this device" sub="Private & works offline" />
+        {(d.settings.session as { mode?: string } | null)?.mode === 'account' ? <SyncRow /> : <Row icon="repeat" color="#8E8E93" title="Sync across devices" sub="Sign in (More → Profile) to keep your phone, computer and browser in sync" />}
       </div>
 
       <CloudBackup d={d} />
@@ -492,6 +497,8 @@ export function DataScreen({ d }: { d: AppData }) {
           }
         }}
       />
+
+      <ICloudDrive photos={photos} onRestore={() => file.current?.click()} />
 
       <div className="section-title sm">Reset</div>
       <div className="list">
@@ -677,6 +684,86 @@ export function Privacy({ d }: { d: AppData }) {
 }
 
 // ───────── Import & Export ─────────
+/** iCloud Drive: save / keep a backup there, restore from it */
+function ICloudDrive({ photos, onRestore }: { photos: boolean; onRestore: () => void }) {
+  const { toast } = useUI()
+  const [st, setSt] = useState<FolderState>({ connected: false })
+  const refresh = () => void folderState().then(setSt)
+  useEffect(refresh, [])
+  return (
+    <>
+      <div className="section-title sm">iCloud Drive</div>
+      <div className="list">
+        <Row
+          emoji="☁️"
+          color="#0A84FF"
+          title="Save to iCloud Drive"
+          sub={canAutoSave() ? 'Choose your iCloud Drive folder in the window' : 'Tap "Save to Files", then iCloud Drive'}
+          onClick={async () => {
+            try {
+              const r = await saveToICloud(photos)
+              if (r !== 'cancelled') toast(r === 'downloaded' ? 'Backup downloaded — move it to iCloud Drive' : 'Backup saved', '☁️')
+            } catch (e) {
+              toast((e as Error).message, '⚠️')
+            }
+          }}
+        />
+        {canAutoSave() &&
+          (st.connected ? (
+            <Row
+              icon="repeat"
+              color={st.needsTap ? '#FF9F0A' : '#30D158'}
+              title={st.needsTap ? 'Tap to reconnect iCloud Drive' : 'Auto-save is on'}
+              sub={`Folder: ${st.name}${st.at ? ' · saved ' + new Date(st.at).toLocaleString() : ''}`}
+              end={
+                <button
+                  className="muted"
+                  style={{ fontSize: 13 }}
+                  onClick={async (e) => {
+                    e.stopPropagation()
+                    await disconnectFolder()
+                    refresh()
+                    toast('Auto-save turned off', '☁️')
+                  }}
+                >
+                  Turn off
+                </button>
+              }
+              onClick={async () => {
+                const ok = await saveToFolder(true).catch(() => false)
+                refresh()
+                toast(ok ? 'Saved to iCloud Drive' : 'Allow access to the folder to keep saving', ok ? '☁️' : '⚠️')
+              }}
+            />
+          ) : (
+            <Row
+              icon="repeat"
+              color="#5E5CE6"
+              title="Auto-save to iCloud Drive"
+              sub="Pick your iCloud Drive folder once — the backup keeps itself up to date"
+              chevron
+              onClick={async () => {
+                try {
+                  const name = await connectFolder()
+                  refresh()
+                  toast(`Connected to ${name}`, '☁️')
+                } catch (e) {
+                  if ((e as Error).name !== 'AbortError') toast((e as Error).message, '⚠️')
+                }
+              }}
+            />
+          ))}
+        <Row icon="upload" color="#64D2FF" title="Restore from iCloud Drive" sub="Pick “Mony Note backup.json” · replaces current data" onClick={onRestore} />
+      </div>
+      <p className="note">
+        {canAutoSave()
+          ? 'On Windows, install iCloud for Windows and choose the “iCloud Drive” folder. Works the same with OneDrive, Google Drive or Dropbox folders.'
+          : 'On iPhone and iPad the backup goes to the Files app → iCloud Drive. To restore, pick it from iCloud Drive in the file list.'}
+      </p>
+    </>
+  )
+}
+
 export function ImportExport() {
   const { toast } = useUI()
   const csv = useRef<HTMLInputElement>(null)

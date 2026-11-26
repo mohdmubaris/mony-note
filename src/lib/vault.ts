@@ -9,9 +9,10 @@
  */
 import { db, getSetting, setSetting } from '../db'
 import { authConfigured, fb, firebaseApp } from './auth'
+import { migrateIds } from './syncCore'
 
 const TABLES = ['accounts', 'categories', 'transactions', 'budgets', 'goals', 'planned', 'rules', 'widgets', 'people', 'debts', 'spaces', 'investments'] as const
-const SKIP_SETTINGS = new Set(['pin', 'fx', 'session', 'vaultKey', 'vaultSalt', 'vault', 'seeded'])
+const SKIP_SETTINGS = new Set(['pin', 'fx', 'session', 'vaultKey', 'vaultSalt', 'vault', 'seeded', 'icloudDir', 'icloudAuto'])
 const CHUNK = 700_000 // base64 chars per Firestore doc (< 1 MiB limit)
 const CHECK = 'mony-note-vault-v1'
 
@@ -142,6 +143,7 @@ export async function restoreFromCloud(pass: string) {
   await setSetting('vaultKey', b64(await crypto.subtle.exportKey('raw', key)))
   await setSetting('vaultSalt', meta.get('salt'))
   await setSetting('vault', { auto: true, lastBackup: Date.now() })
+  await migrateIds(db)
 }
 
 export async function setAutoBackup(auto: boolean) {

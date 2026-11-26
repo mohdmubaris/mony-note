@@ -10,6 +10,12 @@ import { deleteDebt, initials, PERSON_COLORS, saveDebt, sendReminder, settleUp, 
 import { useUI, type AppData } from '../store'
 import type { Debt, Person } from '../types'
 
+const WhatsAppIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M17.5 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.1-.2.3-.8.9-.9 1.1-.2.2-.3.2-.6.1-.3-.1-1.2-.5-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.5.1-.6l.4-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.1c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.4s1.1 2.8 1.2 3c.1.2 2.1 3.2 5.1 4.5 2.5 1 3 .8 3.6.8.6-.1 1.7-.7 2-1.4.2-.7.2-1.2.2-1.4-.1-.1-.3-.2-.6-.3zM12 21.8c-1.8 0-3.5-.5-5-1.4l-.4-.2-3.7 1 1-3.6-.2-.4c-1-1.6-1.5-3.4-1.5-5.2C2.2 6.6 6.6 2.2 12 2.2c2.6 0 5.1 1 6.9 2.9 1.8 1.8 2.9 4.3 2.9 6.9 0 5.4-4.4 9.8-9.8 9.8zM20.5 3.5C18.2 1.2 15.2 0 12 0 5.4 0 0 5.4 0 12c0 2.1.6 4.2 1.6 6L0 24l6.2-1.6c1.8 1 3.8 1.5 5.8 1.5 6.6 0 12-5.4 12-12 0-3.2-1.2-6.2-3.5-8.4z" />
+  </svg>
+)
+
 // ───────── avatar ─────────
 export function PersonAvatar({ p, size = 44 }: { p: Pick<Person, 'name' | 'color' | 'emoji'>; size?: number }) {
   return (
@@ -257,8 +263,8 @@ export function PersonDetail({ d, id }: { d: AppData; id: number }) {
             <Icon name="arrowDown" stroke={2.6} size={20} /> I got
           </motion.button>
         </div>
-        {s.balance !== 0 && (
-          <div className="grid-2 mt">
+        <div className={s.balance !== 0 ? 'grid-2 mt' : 'mt'}>
+          {s.balance !== 0 && (
             <button
               className="btn sm"
               onClick={async () => {
@@ -269,17 +275,22 @@ export function PersonDetail({ d, id }: { d: AppData; id: number }) {
             >
               <Icon name="check" size={17} /> Settle up
             </button>
-            <button
-              className="btn sm"
-              onClick={async () => {
-                const how = await sendReminder(s)
-                if (how === 'copied') toast('Reminder copied — paste it in any chat', '📋')
-              }}
-            >
-              <Icon name="message" size={17} /> {s.balance > 0 ? 'Remind' : 'Message'}
-            </button>
-          </div>
-        )}
+          )}
+          {/* WhatsApp (or share sheet) with a polite message + a link to our history */}
+          <motion.button
+            whileTap={{ scale: 0.96 }}
+            className={`btn sm wa-btn${s.balance === 0 ? ' block' : ''}`}
+            onClick={async () => {
+              const myName = ((d.settings.profile as { name?: string } | undefined)?.name ?? '').split(' ')[0]
+              const how = await sendReminder(s, { debts: d.debts, myName })
+              if (how === 'copied') toast('Message + history link copied — paste it in any chat', '📋')
+              else if (how === 'share') toast('Pick WhatsApp to send it', '💬')
+            }}
+          >
+            <WhatsAppIcon /> {s.balance > 0 ? 'Remind on WhatsApp' : s.balance < 0 ? 'Message on WhatsApp' : 'Share history'}
+          </motion.button>
+        </div>
+        {!person.phone && <div className="muted" style={{ fontSize: 12.5, marginTop: 8 }}>Add {person.name}'s number (✏️) to open their WhatsApp chat directly.</div>}
       </motion.div>
 
       {person.phone && (
@@ -351,6 +362,31 @@ function EntryForm({ d, entry, onClose }: { d: AppData; entry: Partial<Debt>; on
   const people = d.people.filter((p) => !p.archived)
   const [personId, setPersonId] = useState<number | undefined>(entry.personId)
   const [newName, setNewName] = useState('')
+  const [newPhone, setNewPhone] = useState<string | undefined>()
+  const vcfIn = useRef<HTMLInputElement>(null)
+  // picked from contacts: use the friend if they are already in my ledger, otherwise fill in a new one
+  const applyContact = (c: { name?: string; phone?: string } | null) => {
+    if (!c?.name && !c?.phone) return
+    const digits = (s?: string) => (s ?? '').replace(/\D/g, '').slice(-9)
+    const have = people.find((p) => (c.phone && p.phone && digits(p.phone) === digits(c.phone)) || (c.name && p.name.toLowerCase() === c.name.toLowerCase()))
+    if (have) {
+      setPersonId(have.id)
+      setNewName('')
+      toast(`${have.name} is already in your friends`, '👋')
+    } else {
+      setPersonId(undefined)
+      setNewName(c.name ?? '')
+      setNewPhone(c.phone)
+    }
+  }
+  const fromContacts = async () => {
+    try {
+      if (!canPickContact()) return vcfIn.current?.click()
+      applyContact(await pickContact())
+    } catch {
+      toast('Allow access to contacts to pick a friend', '📇')
+    }
+  }
   const [kind, setKind] = useState<Debt['kind']>(entry.kind ?? 'gave')
   const [amount, setAmount] = useState(entry.amount ? String(entry.amount) : '')
   const [date, setDate] = useState(entry.date ?? toLocalISO(new Date()))
@@ -381,7 +417,7 @@ function EntryForm({ d, entry, onClose }: { d: AppData; entry: Partial<Debt>; on
   const save = async () => {
     const amt = parseFloat(amount)
     let pid = personId
-    if (!pid && newName.trim()) pid = await db.people.add({ name: newName.trim(), color: PERSON_COLORS[d.people.length % PERSON_COLORS.length], createdAt: Date.now() })
+    if (!pid && newName.trim()) pid = await db.people.add({ name: newName.trim(), phone: newPhone || undefined, color: PERSON_COLORS[d.people.length % PERSON_COLORS.length], createdAt: Date.now() })
     if (!pid || !amt) {
       setShake((x) => x + 1)
       return
@@ -413,7 +449,30 @@ function EntryForm({ d, entry, onClose }: { d: AppData; entry: Partial<Debt>; on
               </button>
             ))}
           </div>
-          {!personId && <input autoFocus className="input mt" placeholder="New friend's name" value={newName} onChange={(e) => setNewName(e.target.value)} />}
+          {!personId && (
+            <div className="entry-who mt">
+              <input autoFocus className="input" placeholder="New friend's name" value={newName} onChange={(e) => (setNewName(e.target.value), setNewPhone(undefined))} />
+              <motion.button type="button" whileTap={{ scale: 0.94 }} className="entry-contact" onClick={fromContacts} aria-label="Pick from contacts">
+                <Icon name="contact" size={20} />
+                <span>Contacts</span>
+              </motion.button>
+            </div>
+          )}
+          {!personId && newPhone && <div className="muted" style={{ fontSize: 13, margin: '6px 6px 0' }}>📞 {newPhone}</div>}
+          <input
+            ref={vcfIn}
+            type="file"
+            accept=".vcf,text/vcard,text/x-vcard"
+            hidden
+            onChange={async (e) => {
+              const file = e.target.files?.[0]
+              e.target.value = ''
+              if (!file) return
+              const c = parseVCard(await file.text())
+              if (c) applyContact(c)
+              else toast("Couldn't read that contact card", '🤔')
+            }}
+          />
         </div>
       )}
 

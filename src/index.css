@@ -1915,10 +1915,24 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
+.tab-host {
+  position: absolute;
+  inset: 0;
+}
 .tab-layer {
   position: absolute;
   inset: 0;
-  will-change: transform, opacity;
+  /* restarts every time the tab becomes visible again (display: none → block) */
+  animation: tab-in 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes tab-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+[data-motion='reduce'] .tab-layer {
+  animation: none;
 }
 
 /* Date / time fields: iOS gives them a fixed width that pushed sheets off-centre */
@@ -2216,6 +2230,47 @@ input.input::-webkit-date-and-time-value {
   --accent: #ff5a36;
   --brand-1: #ff4d2e;
   --brand-2: #ffb020;
+}
+/* Azure: deep navy → sky blue (#003366 · #00509e · #007acc · #66a3ff · #cce0ff) */
+:root[data-palette='azure'] {
+  --blob-1: #007acc;
+  --blob-2: #66a3ff;
+  --blob-3: #00509e;
+  --blob-4: #cce0ff;
+  --blob-5: #003366;
+  --accent: #007acc;
+  --brand-1: #00509e;
+  --brand-2: #66a3ff;
+}
+:root[data-palette='azure'][data-theme='dark'] {
+  --accent: #3d8fe0;
+}
+/* Pure Blue: clean and flat — no glowing background; blue is the only gradient colour */
+:root[data-palette='pure'] {
+  --blob-1: #007acc;
+  --blob-2: #00509e;
+  --blob-3: #66a3ff;
+  --blob-4: #cce0ff;
+  --blob-5: #003366;
+  --accent: #007acc;
+  --brand-1: #00509e;
+  --brand-2: #007acc;
+}
+:root[data-palette='pure'] .ambient {
+  display: none;
+}
+:root[data-palette='pure'][data-theme='light'] {
+  --bg: #f5f8fc;
+  --bg-2: #eaf1fa;
+  --card-2: #eef3fa;
+  --card-3: #dde7f3;
+}
+:root[data-palette='pure'][data-theme='dark'] {
+  --accent: #3d8fe0;
+  --brand-1: #00509e;
+  --brand-2: #3d8fe0;
+  --bg: #000;
+  --bg-2: #05080d;
 }
 .pro-mark {
   position: absolute;
@@ -3143,4 +3198,450 @@ input.input::-webkit-date-and-time-value {
   background: var(--c);
   color: #fff;
   border: 2px solid var(--bg);
+}
+
+/* ───────── Capture tutorial: notification pop-up preview + set-up steps ───────── */
+.np {
+  background: var(--card-2);
+  border-radius: 20px;
+  padding: 14px 16px 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18), 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent);
+  margin: 2px 0 16px;
+}
+.np-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-2);
+  margin-bottom: 6px;
+}
+.np-app {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent);
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+}
+.np-title {
+  font-weight: 700;
+  font-size: 15px;
+}
+.np-text {
+  font-size: 14px;
+  color: var(--text-2);
+  margin-top: 2px;
+}
+.np-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 10px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--accent);
+}
+.ct-lead {
+  line-height: 1.55;
+  margin: 0 0 10px;
+}
+.ct-points {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 18px;
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--text-2);
+}
+.ct-steps {
+  display: grid;
+  gap: 10px;
+}
+.ct-step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--card-2);
+}
+.ct-step.col {
+  flex-direction: column;
+  align-items: stretch;
+}
+.ct-step .btn {
+  flex-shrink: 0;
+}
+.ct-t {
+  font-weight: 650;
+  font-size: 15px;
+}
+.ct-s {
+  font-size: 13px;
+  color: var(--text-2);
+  line-height: 1.45;
+  margin-top: 2px;
+}
+.ct-check {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: 2px solid color-mix(in srgb, var(--text) 22%, transparent);
+  color: #fff;
+}
+.ct-check.on {
+  background: var(--green);
+  border-color: var(--green);
+}
+.ct-src .row {
+  padding: 8px 0;
+  background: none;
+}
+
+/* ───────── Motion polish: screens build in, lists cascade, presses feel physical ─────────
+   Uses the separate translate / scale properties, so it never fights the app's own animations. */
+@keyframes mn-rise {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+    scale: 0.985;
+  }
+}
+@keyframes mn-row {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+@keyframes mn-pop {
+  0% {
+    scale: 0.6;
+    opacity: 0;
+  }
+  70% {
+    scale: 1.08;
+  }
+}
+@keyframes mn-shine {
+  from {
+    background-position: -150% 0;
+  }
+  to {
+    background-position: 250% 0;
+  }
+}
+/* cards and lists rise in one after another when a tab or screen appears */
+.tab-layer :is(.card, .list),
+.screen > * > :is(.card, .list) {
+  animation: mn-rise 0.42s var(--ease) both;
+}
+.tab-layer :is(.card, .list):nth-of-type(2),
+.screen > * > :is(.card, .list):nth-of-type(2) {
+  animation-delay: 0.04s;
+}
+.tab-layer :is(.card, .list):nth-of-type(3),
+.screen > * > :is(.card, .list):nth-of-type(3) {
+  animation-delay: 0.08s;
+}
+.tab-layer :is(.card, .list):nth-of-type(4),
+.screen > * > :is(.card, .list):nth-of-type(4) {
+  animation-delay: 0.12s;
+}
+.tab-layer :is(.card, .list):nth-of-type(n + 5),
+.screen > * > :is(.card, .list):nth-of-type(n + 5) {
+  animation-delay: 0.16s;
+}
+/* rows in a list cascade */
+.list > .row {
+  animation: mn-row 0.34s var(--ease) both;
+}
+.list > .row:nth-child(2) {
+  animation-delay: 0.03s;
+}
+.list > .row:nth-child(3) {
+  animation-delay: 0.06s;
+}
+.list > .row:nth-child(4) {
+  animation-delay: 0.09s;
+}
+.list > .row:nth-child(5) {
+  animation-delay: 0.12s;
+}
+.list > .row:nth-child(n + 6) {
+  animation-delay: 0.15s;
+}
+/* section titles slide in softly */
+.section-title {
+  animation: mn-row 0.4s var(--ease) both;
+}
+/* presses: a quick, springy squeeze */
+.btn,
+.chip,
+button.row,
+.catpick-item,
+.icon-btn,
+.pill-btn {
+  transition:
+    scale 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 0.2s var(--ease),
+    opacity 0.2s var(--ease);
+}
+.btn:active,
+.chip:active,
+.icon-btn:active,
+.pill-btn:active {
+  scale: 0.95;
+}
+button.row:active {
+  scale: 0.985;
+}
+/* badges and check marks pop */
+.badge,
+.ct-check.on,
+.new-tag,
+.pro-badge {
+  animation: mn-pop 0.45s var(--ease) both;
+}
+/* primary buttons get a slow light sweep */
+.btn.primary {
+  background-image: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.22) 50%, transparent 65%);
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: mn-shine 3.6s ease-in-out 1.2s infinite;
+}
+/* everything above respects "Reduce motion" */
+[data-motion='reduce'] :is(.tab-layer .card, .tab-layer .list, .screen .card, .screen .list, .list > .row, .section-title, .badge, .btn.primary, .ct-check.on, .new-tag, .pro-badge) {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.card, .list, .row, .section-title, .badge, .btn.primary) {
+    animation: none !important;
+  }
+}
+
+/* ───────── Suggestions (one-tap ideas under fields) ───────── */
+.sugg {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 10px -2px 0;
+  padding: 2px;
+  mask-image: linear-gradient(90deg, #000 88%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent);
+}
+.sugg::-webkit-scrollbar {
+  display: none;
+}
+.sugg-chip {
+  --c: var(--accent);
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 17px;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text);
+  background: color-mix(in srgb, var(--c) 12%, var(--card-2));
+  border: 1px solid color-mix(in srgb, var(--c) 28%, transparent);
+  transition:
+    background-color 0.2s var(--ease),
+    border-color 0.2s var(--ease);
+}
+.sugg-chip svg {
+  color: var(--c);
+}
+.sugg-chip.on {
+  background: color-mix(in srgb, var(--accent) 22%, var(--card-2));
+  border-color: var(--accent);
+}
+.sugg-k {
+  color: var(--text-2);
+  font-weight: 500;
+}
+.sugg-label {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-2);
+  margin: 4px 4px 0;
+}
+.bform-sugg {
+  width: 100%;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--sep);
+}
+.bform-sugg .sugg {
+  margin-top: 8px;
+}
+
+/* budget sheet: calmer, tidier */
+.bform {
+  padding-bottom: 8px;
+}
+.bform-field {
+  margin-bottom: 16px;
+}
+.bform-field > label {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--text-2);
+  margin: 0 6px 7px;
+}
+.bform .input,
+.bform-select {
+  height: 52px;
+}
+.bform-box {
+  padding: 10px;
+}
+.bform-cats {
+  padding: 12px;
+}
+.bform-add {
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 20px;
+  border-width: 1.5px;
+  font-size: 15px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+/* main tabs without a big title: a little breathing room under the top buttons */
+.screen.no-title .hdr-bar + * {
+  margin-top: 10px;
+}
+
+/* friends entry: name field + "Contacts" button side by side */
+.entry-who {
+  display: flex;
+  gap: 8px;
+}
+.entry-who .input {
+  flex: 1;
+  min-width: 0;
+}
+.entry-contact {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  border-radius: 14px;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 14%, var(--card-2));
+  border: 1px solid color-mix(in srgb, var(--green) 30%, transparent);
+}
+
+/* ───────── WhatsApp reminder button ───────── */
+.btn.wa-btn {
+  background: #25d366;
+  color: #fff;
+}
+.btn.wa-btn.block {
+  width: 100%;
+}
+
+/* ───────── Shared money history page (mony-note.web.app/#st=…) ───────── */
+.stmt {
+  min-height: 100%;
+  overflow-y: auto;
+  padding: calc(var(--safe-t) + 24px) 16px 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  background: radial-gradient(120% 60% at 50% 0%, color-mix(in srgb, var(--accent) 16%, var(--bg)), var(--bg));
+}
+.stmt-card {
+  width: 100%;
+  max-width: 460px;
+  background: var(--card);
+  border-radius: 26px;
+  padding: 20px;
+  box-shadow: var(--shadow);
+}
+.stmt-card h2 {
+  margin: 14px 0 6px;
+}
+.stmt-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.stmt-small {
+  font-size: 13px;
+  color: var(--text-2);
+}
+.stmt-bal {
+  text-align: center;
+  padding: 22px 12px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--c) 12%, var(--card-2));
+  margin-bottom: 14px;
+}
+.stmt-what {
+  font-weight: 650;
+  margin-top: 4px;
+}
+.stmt-amt {
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--c);
+  margin-top: 2px;
+}
+.stmt-list {
+  display: grid;
+  gap: 2px;
+}
+.stmt-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 4px;
+  border-bottom: 1px solid var(--sep);
+}
+.stmt-row:last-child {
+  border-bottom: 0;
+}
+.stmt-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.stmt-t {
+  font-weight: 600;
+  font-size: 15px;
+}
+.stmt-cta {
+  color: var(--text-2);
+  font-size: 14px;
+  text-decoration: none;
+  padding: 10px 16px;
+  border-radius: 20px;
+  background: var(--card);
+}
+.stmt-cta b {
+  color: var(--accent);
 }

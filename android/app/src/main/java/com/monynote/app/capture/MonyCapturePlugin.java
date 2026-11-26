@@ -1,0 +1,128 @@
+package com.monynote.app.capture;
+
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.provider.Settings;
+import androidx.core.app.NotificationManagerCompat;
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.lang.ref.WeakReference;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** JavaScript bridge: window.Capacitor.Plugins.MonyCapture */
+@CapacitorPlugin(name = "MonyCapture")
+public class MonyCapturePlugin extends Plugin {
+    private static WeakReference<MonyCapturePlugin> live = new WeakReference<>(null);
+    private long openId = -1;
+
+    @Override
+    public void load() {
+        live = new WeakReference<>(this);
+        Intent i = getActivity().getIntent();
+        if (i != null) openId = i.getLongExtra(Prompt.EXTRA_OPEN, -1);
+    }
+
+    @Override
+    protected void handleOnNewIntent(Intent intent) {
+        super.handleOnNewIntent(intent);
+        long id = intent.getLongExtra(Prompt.EXTRA_OPEN, -1);
+        if (id >= 0) {
+            openId = id;
+            notifyListeners("captured", new JSObject());
+        }
+    }
+
+    /** something new was captured or chosen → tell the app if it is running */
+    static void emit(Context c) {
+        MonyCapturePlugin p = live.get();
+        if (p != null && p.getBridge() != null) p.getBridge().executeOnMainThread(() -> p.notifyListeners("captured", new JSObject()));
+    }
+
+    private boolean listenerOn() {
+        return NotificationManagerCompat.getEnabledListenerPackages(getContext()).contains(getContext().getPackageName());
+    }
+
+    @PluginMethod
+    public void status(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("listener", listenerOn());
+        r.put("notifications", NotificationManagerCompat.from(getContext()).areNotificationsEnabled());
+        call.resolve(r);
+    }
+
+    /** opens Android's "Notification access" page, with Mony Note highlighted where supported */
+    @PluginMethod
+    public void openListenerSettings(PluginCall call) {
+        Intent i;
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            i = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS);
+            i.putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, new ComponentName(getContext(), TxListenerService.class).flattenToString());
+        } else {
+            i = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+        }
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            getContext().startActivity(i);
+        } catch (Exception e) {
+            getContext().startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        }
+        call.resolve();
+    }
+
+    /** categories (most used first), learned merchants and which sources to watch */
+    @PluginMethod
+    public void setConfig(PluginCall call) {
+        try {
+            CaptureStore.setConfig(getContext(), new JSONObject(call.getData().toString()));
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
+    }
+
+    /** everything captured since last time (+ which one the user tapped to open) */
+    @PluginMethod
+    public void drain(PluginCall call) {
+        JSONArray items = CaptureStore.drain(getContext());
+        JSObject r = new JSObject();
+        try {
+            r.put("items", new JSArray(items.toString()));
+        } catch (Exception e) {
+            r.put("items", new JSArray());
+        }
+        r.put("open", openId);
+        openId = -1;
+        call.resolve(r);
+    }
+
+    /** a sample pop-up, so the tutorial can show how it works */
+    @PluginMethod
+    public void test(PluginCall call) {
+        try {
+            JSONObject item = new JSONObject();
+            String cur = call.getString("currency", "");
+            double amount = call.getDouble("amount", 45.5);
+            item.put("id", CaptureStore.nextId(getContext()));
+            item.put("text", "Purchase of " + cur + " " + amount + " with card ending 1234 at Coffee House. (Sample from Mony Note)");
+            item.put("source", "sms");
+            item.put("pkg", "sample");
+            item.put("at", System.currentTimeMillis());
+            item.put("amount", amount);
+            item.put("currency", cur);
+            item.put("type", "expense");
+            item.put("merchant", "Coffee House");
+            item.put("sample", true);
+            CaptureStore.add(getContext(), item);
+            Prompt.show(getContext(), item);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
+    }
+}

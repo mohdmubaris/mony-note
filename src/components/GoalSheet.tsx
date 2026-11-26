@@ -8,6 +8,17 @@ import { Icon } from './Icon'
 import { IconLibrary } from './IconLibrary'
 import { ColorPick, confirmDialog, Sheet } from './ui'
 
+const GOAL_IDEAS: [string, string, string][] = [
+  ['Emergency fund', '🛟', '#30D158'],
+  ['New phone', '📱', '#0A84FF'],
+  ['Car', '🚗', '#FF453A'],
+  ['Vacation', '🏖️', '#64D2FF'],
+  ['Hajj / Umrah', '🕋', '#AC8E68'],
+  ['Wedding', '💍', '#FF6482'],
+  ['Home deposit', '🏠', '#BF5AF2'],
+  ['Education', '🎓', '#5E5CE6'],
+]
+
 /** Create / edit a saving goal (used in More → Saving Goals and right inside "New transaction") */
 export function GoalSheet({ edit, onClose, onCreated }: { edit: Partial<Goal> | null; onClose: () => void; onCreated?: (id: number) => void }) {
   const { toast } = useUI()
@@ -42,6 +53,15 @@ export function GoalSheet({ edit, onClose, onCreated }: { edit: Partial<Goal> | 
         </motion.span>
         <input autoFocus className="input" placeholder="Goal name, e.g. New iPhone, Hajj, Car" value={g.name ?? ''} onChange={(e) => setG((x) => ({ ...x, name: e.target.value }))} />
       </div>
+      {!g.id && !g.name?.trim() && (
+        <div className="sugg" style={{ marginBottom: 12 }}>
+          {GOAL_IDEAS.map(([name, emoji, color]) => (
+            <motion.button key={name} type="button" whileTap={{ scale: 0.92 }} className="sugg-chip" onClick={() => setG((x) => ({ ...x, name, emoji, color }))}>
+              {emoji} {name}
+            </motion.button>
+          ))}
+        </div>
+      )}
       <div className="grid-2">
         <div className="field">
           <label>Target ({getCurrency()})</label>

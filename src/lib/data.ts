@@ -3,6 +3,7 @@ import type { Transaction } from '../types'
 import { addEvery, } from './finance'
 import { dayKey, todayISO } from './format'
 import { detectSubscriptions } from './insights'
+import { migrateIds } from './syncCore'
 
 const TABLES = ['accounts', 'categories', 'transactions', 'budgets', 'goals', 'planned', 'inbox', 'rules', 'settings', 'widgets', 'people', 'debts', 'investments'] as const
 
@@ -15,15 +16,20 @@ export function download(name: string, data: string | Blob, type = 'application/
   setTimeout(() => URL.revokeObjectURL(a.href), 2000)
 }
 
-export async function exportBackup(includePhotos = false) {
+/** the full backup file's text (also used for iCloud Drive) */
+export async function backupJson(includePhotos = false) {
   const out: Record<string, unknown[]> = {}
   for (const t of TABLES) {
     let rows = await db.table(t).toArray()
     if (t === 'transactions' && !includePhotos) rows = rows.map((r: Transaction) => ({ ...r, photo: undefined }))
-    if (t === 'settings') rows = rows.filter((r: { key: string }) => !['pin', 'fx', 'spaceIdentity', 'vaultKey', 'vaultSalt'].includes(r.key))
+    if (t === 'settings') rows = rows.filter((r: { key: string }) => !['pin', 'fx', 'spaceIdentity', 'vaultKey', 'vaultSalt', 'icloudDir', 'icloudAuto', 'session'].includes(r.key))
     out[t] = rows
   }
-  const json = JSON.stringify({ app: 'mony-note', version: 1, exportedAt: new Date().toISOString(), data: out })
+  return JSON.stringify({ app: 'mony-note', version: 1, exportedAt: new Date().toISOString(), data: out })
+}
+
+export async function exportBackup(includePhotos = false) {
+  const json = await backupJson(includePhotos)
   download(`mony-note-backup-${dayKey(todayISO())}.json`, json)
   await setSetting('lastBackup', Date.now())
 }
@@ -38,6 +44,8 @@ export async function restoreBackup(file: File) {
       await db.table(t).bulkAdd(j.data[t])
     }
   })
+  // backups made before sync have per-device ids → give them global ids
+  await migrateIds(db)
 }
 
 export async function exportCSV() {
@@ -159,6 +167,8 @@ export async function cleanTransactions() {
 }
 
 export async function removeAllData() {
+  // signed in: also remove the synced copy, or other devices / the next sign-in would bring it back
+  await import('./sync').then((s) => (s.stopSync(), s.deleteCloudCopy())).catch(() => {})
   await db.delete()
   localStorage.clear()
   location.reload()

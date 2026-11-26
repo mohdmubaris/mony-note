@@ -66,6 +66,27 @@ function TxForm({ d, onTitle }: { d: TxDraft; onTitle: (t: string | null) => voi
   const cats = useMemo(() => (data?.categories ?? []).filter((c) => c.kind === catKind && !c.archived), [data, catKind])
   const amount = evalAmount(amountStr)
   const meta = TYPE_META[type]
+  // notes I used before for this category (newest first) → one tap to reuse
+  const noteIdeas = useMemo(() => {
+    const out: string[] = []
+    const cur = note.trim().toLowerCase()
+    for (const x of data?.txs ?? []) {
+      if (out.length >= 5) break
+      if (categoryId != null ? x.categoryId !== categoryId : x.type !== type) continue
+      const n = (x.note || x.merchant || '').trim()
+      if (n && n.toLowerCase() !== cur && !out.some((o) => o.toLowerCase() === n.toLowerCase())) out.push(n)
+    }
+    return out
+  }, [data?.txs, categoryId, type, note])
+  const noteChips = noteIdeas.length > 0 && (
+    <div className="sugg">
+      {noteIdeas.map((n) => (
+        <motion.button key={n} type="button" whileTap={{ scale: 0.92 }} className="sugg-chip" onClick={() => setNote(n)}>
+          {n}
+        </motion.button>
+      ))}
+    </div>
+  )
 
   // live currency conversion preview
   useEffect(() => {
@@ -289,6 +310,7 @@ function TxForm({ d, onTitle }: { d: TxDraft; onTitle: (t: string | null) => voi
           <div className="field">
             <label>Note / merchant</label>
             <input autoFocus className="input" value={note} placeholder="What was it for?" onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && setDetails(false)} />
+            {noteChips}
           </div>
           <div className="field">
             <label>Account</label>
@@ -517,6 +539,7 @@ function TxForm({ d, onTitle }: { d: TxDraft; onTitle: (t: string | null) => voi
           <input className="input" value={note} placeholder="What was it for?" onChange={(e) => setNote(e.target.value)} />
         </div>
       </div>
+      {noteChips && <div style={{ margin: '-6px 0 12px' }}>{noteChips}</div>}
 
       {d.id && (
         <button className="btn danger block" style={{ marginBottom: 12 }} onClick={remove}>

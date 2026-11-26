@@ -74,10 +74,13 @@ export function Tracking({ d }: { d: AppData }) {
     return () => io.disconnect()
   }, [groups.length])
 
+  // investments: what my portfolio is worth now (More → Investments)
+  const invested = useLiveQuery(async () => (await db.investments.toArray()).reduce((s, x) => s + (x.value || 0), 0), []) ?? 0
   const cards = [
     { label: 'Expenses', v: t.expense, emoji: '💸', c: 'var(--red)' },
-    { label: 'Income', v: t.income, emoji: '💰', c: 'var(--green)' },
     { label: 'Balance', v: t.balance, emoji: '👛', c: 'var(--blue)' },
+    { label: 'Income', v: t.income, emoji: '💰', c: 'var(--green)' },
+    { label: 'Investments', v: invested, emoji: '📈', c: 'var(--purple)' },
     { label: 'Deposits', v: t.deposit, emoji: '📥', c: 'var(--teal)' },
     { label: 'Withdrawals', v: t.withdrawal, emoji: '🏧', c: 'var(--orange)' },
     { label: 'Savings', v: t.saving, emoji: '🐷', c: 'var(--purple)' },

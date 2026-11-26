@@ -1,0 +1,136 @@
+/**
+ * Android app: automatic capture of bank SMS, e-mail and payment-app notifications.
+ *
+ *  notification arrives ─► TxListenerService (native, works while the app is closed)
+ *     ─► pop-up "AED 45 at Carrefour — what was it for?" [🍽️ Food] [🛒 Groceries] [More…]
+ *     ─► kept on the phone ─► this file adds it when the app opens (with the chosen category)
+ */
+import { Capacitor, registerPlugin } from '@capacitor/core'
+import { db, getSetting } from '../db'
+import type { AppData } from '../store'
+import type { InboxItem } from '../types'
+import { addToInbox, saveFromInbox } from './capture'
+import { parseMessage } from './parser'
+
+interface NativeItem {
+  id: number
+  text: string
+  source: 'sms' | 'email' | 'apps'
+  at: number
+  amount: number
+  currency: string
+  type: 'expense' | 'income'
+  merchant: string
+  categoryId?: number
+  sample?: boolean
+}
+interface MonyCapture {
+  status(): Promise<{ listener: boolean; notifications: boolean }>
+  openListenerSettings(): Promise<void>
+  setConfig(c: object): Promise<void>
+  drain(): Promise<{ items: NativeItem[]; open: number }>
+  test(o: { currency: string; amount: number }): Promise<void>
+  addListener(e: 'captured', cb: () => void): Promise<{ remove: () => void }>
+}
+const MC = registerPlugin<MonyCapture>('MonyCapture')
+
+export const canNativeCapture = () => Capacitor.getPlatform() === 'android'
+
+export interface CaptureSources {
+  sms: boolean
+  email: boolean
+  apps: boolean
+}
+export const DEFAULT_SOURCES: CaptureSources = { sms: true, email: true, apps: true }
+
+export async function captureStatus() {
+  if (!canNativeCapture()) return { listener: false, notifications: false }
+  return MC.status().catch(() => ({ listener: false, notifications: false }))
+}
+export const openNotificationAccess = () => MC.openListenerSettings()
+export const sendTestPopup = (currency: string) => MC.test({ currency, amount: 45.5 })
+
+/** tells the native side which category buttons to offer (most used first) and the merchants it learned */
+export async function pushCaptureConfig(d: AppData) {
+  if (!canNativeCapture()) return
+  const since = Date.now() - 120 * 864e5
+  const uses = new Map<number, number>()
+  for (const t of d.txs) if (t.categoryId != null && new Date(t.date).getTime() > since) uses.set(t.categoryId, (uses.get(t.categoryId) ?? 0) + 1)
+  const list = (kind: 'expense' | 'income') =>
+    d.categories
+      .filter((c) => c.kind === kind && !c.archived)
+      .sort((a, b) => (uses.get(b.id!) ?? 0) - (uses.get(a.id!) ?? 0) || a.order - b.order)
+      .slice(0, 8)
+      .map((c) => ({ id: c.id, name: c.name, emoji: c.emoji }))
+  const rules: Record<string, number> = {}
+  for (const r of (await db.rules.toArray()).sort((a, b) => b.hits - a.hits).slice(0, 400)) if (r.keyword.length >= 4) rules[r.keyword] = r.categoryId
+  await MC.setConfig({
+    enabled: d.settings.captureOn !== false,
+    popup: d.settings.capturePopup !== false,
+    sources: { ...DEFAULT_SOURCES, ...((d.settings.captureSources as Partial<CaptureSources>) ?? {}) },
+    categories: { expense: list('expense'), income: list('income') },
+    rules,
+  }).catch(() => {})
+}
+
+/**
+ * Takes what the phone captured since last time.
+ * Returns how many were recorded (category chosen on the pop-up), how many wait in the Inbox,
+ * and the Inbox item to open if the user tapped the pop-up.
+ */
+export async function drainCaptured(): Promise<{ saved: number; waiting: number; open?: InboxItem }> {
+  if (!canNativeCapture()) return { saved: 0, waiting: 0 }
+  const { items, open } = await MC.drain()
+  const map: Record<string, number> = JSON.parse(localStorage.getItem('cap-map') || '{}')
+  let saved = 0
+  let waiting = 0
+  for (const it of items) {
+    if (it.sample) continue // the tutorial's sample pop-up is not a real payment
+    let inboxId = map[it.id]
+    if (inboxId == null) {
+      // the app's own parser knows more banks; the phone's quick check fills any gap
+      const p = parseMessage(it.text)
+      const parsed = {
+        ...p,
+        amount: p.amount ?? it.amount,
+        currency: p.currency ?? (it.currency || undefined),
+        type: p.type ?? it.type,
+        merchant: p.merchant ?? (it.merchant || undefined),
+      }
+      const r = await addToInbox(it.text, it.source === 'apps' ? 'notification' : it.source, parsed, it.at)
+      if (r.id == null) continue
+      inboxId = map[it.id] = r.id
+      if (r.status === 'saved') saved++
+      else if (it.categoryId == null) waiting++
+    }
+    if (it.categoryId != null) {
+      const row = await db.inbox.get(inboxId)
+      if (row?.status === 'pending') {
+        await saveFromInbox(inboxId, { categoryId: it.categoryId, type: it.type })
+        saved++
+      }
+    }
+  }
+  // forget old mappings
+  const ids = Object.keys(map).map(Number).sort((a, b) => b - a)
+  for (const k of ids.slice(300)) delete map[k]
+  localStorage.setItem('cap-map', JSON.stringify(map))
+  const openRow = open > 0 && map[open] != null ? await db.inbox.get(map[open]) : undefined
+  return { saved, waiting, open: openRow?.status === 'pending' ? openRow : undefined }
+}
+
+/** live: something was captured while the app is open */
+export function onCaptured(cb: () => void): () => void {
+  if (!canNativeCapture()) return () => {}
+  let h: { remove: () => void } | null = null
+  let dead = false
+  MC.addListener('captured', cb).then((x) => (dead ? x.remove() : (h = x)))
+  return () => {
+    dead = true
+    h?.remove()
+  }
+}
+
+export async function captureIntroSeen() {
+  return !!(await getSetting('captureIntro', false))
+}

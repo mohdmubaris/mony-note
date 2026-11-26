@@ -63,7 +63,7 @@ export interface Transaction {
   /** set when this transaction was created from a Friends ledger entry */
   debtId?: number
   /** Where this record came from */
-  source: 'manual' | 'sms' | 'email' | 'share' | 'planned' | 'import'
+  source: 'manual' | 'sms' | 'email' | 'share' | 'planned' | 'import' | 'notification'
   createdAt: number
 }
 
@@ -114,7 +114,7 @@ export interface Planned {
 export interface InboxItem {
   id?: number
   raw: string
-  source: 'sms' | 'email' | 'share' | 'paste'
+  source: 'sms' | 'email' | 'share' | 'paste' | 'notification'
   receivedAt: number
   parsed: ParsedMessage
   status: 'pending' | 'saved' | 'dismissed'

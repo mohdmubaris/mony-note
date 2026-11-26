@@ -1,5 +1,5 @@
 import { db, getSetting } from '../db'
-import type { InboxItem, Transaction, TxType } from '../types'
+import type { InboxItem, ParsedMessage, Transaction, TxType } from '../types'
 import { toBase } from './fx'
 import { getCurrency, toLocalISO } from './format'
 import { merchantKey, parseMessage } from './parser'
@@ -18,11 +18,15 @@ export async function ingest(raw: string, source: InboxItem['source']): Promise<
   // de-duplicate: same text received within 10 minutes (e.g. SMS + notification of the same thing)
   const recent = await db.inbox.where('receivedAt').above(Date.now() - 10 * 60 * 1000).toArray()
   if (recent.some((r) => r.raw.trim() === raw.trim())) return { status: 'ignored' }
+  return addToInbox(raw, source, parsed)
+}
 
+/** puts an already-parsed message in the Inbox (or records it at once in "auto" mode for known merchants) */
+export async function addToInbox(raw: string, source: InboxItem['source'], parsed: ParsedMessage, receivedAt = Date.now()): Promise<{ status: 'inbox' | 'saved'; id?: number }> {
   const mode = await getSetting<'ask' | 'auto'>('captureMode', 'ask')
   const rule = parsed.merchant ? await db.rules.where('keyword').equals(merchantKey(parsed.merchant)).first() : undefined
 
-  const item: InboxItem = { raw, source, receivedAt: Date.now(), parsed, status: 'pending' }
+  const item: InboxItem = { raw, source, receivedAt, parsed, status: 'pending' }
   const id = await db.inbox.add(item)
 
   if (mode === 'auto' && rule && parsed.type) {
@@ -103,12 +107,17 @@ export async function ingestFromUrl(): Promise<boolean> {
   const text = u.searchParams.get('capture') || u.searchParams.get('text') || u.searchParams.get('body')
   if (!text) return false
   const src = (u.searchParams.get('source') as InboxItem['source']) || 'share'
-  await ingest(text, src)
-  u.searchParams.delete('capture')
-  u.searchParams.delete('text')
-  u.searchParams.delete('body')
-  u.searchParams.delete('title')
-  u.searchParams.delete('source')
+  // iPhone Shortcut with a "Choose from Menu" step sends the chosen category: &cat=Food
+  const cat = u.searchParams.get('cat')?.trim().toLowerCase()
+  // use the link up right away, so it can never be added twice
+  for (const k of ['cat', 'capture', 'text', 'body', 'title', 'source']) u.searchParams.delete(k)
   history.replaceState(null, '', u.pathname + (u.search || '') + u.hash)
+  const r = await ingest(text, src)
+  if (cat && r.status === 'inbox' && r.id) {
+    const item = await db.inbox.get(r.id)
+    const kind = item?.parsed.type === 'income' || item?.parsed.type === 'deposit' ? 'income' : 'expense'
+    const c = (await db.categories.toArray()).find((x) => !x.archived && x.kind === kind && x.name.toLowerCase() === cat)
+    if (c) await saveFromInbox(r.id, { categoryId: c.id })
+  }
   return true
 }

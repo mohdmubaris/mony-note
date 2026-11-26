@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { Icon } from '../components/Icon'
 import { AccountPill } from '../components/shared'
 import { Amount, confirmDialog, Empty, Ring, Screen, Segmented, Sheet, spring } from '../components/ui'
@@ -127,6 +127,33 @@ const SPANS: { v: Budget['period']; l: string }[] = [
   { v: 'yearly', l: 'Yearly' },
 ]
 
+// name ideas → the categories they usually cover
+const NAME_IDEAS: Record<'recurring' | 'project', { name: string; emoji: string; cats: string[] }[]> = {
+  recurring: [
+    { name: 'Monthly food', emoji: '🍽️', cats: ['Food', 'Eating Out', 'Groceries', 'Snacks'] },
+    { name: 'Groceries', emoji: '🛒', cats: ['Groceries', 'Fruits', 'Vegetables'] },
+    { name: 'Bills', emoji: '🧾', cats: ['Bills', 'Electricity', 'Mobile', 'Telephone'] },
+    { name: 'Getting around', emoji: '🚗', cats: ['Transportation', 'Gasoline', 'Car'] },
+    { name: 'Shopping', emoji: '🛍️', cats: ['Shopping', 'Clothing', 'Beauty'] },
+    { name: 'Fun money', emoji: '🎉', cats: ['Entertainment', 'Social', 'Eating Out'] },
+  ],
+  project: [
+    { name: 'Trip', emoji: '✈️', cats: ['Travel', 'Eating Out', 'Transportation', 'Shopping'] },
+    { name: 'Wedding', emoji: '💍', cats: ['Gift', 'Clothing', 'Beauty', 'Eating Out'] },
+    { name: 'Ramadan', emoji: '🌙', cats: ['Groceries', 'Food', 'Gift', 'Family'] },
+    { name: 'Home move', emoji: '📦', cats: ['Furniture', 'Home', 'Transportation'] },
+    { name: 'Birthday', emoji: '🎂', cats: ['Gift', 'Eating Out', 'Entertainment'] },
+    { name: 'New baby', emoji: '👶', cats: ['Baby', 'Health', 'Shopping'] },
+  ],
+}
+const POPULAR = ['Groceries', 'Eating Out', 'Transportation', 'Shopping', 'Bills', 'Rent', 'Gasoline', 'Entertainment']
+/** a friendly round number: 1,234 → 1,250 · 87 → 90 */
+const nice = (v: number) => {
+  if (v <= 0) return 0
+  const step = v < 100 ? 5 : v < 1000 ? 10 : v < 10000 ? 50 : 500
+  return Math.ceil(v / step) * step
+}
+
 /** Name · value · recurring or project · time span · categories included */
 function BudgetForm({ d, edit, onClose }: { d: AppData; edit: Partial<Budget>; onClose: () => void }) {
   const { toast } = useUI()
@@ -144,6 +171,47 @@ function BudgetForm({ d, edit, onClose }: { d: AppData; edit: Partial<Budget>; o
   const [newCat, setNewCat] = useState<Partial<Category> | null>(null)
   const chosen = cats.map((id) => d.catMap.get(id)).filter(Boolean) as Category[]
   const all = d.categories.filter((c) => c.kind === 'expense' && !c.archived).sort((a, b) => a.name.localeCompare(b.name))
+
+  // ── suggestions from my own spending (last 90 days) ──
+  const spend = useMemo(() => {
+    const since = Date.now() - 90 * 864e5
+    const m = new Map<number, number>()
+    let total = 0
+    let count = 0
+    for (const x of d.txs) {
+      if (x.type !== 'expense' || new Date(x.date).getTime() < since) continue
+      total += x.amount
+      count++
+      if (x.categoryId != null) m.set(x.categoryId, (m.get(x.categoryId) ?? 0) + x.amount)
+    }
+    return { m, total, count }
+  }, [d.txs])
+  const suggestCats = useMemo(() => {
+    const top = [...spend.m.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => d.catMap.get(id)).filter((c): c is Category => !!c && !c.archived && c.kind === 'expense')
+    const pop = POPULAR.map((n) => all.find((c) => c.name === n)).filter((c): c is Category => !!c)
+    const out: Category[] = []
+    for (const c of [...top, ...pop]) if (!cats.includes(c.id!) && !out.some((o) => o.id === c.id)) out.push(c)
+    return out.slice(0, 6)
+  }, [spend, cats, all, d.catMap])
+  // what these categories usually cost per period (from the last 90 days)
+  const amountIdeas = useMemo(() => {
+    const in90 = cats.length ? cats.reduce((s, id) => s + (spend.m.get(id) ?? 0), 0) : spend.total
+    // only once there is enough history to say something useful
+    if (!in90 || spend.count < 8) return []
+    const perDay = in90 / 90
+    const days = timing === 'project' ? Math.max(1, Math.round((new Date(end).getTime() - new Date(start).getTime()) / 864e5) + 1) : { daily: 1, weekly: 7, monthly: 30.4, yearly: 365 }[period]
+    const usual = perDay * days
+    return [
+      { label: 'Usual', v: nice(usual) },
+      { label: 'Save 10%', v: nice(usual * 0.9) },
+      { label: 'Save 20%', v: nice(usual * 0.8) },
+    ].filter((x, i, a) => x.v > 0 && a.findIndex((y) => y.v === x.v) === i)
+  }, [cats, spend, timing, period, start, end])
+  const applyIdea = (idea: { name: string; cats: string[] }) => {
+    setName(idea.name)
+    const ids = idea.cats.map((n) => all.find((c) => c.name === n)?.id).filter((x): x is number => x != null)
+    if (ids.length) setCats((s) => [...new Set([...s, ...ids])])
+  }
 
   const save = async (e?: React.FormEvent) => {
     e?.preventDefault()
@@ -191,6 +259,15 @@ function BudgetForm({ d, edit, onClose }: { d: AppData; edit: Partial<Budget>; o
       <div className="bform-field">
         <label>Budget name</label>
         <input className="input" placeholder={chosen.length === 1 ? chosen[0].name : 'e.g. Monthly food, Wedding, Trip'} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
+        {!name.trim() && (
+          <div className="sugg">
+            {NAME_IDEAS[timing].map((x) => (
+              <motion.button key={x.name} type="button" whileTap={{ scale: 0.92 }} className="sugg-chip" onClick={() => applyIdea(x)}>
+                {x.emoji} {x.name}
+              </motion.button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="bform-field">
@@ -199,6 +276,15 @@ function BudgetForm({ d, edit, onClose }: { d: AppData; edit: Partial<Budget>; o
           <input className="input num" inputMode="decimal" placeholder="Enter amount" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} />
           <span>{d.settings.currency as string}</span>
         </div>
+        {amountIdeas.length > 0 && (
+          <div className="sugg">
+            {amountIdeas.map((x) => (
+              <motion.button key={x.label} type="button" whileTap={{ scale: 0.92 }} className={`sugg-chip${Number(amount) === x.v ? ' on' : ''}`} onClick={() => setAmount(String(x.v))}>
+                <span className="sugg-k">{x.label}</span> {x.v.toLocaleString()}
+              </motion.button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="bform-field">
@@ -258,6 +344,31 @@ function BudgetForm({ d, edit, onClose }: { d: AppData; edit: Partial<Budget>; o
           <button type="button" className="bform-add" onClick={() => setPicking(true)}>
             <Icon name="plus" size={20} stroke={2.4} /> Add category
           </button>
+          {suggestCats.length > 0 && (
+            <div className="bform-sugg">
+              <span className="sugg-label">✨ Suggested{spend.m.size ? ' · where your money goes' : ''}</span>
+              <div className="sugg">
+                <AnimatePresence initial={false}>
+                  {suggestCats.map((c) => (
+                    <motion.button
+                      key={c.id}
+                      layout
+                      type="button"
+                      className="sugg-chip"
+                      style={{ '--c': c.color } as React.CSSProperties}
+                      initial={{ opacity: 0, scale: 0.85 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.85 }}
+                      whileTap={{ scale: 0.9 }}
+                      onClick={() => setCats((s) => [...s, c.id!])}
+                    >
+                      <Icon name="plus" size={13} stroke={2.6} /> {c.emoji} {c.name}
+                    </motion.button>
+                  ))}
+                </AnimatePresence>
+              </div>
+            </div>
+          )}
           {!chosen.length && <p className="bform-hint" style={{ width: '100%' }}>No categories = every expense counts.</p>}
         </div>
       </div>

@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { db, setSetting } from './db'
 import { setCurrency } from './lib/format'
 import { currencyFromDevice } from './lib/locale'
@@ -148,12 +148,9 @@ export function UIProvider({ children }: { children: ReactNode }) {
 
   const setTab = useCallback((t: Tab) => {
     localStorage.setItem('tab', t)
-    // a transition render is interruptible: the browser keeps animating (tab highlight, taps) while
-    // the new screen is drawn, instead of freezing for a moment on heavy screens
-    startTransition(() => {
-      setTabState(t)
-      setStack([])
-    })
+    // tabs are kept alive (see App), so showing one is cheap → switch right away, no waiting
+    setTabState(t)
+    setStack([])
   }, [])
 
   // Browser / Android back button pops the in-app stack
@@ -218,7 +215,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
 
 // ───────────────────────── Appearance: palette, style, icons, text size ─────────────────────────
 
-export type Palette = 'sunset' | 'ocean' | 'aurora' | 'forest' | 'candy' | 'mono' | 'royal' | 'lagoon' | 'ember'
+export type Palette = 'sunset' | 'ocean' | 'aurora' | 'forest' | 'candy' | 'mono' | 'royal' | 'lagoon' | 'ember' | 'azure' | 'pure'
 export type UIStyle = 'glass' | 'solid' | 'minimal'
 export type IconStyle = 'emoji' | 'badge' | 'mono'
 export type TextSize = 'small' | 'default' | 'large'
