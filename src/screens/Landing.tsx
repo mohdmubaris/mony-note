@@ -35,6 +35,7 @@ const FEATURES = [
   { e: '⚡', t: 'Add in one tap', d: 'Pick a category, type the amount, done. Faster than writing it down.' },
   { e: '📩', t: 'Reads bank messages', d: 'Bank SMS, e-mail and payment apps pop up: “What was it for?” Tap, and it is saved.' },
   { e: '💚', t: 'Safe to spend', d: 'See how much you can spend today without breaking the month.' },
+  { e: '🧾', t: 'Bills & subscriptions', d: 'Netflix, rent, credit card due dates — reminded before each one, so you never pay a late fee.' },
   { e: '🎯', t: 'Budgets & goals', d: 'Monthly, trips, weddings, Ramadan… and savings goals that keep you going.' },
   { e: '🤝', t: 'Friends ledger', d: 'Who owes whom, in any currency. Remind on WhatsApp with one tap.' },
   { e: '🔄', t: 'Every device', d: 'Phone, computer and browser stay in sync, encrypted.' },

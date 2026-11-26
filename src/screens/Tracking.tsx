@@ -14,6 +14,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db'
 import { summarizeAll } from '../lib/ledger'
 import { KIND_META } from '../lib/spaces'
+import { BillsStrip } from './Bills'
 import { BellButton } from './Alerts'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -142,6 +143,7 @@ export function Tracking({ d }: { d: AppData }) {
       <SummaryCards cards={cards} onOpen={openCard} />
       <WaterBar d={d} />
       <ScreenWidgets d={d} place="tracking" />
+      <BillsStrip d={d} />
       <TypeSheet d={d} kind={cardOpen} txs={filtered} period={month != null ? `${MONTHS[month]} ${year}` : String(year)} accountId={accId} onClose={() => setCardOpen(null)} />
 
       {d.inbox.length > 0 && (

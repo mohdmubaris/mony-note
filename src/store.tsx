@@ -86,6 +86,7 @@ export type RouteName =
   | 'alerts'
   | 'investments'
   | 'quickadd'
+  | 'bills'
 
 export interface Route {
   key: number

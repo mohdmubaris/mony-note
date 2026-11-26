@@ -108,7 +108,21 @@ export interface Planned {
   /** Auto-add when due, otherwise just remind */
   auto: boolean
   active: boolean
+  /** what it is: subscription, credit card, bill… (wording, icons, grouping) */
+  kind?: BillKind
+  emoji?: string
+  /** remind this many days before the due date (0 = on the day) */
+  remind?: number[]
+  /** amount changes each time (card statement, electricity) */
+  varies?: boolean
+  /** free trial: `next` is the day it ends */
+  trial?: boolean
+  /** credit card being paid off (a payment = transfer to this card) */
+  cardId?: number
+  /** due day of the month (keeps the 31st after short months) */
+  day?: number
 }
+export type BillKind = 'subscription' | 'card' | 'bill' | 'rent' | 'loan' | 'income' | 'other'
 
 /** A captured bank SMS / email / shared text waiting for the user to confirm */
 export interface InboxItem {

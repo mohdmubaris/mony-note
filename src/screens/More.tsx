@@ -4,6 +4,7 @@ import { motion } from 'framer-motion'
 import { Reveal, Row, Screen } from '../components/ui'
 import { useUI, type AppData } from '../store'
 import { waterSettings } from '../lib/water'
+import { upcoming as upcomingBills } from '../lib/bills'
 import { Avatar, type Profile, type Session } from './Profile'
 
 export function More({ d }: { d: AppData }) {
@@ -86,6 +87,18 @@ export function More({ d }: { d: AppData }) {
 
       <div className="section-title sm">Tools</div>
       <div className="list">
+        <Row
+          emoji="🧾"
+          color="#FF375F"
+          title={<>Bills & subscriptions <span className="new-tag">NEW</span></>}
+          sub={(() => {
+            const soon = upcomingBills(d.planned, 7).length
+            return d.planned.length ? `${d.planned.filter((p) => p.active).length} tracked${soon ? ` · ${soon} due this week` : ''}` : 'Subscriptions, rent, card due dates — get reminded'
+          })()}
+          end={upcomingBills(d.planned, 2).length ? <span className="badge">{upcomingBills(d.planned, 2).length}</span> : undefined}
+          chevron
+          onClick={() => push('bills')}
+        />
         <Row icon="trend" color="#30D158" title={<>Investments <span className="new-tag">NEW</span></>} sub="Stocks, gold, funds, deposits & ideas" chevron onClick={() => push('investments')} />
         <Row emoji="⚡" color="#FF9F0A" title={<>Quick add shortcuts <span className="new-tag">NEW</span></>} sub="Back Tap, Siri, widget, Quick Settings tile…" chevron onClick={() => push('quickadd')} />
         <Row emoji="💧" color="#0A84FF" title={<>Water tracker <span className="new-tag">NEW</span></>} sub={waterSettings(d.settings).show ? 'Daily goal, reminders & streak' : 'Off · tap to turn on'} chevron onClick={openWater} />
@@ -94,8 +107,6 @@ export function More({ d }: { d: AppData }) {
         <Row icon="bank" color="#5E5CE6" title="Accounts" sub={`${d.accounts.filter((a) => !a.archived).length} wallets, banks & savings`} chevron onClick={() => push('accounts')} />
         <Row icon="tag" color="#FF375F" title="Categories" chevron onClick={() => push('categories')} />
         <Row icon="flag" color="#30B0C7" title="Saving Goals" chevron onClick={() => push('goals')} />
-        <Row icon="calendar" color="#BF5AF2" title="Planned Tracking" sub="Recurring bills & salary" chevron onClick={() => push('planned')} />
-        <Row icon="repeat" color="#FF9F0A" title="Subscriptions & Leaks" chevron onClick={() => push('subscriptions')} />
         <Row icon="inbox" color="#0A84FF" title="Capture Inbox" end={d.inbox.length ? <span className="badge">{d.inbox.length}</span> : undefined} chevron onClick={() => push('inbox')} />
         <Row icon="receipt" color="#30D158" title="Attached Photos" chevron onClick={() => push('photos')} />
       </div>

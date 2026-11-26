@@ -13,6 +13,7 @@ import { useUI, type AppData } from '../store'
 import { SafeSetupSheet } from '../components/SafeSetup'
 import { LedgerCard } from './Friends'
 import { BellButton } from './Alerts'
+import { BillsStrip } from './Bills'
 import { WidgetGrid } from './Widgets'
 
 type Period = 'week' | 'month' | 'year' | 'all'
@@ -49,6 +50,9 @@ export function Overview({ d }: { d: AppData }) {
             </motion.button>
           </Reveal>
         )}
+        <Reveal className="span-2">
+          <BillsStrip d={d} />
+        </Reveal>
         <Reveal className="span-2">
           <SafePulse safe={safe} onOpen={() => push('safe')} />
           {!d.settings.safeSetupDone && (

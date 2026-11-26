@@ -1,8 +1,8 @@
 import { db, getSetting, setSetting } from '../db'
 import type { Transaction } from '../types'
-import { addEvery, } from './finance'
 import { dayKey, todayISO } from './format'
 import { detectSubscriptions } from './insights'
+import { nextDue } from './bills'
 import { migrateIds } from './syncCore'
 
 const TABLES = ['accounts', 'categories', 'transactions', 'budgets', 'goals', 'planned', 'inbox', 'rules', 'settings', 'widgets', 'people', 'debts', 'investments', 'water'] as const
@@ -218,7 +218,7 @@ export async function processPlanned() {
           createdAt: Date.now(),
         })
       } else reminders.push(p.note || 'Planned payment')
-      next = addEvery(next, p.every)
+      next = nextDue({ ...p, next })
       if (!p.auto) break
     }
     if (p.auto) await db.planned.update(p.id!, { next })

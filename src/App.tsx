@@ -37,8 +37,8 @@ import { homeSummary, phoneWidgets, widgetExtras, widgetSnapshot } from './lib/w
 import { onIosAction, pushIosQuick, pushIosWidget, takeIosAction, takeIosQuick } from './lib/iosWidget'
 import { checkRenewalAlerts, notify, processPlanned } from './lib/data'
 import { Budgets } from './screens/Budgets'
-import { CaptureSetup, Inbox, MonthBalance, Photos, SafeDetail, Subscriptions } from './screens/Capture'
-import { AccountDetail, Accounts, Categories, CategoryDetail, Goals, PlannedScreen } from './screens/Manage'
+import { CaptureSetup, Inbox, MonthBalance, Photos, SafeDetail } from './screens/Capture'
+import { AccountDetail, Accounts, Categories, CategoryDetail, Goals } from './screens/Manage'
 import { Friends, PersonDetail } from './screens/Friends'
 import { LegalScreen } from './screens/Legal'
 import { SpaceDetail } from './screens/Spaces'
@@ -56,6 +56,9 @@ import { runAutoNotices, syncAdminNotices } from './lib/notices'
 import { AppBanner } from './components/AppBanner'
 import { UIProvider, useAppearance, useData, useTheme, useUI, type AppData, type Route, type Tab } from './store'
 import { useOpenWidgetFromPhone } from './screens/Widgets'
+import { BillSheetHost, BillsScreen } from './screens/Bills'
+import { upcoming as upcomingBills } from './lib/bills'
+const billsSoon = (d: AppData) => upcomingBills(d.planned, 3).length
 import type { ThemeMode } from './types'
 
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
@@ -659,6 +662,7 @@ function Shell({ d }: { d: AppData }) {
       <WaterSheet d={d} open={waterOpen} onClose={() => setWaterOpen(false)} />
       <ScanBridge />
       <ConfirmHost />
+      <BillSheetHost d={d} />
       <AnimatePresence>
         {dragging && (
           <motion.div
@@ -743,7 +747,8 @@ function RouteView({ r, d }: { r: Route; d: AppData }) {
     categories: <Categories d={d} />,
     category: <CategoryDetail d={d} id={id} />,
     goals: <Goals d={d} />,
-    planned: <PlannedScreen d={d} />,
+    planned: <BillsScreen d={d} />,
+    bills: <BillsScreen d={d} />,
     settings: <General d={d} />,
     notifications: <NotifySettings d={d} />,
     data: <DataScreen d={d} />,
@@ -752,7 +757,7 @@ function RouteView({ r, d }: { r: Route; d: AppData }) {
     about: <About />,
     inbox: <Inbox d={d} />,
     'capture-setup': <CaptureSetup d={d} />,
-    subscriptions: <Subscriptions d={d} />,
+    subscriptions: <BillsScreen d={d} />,
     month: <MonthBalance d={d} />,
     safe: <SafeDetail d={d} />,
     photos: <Photos d={d} />,
@@ -819,8 +824,8 @@ function Sidebar({ d }: { d: AppData }) {
       <button className="side-item" onClick={() => push('inbox')}>
         <Icon name="inbox" /> Capture Inbox {d.inbox.length > 0 && <span className="badge">{d.inbox.length}</span>}
       </button>
-      <button className="side-item" onClick={() => push('subscriptions')}>
-        <Icon name="repeat" /> Subscriptions
+      <button className="side-item" onClick={() => push('bills')}>
+        <Icon name="repeat" /> Bills & subscriptions {billsSoon(d) > 0 && <span className="badge">{billsSoon(d)}</span>}
       </button>
       <button className="side-item" onClick={() => push('goals')}>
         <Icon name="flag" /> Saving Goals

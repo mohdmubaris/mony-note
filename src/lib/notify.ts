@@ -7,14 +7,15 @@
 import { db } from '../db'
 import type { AppData } from '../store'
 import { detectSubscriptions } from './insights'
+import { reminderTexts } from './bills'
 import { summarize } from './ledger'
 
 export type NotifKind = 'daily' | 'bills' | 'friends' | 'planned' | 'budgets' | 'goals' | 'summary' | 'water' | 'capture' | 'news'
 
 export const NOTIF_KINDS: { kind: NotifKind; emoji: string; title: string; sub: string; ts: boolean }[] = [
-  { kind: 'bills', emoji: '🧾', title: 'Bills & subscriptions', sub: 'A day before a recurring charge renews', ts: true },
+  { kind: 'bills', emoji: '🧾', title: 'Subscriptions & card payments', sub: 'Before renewals, free trials ending and card due dates', ts: true },
   { kind: 'friends', emoji: '🤝', title: 'Friends: money due', sub: 'On the day someone should pay you back, or you owe', ts: true },
-  { kind: 'planned', emoji: '🗓️', title: 'Planned payments', sub: 'Rent, salary, EMIs on their due date', ts: true },
+  { kind: 'planned', emoji: '🗓️', title: 'Bills & planned payments', sub: 'Rent, bills, EMIs, salary — on the days you choose', ts: true },
   { kind: 'budgets', emoji: '🎯', title: 'Budget alerts', sub: 'When a budget reaches 80% and when it is over', ts: true },
   { kind: 'capture', emoji: '📩', title: 'Payments to confirm', sub: 'Bank SMS / app payments: “what was it for?”', ts: true },
   { kind: 'daily', emoji: '✍️', title: 'Daily log reminder', sub: '“Did you record today\'s spending?”', ts: false },
@@ -238,10 +239,17 @@ export function plan(d: AppData, p: NotifPrefs, now = new Date()): Planned[] {
   // planned payments
   for (const x of d.planned) {
     if (!x.active) continue
-    add({ kind: 'planned', at: at9(x.next), title: `Due today: ${x.note || 'planned payment'}`, body: `${fmt(x.amount)}${x.auto ? ' — it will be recorded automatically.' : ' — tap to record it.'}` })
+    const kind: NotifKind = x.kind === 'subscription' || x.kind === 'card' || x.trial ? 'bills' : 'planned'
+    for (const r of reminderTexts(x, fmt, d.catMap)) {
+      const at = at9(x.next)
+      at.setDate(at.getDate() - r.before)
+      add({ kind, at, title: r.title, body: r.body })
+    }
   }
-  // subscriptions: the evening before they renew
+  // subscriptions spotted in spending (not tracked yet): the evening before they renew
+  const tracked = (name: string, amount: number) => d.planned.some((p) => (p.note ?? '').toLowerCase() === name.toLowerCase() && Math.abs(p.amount - amount) < Math.max(1, amount * 0.1))
   for (const s of detectSubscriptions(d.txs)) {
+    if (tracked(s.name, s.amount)) continue
     const day = new Date(`${s.next}T18:00`)
     day.setDate(day.getDate() - 1)
     add({ kind: 'bills', at: day, title: `${s.name} renews tomorrow`, body: `About ${fmt(s.amount)} will be charged.` })

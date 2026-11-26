@@ -137,74 +137,111 @@ export function WidgetGrid({ d, list, editing, onEdit }: { d: AppData; list: Wid
   }
   const endPress = () => clearTimeout(press.current.t)
   const live = menu ? (d.widgets.find((x) => x.id === menu.id) ?? null) : null
-  const move = async (w: WidgetDef, dir: -1 | 1) => {
-    const i = list.findIndex((x) => x.id === w.id)
-    const j = i + dir
-    if (j < 0 || j >= list.length) return
-    const other = list[j]
+  // drag to rearrange (in Edit mode, or after "Rearrange" from the long-press menu)
+  const [arranging, setArranging] = useState(false)
+  const edit = editing || arranging
+  const [over, setOver] = useState<number | null>(null)
+  const dragged = useRef(false)
+  const targetAt = (x: number, y: number, self: number) => {
+    for (const el of document.elementsFromPoint(x, y)) {
+      const slot = (el as HTMLElement).closest?.('[data-wid]') as HTMLElement | null
+      const id = slot ? Number(slot.dataset.wid) : NaN
+      if (slot && id !== self) return id
+    }
+    return null
+  }
+  const pointOf = (e: MouseEvent | TouchEvent | PointerEvent, info: { point: { x: number; y: number } }) => {
+    const p = 'changedTouches' in e && e.changedTouches.length ? e.changedTouches[0] : (e as MouseEvent)
+    return p && 'clientX' in p ? { x: p.clientX, y: p.clientY } : { x: info.point.x - window.scrollX, y: info.point.y - window.scrollY }
+  }
+  const drop = async (w: WidgetDef, targetId: number | null) => {
+    setOver(null)
+    if (targetId == null) return
+    // reorder every widget (one shared order, so it stays the same on all screens)
+    const all = [...d.widgets].sort((x, y) => x.order - y.order)
+    const from = all.findIndex((x) => x.id === w.id)
+    const to = all.findIndex((x) => x.id === targetId)
+    if (from < 0 || to < 0) return
+    const [m] = all.splice(from, 1)
+    all.splice(to, 0, m)
     await db.transaction('rw', db.widgets, async () => {
-      await db.widgets.update(w.id!, { order: other.order })
-      await db.widgets.update(other.id!, { order: w.order })
+      for (let i = 0; i < all.length; i++) if (all[i].order !== i) await db.widgets.update(all[i].id!, { order: i })
     })
+    if ('vibrate' in navigator) navigator.vibrate?.(10)
   }
   return (
     <div className="wgrid">
+      <AnimatePresence>
+        {arranging && (
+          <motion.div className="w-arrange-bar" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}>
+            <span>✋ Drag widgets to move them</span>
+            <button className="btn primary sm" onClick={() => setArranging(false)}>
+              Done
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
       <div className="wgrid-inner">
         <AnimatePresence initial={false}>
           {list.map((w, i) => (
             <motion.div
               layout
               key={w.id}
-              className={`wslot wslot-${w.size}`}
+              data-wid={w.id}
+              className={`wslot wslot-${w.size}${over === w.id ? ' drop-target' : ''}`}
               initial={{ opacity: 0, scale: 0.85 }}
-              animate={editing ? { opacity: 1, scale: 1, rotate: [-1.1, 1.1, -1.1] } : { opacity: 1, scale: 1, rotate: 0 }}
+              animate={edit ? { opacity: 1, scale: 1, rotate: [-1.1, 1.1, -1.1] } : { opacity: 1, scale: 1, rotate: 0 }}
               exit={{ opacity: 0, scale: 0.6 }}
-              transition={editing ? { rotate: { duration: 0.28 + (i % 3) * 0.03, repeat: Infinity, ease: 'easeInOut' }, layout: { type: 'spring', stiffness: 350, damping: 30 } } : { type: 'spring', stiffness: 350, damping: 28 }}
-              whileTap={editing ? undefined : { scale: 0.96 }}
-              onPointerDown={() => !editing && startPress(w)}
+              transition={edit ? { rotate: { duration: 0.28 + (i % 3) * 0.03, repeat: Infinity, ease: 'easeInOut' }, layout: { type: 'spring', stiffness: 350, damping: 30 } } : { type: 'spring', stiffness: 350, damping: 28 }}
+              whileTap={edit ? undefined : { scale: 0.96 }}
+              drag={edit}
+              dragSnapToOrigin
+              dragElastic={0.9}
+              dragMomentum={false}
+              whileDrag={{ scale: 1.07, zIndex: 20, rotate: 0, boxShadow: '0 18px 40px rgba(0,0,0,.45)' }}
+              onDragStart={() => (dragged.current = true)}
+              onDrag={(e, info) => {
+                const p = pointOf(e as PointerEvent, info)
+                const id = targetAt(p.x, p.y, w.id!)
+                if (id !== over) setOver(id)
+              }}
+              onDragEnd={(e, info) => {
+                const p = pointOf(e as PointerEvent, info)
+                drop(w, targetAt(p.x, p.y, w.id!))
+                setTimeout(() => (dragged.current = false), 60)
+              }}
+              onPointerDown={() => !edit && startPress(w)}
               onPointerUp={endPress}
               onPointerLeave={endPress}
               onPointerCancel={endPress}
               onContextMenu={(e) => {
-                if (editing) return
+                if (edit) return
                 e.preventDefault()
                 setMenu(w)
               }}
               onClick={() => {
                 if (press.current.fired) return void (press.current.fired = false)
+                if (dragged.current) return
                 if (editing) onEdit?.(w)
-                else open(w)
+                else if (!arranging) open(w)
               }}
-              style={{ cursor: 'pointer' }}
+              style={{ cursor: edit ? 'grab' : 'pointer', touchAction: edit ? 'none' : undefined, position: 'relative' }}
             >
-              <WidgetView data={computeWidget(w, d)} size={w.size} config={w.config} onAction={action} editing={editing} />
-              {editing && (
-                <>
-                  <motion.button
-                    initial={{ scale: 0 }}
-                    animate={{ scale: 1 }}
-                    className="w-del"
-                    aria-label="Remove widget"
-                    onClick={async (e) => {
-                      e.stopPropagation()
-                      if (await deleteWidget(w)) toast('Widget deleted', '🗑️')
-                    }}
-                  >
-                    <Icon name="close" size={14} stroke={3} />
-                  </motion.button>
-                  <div style={{ position: 'absolute', bottom: 6, right: 6, display: 'flex', gap: 4, zIndex: 3 }}>
-                    {i > 0 && (
-                      <button className="w-del" style={{ position: 'static' }} aria-label="Move earlier" onClick={(e) => (e.stopPropagation(), move(w, -1))}>
-                        <Icon name="back" size={14} stroke={3} />
-                      </button>
-                    )}
-                    {i < list.length - 1 && (
-                      <button className="w-del" style={{ position: 'static' }} aria-label="Move later" onClick={(e) => (e.stopPropagation(), move(w, 1))}>
-                        <Icon name="chev" size={14} stroke={3} />
-                      </button>
-                    )}
-                  </div>
-                </>
+              <WidgetView data={computeWidget(w, d)} size={w.size} config={w.config} onAction={action} editing={edit} />
+              {edit && (
+                <motion.button
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  className="w-del"
+                  aria-label="Delete widget"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={async (e) => {
+                    e.stopPropagation()
+                    if (await deleteWidget(w)) toast('Widget deleted', '🗑️')
+                  }}
+                >
+                  <Icon name="close" size={14} stroke={3} />
+                </motion.button>
               )}
             </motion.div>
           ))}
@@ -219,6 +256,13 @@ export function WidgetGrid({ d, list, editing, onEdit }: { d: AppData; list: Wid
                 <span className="tone-e">✏️</span>
                 <div className="main">
                   <div className="title">Customize</div>
+                </div>
+              </div>
+              <div className="row" role="button" onClick={() => (setMenu(null), setArranging(true))}>
+                <span className="tone-e">✋</span>
+                <div className="main">
+                  <div className="title">Rearrange</div>
+                  <div className="sub">Drag widgets where you want them</div>
                 </div>
               </div>
               <div className="row" role="button" onClick={() => (setMenu(null), phone.pin(live))}>
@@ -324,7 +368,7 @@ export function WidgetsScreen({ d }: { d: AppData }) {
       ) : (
         <>
           <p className="muted" style={{ margin: '-6px 6px 16px', fontSize: 14 }}>
-            {editing ? 'Tap a widget to customize, ✕ to delete, arrows to move.' : 'Tap to open · long-press to delete, show it on another screen or add it to your phone · Edit to rearrange.'}
+            {editing ? 'Drag to move · tap to customize · ✕ to delete.' : 'Tap to open · long-press to delete, show it on another screen or add it to your phone · Edit to rearrange.'}
           </p>
           <WidgetGrid d={d} list={d.widgets} editing={editing} onEdit={setBuild} />
         </>
