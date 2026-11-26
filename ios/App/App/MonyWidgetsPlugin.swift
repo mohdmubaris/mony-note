@@ -46,8 +46,13 @@ public class MonyWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// entries saved from Siri / Shortcuts / Back Tap while the app was closed
     @objc func takeQuick(_ call: CAPPluginCall) {
-        let list = (UserDefaults.standard.array(forKey: "mony.quick.pending") as? [[String: Any]]) ?? []
+        var list = (UserDefaults.standard.array(forKey: "mony.quick.pending") as? [[String: Any]]) ?? []
         UserDefaults.standard.removeObject(forKey: "mony.quick.pending")
+        // one-tap presets saved straight from the home-screen widget (shared App Group)
+        if let g = UserDefaults(suiteName: MonyWidgetsPlugin.group) {
+            list += (g.array(forKey: "mony.quick.pending") as? [[String: Any]]) ?? []
+            g.removeObject(forKey: "mony.quick.pending")
+        }
         call.resolve(["items": list])
     }
 
@@ -62,7 +67,11 @@ public class MonyWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
         guard url.scheme == "monynote" else { return }
         switch url.host {
         case "add":
-            pendingAction = "add"
+            // monynote://add?type=expense&cat=123&amount=15 (widgets) — only simple, known keys are kept
+            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.filter { ["type", "cat", "amount"].contains($0.name) } ?? []
+            var c = URLComponents()
+            c.queryItems = items.isEmpty ? nil : items
+            pendingAction = "add" + (c.percentEncodedQuery.map { "?" + $0 } ?? "")
         case "water":
             // monynote://water?ml=250 → log water;  monynote://water → open the water tracker
             let ml = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "ml" })?.value.flatMap { Int($0) }

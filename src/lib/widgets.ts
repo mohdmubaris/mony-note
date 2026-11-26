@@ -345,3 +345,120 @@ export function homeSummary(d: AppData, hidden = false): HomeSummary {
       .map(([id, v]) => ({ emoji: d.catMap.get(id)?.emoji ?? '🏷️', name: d.catMap.get(id)?.name ?? 'Other', value: money(v), share: spent ? v / spent : 0 })),
   }
 }
+
+// ───────── Extra data for the new home-screen widgets (entry shortcuts + glanceable info) ─────────
+export interface WidgetExtras {
+  /** most-used categories → open the quick add with that category */
+  favorites: { id: number; emoji: string; name: string; type: 'expense' | 'income' }[]
+  /** your usual entries (same category + amount ≥ 2×) → one tap saves them */
+  presets: { id: string; categoryId: number; emoji: string; name: string; amount: number; label: string }[]
+  /** named todayX because the older widgets already use the plain-text field "today" */
+  todayX: { spent: string; value: number; count: number; avg: string; pct: number }
+  budgets: { emoji: string; name: string; spent: string; left: string; pct: number }[]
+  recent: { emoji: string; title: string; amount: string; income: boolean; when: string }[]
+  week: { label: string; value: number; text: string }[]
+  friends: { get: string; give: string; people: number }
+  goal: { emoji: string; name: string; saved: string; target: string; pct: number } | null
+  accounts: { emoji: string; name: string; value: string }[]
+  streak: number
+}
+
+export function widgetExtras(d: AppData, hidden = false): WidgetExtras {
+  const cur = getCurrency()
+  const money = (v: number) => (hidden ? '••••' : `${cur} ${fmt(v)}`)
+  const since = Date.now() - 60 * 864e5
+  const today = dayKey(todayISO())
+  // favourites
+  const uses = new Map<number, number>()
+  const pairs = new Map<string, { categoryId: number; amount: number; n: number }>()
+  for (const x of d.txs) {
+    if (x.type !== 'expense' && x.type !== 'income') continue
+    if (new Date(x.date).getTime() < since || x.categoryId == null) continue
+    uses.set(x.categoryId, (uses.get(x.categoryId) ?? 0) + 1)
+    if (x.type === 'expense') {
+      const k = `${x.categoryId}|${x.amount}`
+      const p = pairs.get(k) ?? { categoryId: x.categoryId, amount: x.amount, n: 0 }
+      p.n++
+      pairs.set(k, p)
+    }
+  }
+  const defaults = ['Groceries', 'Eating Out', 'Transportation', 'Shopping', 'Bills', 'Coffee', 'Food', 'Health']
+  const favCats = d.categories
+    .filter((c) => !c.archived && c.kind === 'expense')
+    .sort((a, b) => (uses.get(b.id!) ?? 0) - (uses.get(a.id!) ?? 0) || (defaults.indexOf(a.name) + 99) % 100 - (defaults.indexOf(b.name) + 99) % 100)
+    .slice(0, 8)
+  const favorites = favCats.map((c) => ({ id: c.id!, emoji: c.emoji, name: c.name, type: 'expense' as const }))
+  const presets = [...pairs.values()]
+    .filter((p) => p.n >= 2 && d.catMap.get(p.categoryId))
+    .sort((a, b) => b.n - a.n)
+    .slice(0, 4)
+    .map((p) => {
+      const c = d.catMap.get(p.categoryId)!
+      return { id: `${p.categoryId}-${p.amount}`, categoryId: p.categoryId, emoji: c.emoji, name: c.name, amount: p.amount, label: `${fmt(p.amount)}` }
+    })
+  // today
+  const todayList = d.txs.filter((x) => x.type === 'expense' && dayKey(x.date) === today)
+  const spentToday = todayList.reduce((s, x) => s + x.amount, 0)
+  const avg = d.txs.filter((x) => x.type === 'expense' && Date.now() - new Date(x.date).getTime() < 30 * 864e5).reduce((s, x) => s + x.amount, 0) / 30
+  // budgets
+  const budgets = d.budgets
+    .map((b) => {
+      const spent = budgetSpent(b, d.txs, budgetRange(b))
+      return { emoji: b.emoji, name: b.name, spent: money(spent), left: money(Math.max(0, b.amount - spent)), pct: b.amount ? Math.min(1.5, spent / b.amount) : 0 }
+    })
+    .sort((a, b) => b.pct - a.pct)
+    .slice(0, 4)
+  // recent
+  const recent = d.txs.slice(0, 6).map((x) => {
+    const inc = ['income', 'deposit'].includes(x.type)
+    const t = new Date(x.date)
+    return {
+      emoji: emojiOf(x, d),
+      title: x.note || d.catMap.get(x.categoryId!)?.name || TYPE_META[x.type].label,
+      amount: (inc ? '+' : '−') + money(x.amount),
+      income: inc,
+      when: dayKey(x.date) === today ? t.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : t.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }),
+    }
+  })
+  // week (oldest → today)
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const dt = new Date()
+    dt.setDate(dt.getDate() - (6 - i))
+    const k = dayKey(toLocalISOish(dt))
+    const v = d.txs.filter((x) => x.type === 'expense' && dayKey(x.date) === k).reduce((s, x) => s + x.amount, 0)
+    return { label: i === 6 ? 'Today' : dt.toLocaleDateString(undefined, { weekday: 'narrow' }), value: v, text: money(v) }
+  })
+  // friends, goal, accounts, streak
+  const fr = summarizeAll(d.people, d.debts)
+  const g = d.goals.filter((x) => !x.done).map((x) => ({ x, saved: goalSaved(x, d.txs) })).sort((a, b) => b.saved / b.x.target - a.saved / a.x.target)[0]
+  const accounts = d.accounts
+    .filter((a) => !a.archived)
+    .map((a) => ({ a, v: accountBalance(a, d.txs) }))
+    .sort((a, b) => b.v - a.v)
+    .slice(0, 3)
+    .map(({ a, v }) => ({ emoji: a.emoji, name: a.name, value: money(v) }))
+  let streak = 0
+  const days = new Set(d.txs.map((x) => dayKey(x.date)))
+  const s = new Date()
+  if (!days.has(today)) s.setDate(s.getDate() - 1)
+  while (days.has(dayKey(toLocalISOish(s))) && streak < 999) {
+    streak++
+    s.setDate(s.getDate() - 1)
+  }
+  return {
+    favorites,
+    presets,
+    todayX: { spent: money(spentToday), value: spentToday, count: todayList.length, avg: money(avg), pct: avg ? Math.min(1.5, spentToday / avg) : 0 },
+    budgets,
+    recent,
+    week,
+    friends: { get: money(fr.get), give: money(fr.give), people: fr.rows.filter((r) => r.balance !== 0).length },
+    goal: g ? { emoji: g.x.emoji, name: g.x.name, saved: money(g.saved), target: money(g.x.target), pct: Math.min(1, g.saved / g.x.target) } : null,
+    accounts,
+    streak,
+  }
+}
+function toLocalISOish(d: Date) {
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T12:00`
+}

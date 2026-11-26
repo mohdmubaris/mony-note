@@ -35,6 +35,8 @@ public class QuickAddActivity extends Activity {
 
     private String type = "expense";
     private long categoryId = -1;
+    /** category chosen on the favourites widget */
+    private long preselect = -1;
     private String categoryName = "";
     private EditText amount;
     private EditText note;
@@ -59,6 +61,7 @@ public class QuickAddActivity extends Activity {
         super.onCreate(b);
         String t = getIntent().getStringExtra(EXTRA_TYPE);
         if ("income".equals(t)) type = "income";
+        preselect = getIntent().getLongExtra("categoryId", -1);
         getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         getWindow().setGravity(Gravity.BOTTOM);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
@@ -210,6 +213,11 @@ public class QuickAddActivity extends Activity {
             b.setBackground(round(card, 14));
             final long id = c.optLong("id");
             final String name = c.optString("emoji") + " " + c.optString("name");
+            if (id == preselect) {
+                categoryId = id;
+                categoryName = name;
+                b.setBackground(round("expense".equals(type) ? 0xFF7A2A26 : 0xFF1F5C30, 14));
+            }
             b.setOnClickListener(v -> {
                 categoryId = id;
                 categoryName = name;

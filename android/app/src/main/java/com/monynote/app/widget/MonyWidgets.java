@@ -41,7 +41,7 @@ public final class MonyWidgets {
 
     public static void refreshAll(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
-        for (Class<?> k : new Class<?>[] {SafeWidget.class, SummaryWidget.class, WaterWidget.class, QuickWidget.class}) {
+        for (Class<?> k : new Class<?>[] {SafeWidget.class, SummaryWidget.class, WaterWidget.class, QuickWidget.class, FavsWidget.class, PresetsWidget.class, TodayWidget.class}) {
             int[] ids = m.getAppWidgetIds(new ComponentName(c, k));
             if (ids.length == 0) continue;
             Intent i = new Intent(c, k).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids);
@@ -170,6 +170,106 @@ public final class MonyWidgets {
                 int f = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
                 v.setOnClickPendingIntent(R.id.w_quick_exp, PendingIntent.getActivity(c, 901, com.monynote.app.capture.QuickAddActivity.intent(c, "expense"), f));
                 v.setOnClickPendingIntent(R.id.w_quick_inc, PendingIntent.getActivity(c, 902, com.monynote.app.capture.QuickAddActivity.intent(c, "income"), f));
+                m.updateAppWidget(id, v);
+            }
+        }
+    }
+
+    private static final int[] FAV_IDS = {R.id.f1, R.id.f2, R.id.f3, R.id.f4};
+    private static final int[] PRESET_IDS = {R.id.p1, R.id.p2, R.id.p3, R.id.p4};
+    public static final String ACTION_PRESET = "com.monynote.app.widget.PRESET";
+
+    /** Favourite categories → quick-add pop-up with that category already chosen */
+    public static class FavsWidget extends AppWidgetProvider {
+        @Override
+        public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+            JSONArray favs = data(c).optJSONArray("favorites");
+            for (int id : ids) {
+                RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_favs);
+                for (int i = 0; i < FAV_IDS.length; i++) {
+                    JSONObject f = favs != null ? favs.optJSONObject(i) : null;
+                    if (f == null) {
+                        v.setTextViewText(FAV_IDS[i], i == 0 ? "Open\napp" : "");
+                        v.setOnClickPendingIntent(FAV_IDS[i], open(c, null, 1100 + i));
+                        continue;
+                    }
+                    v.setTextViewText(FAV_IDS[i], f.optString("emoji") + "\n" + f.optString("name"));
+                    Intent q = com.monynote.app.capture.QuickAddActivity.intent(c, "expense").putExtra("categoryId", f.optLong("id"));
+                    v.setOnClickPendingIntent(FAV_IDS[i], PendingIntent.getActivity(c, 1100 + i, q, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+                }
+                m.updateAppWidget(id, v);
+            }
+        }
+    }
+
+    /** One-tap usual: saves the entry right away (the app adds it next time it opens) */
+    public static class PresetsWidget extends AppWidgetProvider {
+        @Override
+        public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+            JSONArray ps = data(c).optJSONArray("presets");
+            String cur = data(c).optString("currency");
+            SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            boolean recent = System.currentTimeMillis() - p.getLong("preset_at", 0) < 90_000;
+            for (int id : ids) {
+                RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_presets);
+                v.setTextViewText(R.id.w_head, recent ? "✓ Saved " + p.getString("preset_name", "") : "⚡  Your usual — one tap saves");
+                for (int i = 0; i < PRESET_IDS.length; i++) {
+                    JSONObject x = ps != null ? ps.optJSONObject(i) : null;
+                    if (x == null) {
+                        v.setTextViewText(PRESET_IDS[i], i == 0 ? "Your frequent entries\nappear here" : "");
+                        v.setOnClickPendingIntent(PRESET_IDS[i], open(c, null, 1200 + i));
+                        continue;
+                    }
+                    v.setTextViewText(PRESET_IDS[i], x.optString("emoji") + " " + x.optString("name") + "\n+ " + (cur.isEmpty() ? "" : cur + " ") + x.optString("label"));
+                    Intent b = new Intent(c, PresetReceiver.class).setAction(ACTION_PRESET)
+                        .putExtra("categoryId", x.optLong("categoryId")).putExtra("amount", x.optDouble("amount")).putExtra("name", x.optString("emoji") + " " + x.optString("name"));
+                    v.setOnClickPendingIntent(PRESET_IDS[i], PendingIntent.getBroadcast(c, 1200 + i, b, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+                }
+                m.updateAppWidget(id, v);
+            }
+        }
+    }
+
+    public static class PresetReceiver extends android.content.BroadcastReceiver {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            if (!ACTION_PRESET.equals(i.getAction())) return;
+            double amount = i.getDoubleExtra("amount", 0);
+            long cat = i.getLongExtra("categoryId", -1);
+            if (!(amount > 0) || cat < 0) return;
+            try {
+                JSONObject e = new JSONObject();
+                e.put("type", "expense");
+                e.put("amount", amount);
+                e.put("categoryId", cat);
+                e.put("at", System.currentTimeMillis());
+                com.monynote.app.capture.CaptureStore.addQuick(c, e);
+            } catch (Exception ignored) {}
+            c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong("preset_at", System.currentTimeMillis()).putString("preset_name", i.getStringExtra("name")).apply();
+            android.widget.Toast.makeText(c, "Saved " + i.getStringExtra("name"), android.widget.Toast.LENGTH_SHORT).show();
+            refreshAll(c);
+            com.monynote.app.capture.MonyCapturePlugin.emitWater(c);
+        }
+    }
+
+    /** Today & recent */
+    public static class TodayWidget extends AppWidgetProvider {
+        @Override
+        public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+            JSONObject d = data(c);
+            JSONObject t = d.optJSONObject("todayX");
+            JSONArray r = d.optJSONArray("recent");
+            int[] rows = {R.id.w_r1, R.id.w_r2, R.id.w_r3};
+            for (int id : ids) {
+                RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_today);
+                v.setTextViewText(R.id.w_today_value, t != null ? t.optString("spent") : "Open Mony Note");
+                v.setTextViewText(R.id.w_today_sub, t != null ? t.optInt("count") + " item(s) · avg " + t.optString("avg") + "/day" : "");
+                for (int i = 0; i < rows.length; i++) {
+                    JSONObject x = r != null ? r.optJSONObject(i) : null;
+                    v.setTextViewText(rows[i], x == null ? "" : x.optString("emoji") + "  " + x.optString("title") + "   " + x.optString("amount") + "  · " + x.optString("when"));
+                }
+                v.setOnClickPendingIntent(R.id.w_root, open(c, null, 1301));
+                v.setOnClickPendingIntent(R.id.w_add, PendingIntent.getActivity(c, 1302, com.monynote.app.capture.QuickAddActivity.intent(c, "expense"), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
                 m.updateAppWidget(id, v);
             }
         }

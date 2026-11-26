@@ -80,6 +80,23 @@ export function QuickAddGuide() {
             sub="One tap from anywhere"
             steps={[<>Open Control Center → long-press → <b>Add a Control</b>.</>, <>Search <b>Shortcuts</b> → pick your <b>Add expense</b> shortcut.</>]}
           />
+          <Card
+            best
+            e="🧩"
+            t="Home-screen widgets"
+            sub="Long-press the home screen → + → Mony Note"
+            steps={[
+              <>
+                <b>One-tap usual</b> — your frequent entries (☕ Coffee 15). One tap saves them, the app stays closed.
+              </>,
+              <>
+                <b>Favourite categories</b> — tap 🛒 Groceries, type the amount, done.
+              </>,
+              <>
+                <b>Quick add</b>, <b>Today</b>, <b>Budgets</b>, <b>Recent</b>, <b>This week</b>, <b>Friends</b>, <b>Saving goal</b>, <b>Balance</b>, <b>Streak</b>, <b>Water</b> — plus Lock Screen gauges.
+              </>,
+            ]}
+          />
           <Card e="📱" t="Home-screen icon" sub="An “Add expense” icon next to your apps" steps={[<>In Shortcuts, long-press <b>Add expense</b> → <b>Share</b> → <b>Add to Home Screen</b>.</>, <>Or add the <b>Mony Note</b> widget and tap its <b>+</b>.</>]} />
         </>
       )}
@@ -93,7 +110,22 @@ export function QuickAddGuide() {
             sub="Swipe down from the top — one tap, from any app"
             steps={[<>Swipe down twice from the top of the screen → tap ✏️ <b>Edit</b>.</>, <>Drag <b>Add expense</b> (Mony Note) into your tiles.</>, <>Tap it any time: a small pop-up asks the amount, category and note.</>]}
           />
-          <Card e="🧩" t="Quick add widget" sub="+ Expense and + Income on your home screen" steps={[<>Long-press the home screen → <b>Widgets</b> → <b>Mony Note</b>.</>, <>Drag <b>Quick add</b> to your home screen.</>]} />
+          <Card
+            e="🧩"
+            t="Widgets"
+            sub="Long-press the home screen → Widgets → Mony Note"
+            steps={[
+              <>
+                <b>One-tap usual</b> — your frequent entries; one tap saves them.
+              </>,
+              <>
+                <b>Favourite categories</b> — tap a category, type the amount.
+              </>,
+              <>
+                <b>Quick add</b> (+ Expense / + Income), <b>Today & recent</b>, <b>Water</b>, <b>Safe to spend</b>, <b>Summary</b>.
+              </>,
+            ]}
+          />
           <Card e="📲" t="Long-press the app icon" sub="Add expense / Add income shortcuts" steps={[<>Long-press the <b>Mony Note</b> icon → <b>Add expense</b>.</>, <>Tip: drag that shortcut onto the home screen for a one-tap icon.</>]} />
           <Card
             e="👆"

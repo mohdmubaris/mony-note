@@ -33,7 +33,7 @@ import { drink, dueWebReminder, fmtWater, listenWaterActions, scheduleWaterRemin
 import { dayKey, todayISO } from './lib/format'
 import { DonatePrompt, DonateScreen } from './screens/Donate'
 import { WidgetsScreen } from './screens/Widgets'
-import { homeSummary, widgetSnapshot } from './lib/widgets'
+import { homeSummary, widgetExtras, widgetSnapshot } from './lib/widgets'
 import { onIosAction, pushIosQuick, pushIosWidget, takeIosAction, takeIosQuick } from './lib/iosWidget'
 import { checkRenewalAlerts, notify, processPlanned } from './lib/data'
 import { Budgets } from './screens/Budgets'
@@ -312,6 +312,14 @@ function Shell({ d }: { d: AppData }) {
     const check = () =>
       takeIosAction().then(async (a) => {
         if (a === 'add') openTx()
+        else if (a?.startsWith('add?')) {
+          // widget: favourite category / quick add → straight to the amount
+          const q = new URLSearchParams(a.slice(4))
+          const type = q.get('type') === 'income' ? 'income' : 'expense'
+          const cat = Number(q.get('cat'))
+          const amount = Number(q.get('amount'))
+          openTx({ type, ...(cat > 0 && d.catMap.has(cat) ? { categoryId: cat } : {}), ...(amount > 0 && amount < 1e9 ? { amount } : {}) })
+        }
         else if (a === 'water') window.dispatchEvent(new Event('mony-water'))
         else if (a?.startsWith('water:')) {
           const ml = Number(a.slice(6))
@@ -462,6 +470,7 @@ function Shell({ d }: { d: AppData }) {
         const ml = (waterToday ?? []).reduce((s, x) => s + x.ml, 0)
         const home = JSON.stringify({
           ...homeSummary(d, !!d.settings.widgetHide),
+          ...widgetExtras(d, !!d.settings.widgetHide),
           water: ws.show ? { ml, goal: ws.goal, unit: ws.unit, quick: ws.sizes[0] ?? 250, day: dayKey(todayISO()), text: `${fmtWater(ml, ws.unit)} / ${fmtWater(ws.goal, ws.unit)}`, pct: Math.min(1, ml / ws.goal) } : null,
         })
         pushWidgetData(home)

@@ -76,6 +76,19 @@
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
+        <receiver android:name=".widget.MonyWidgets$FavsWidget" android:exported="true" android:label="Favourite categories">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_favs_info" />
+        </receiver>
+        <receiver android:name=".widget.MonyWidgets$PresetsWidget" android:exported="true" android:label="One-tap usual">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_presets_info" />
+        </receiver>
+        <receiver android:name=".widget.MonyWidgets$TodayWidget" android:exported="true" android:label="Today &amp; recent">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_today_info" />
+        </receiver>
+        <receiver android:name=".widget.MonyWidgets$PresetReceiver" android:exported="false" />
         <receiver android:name=".widget.MonyWidgets$QuickWidget" android:exported="true" android:label="Quick add">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_quick_info" />

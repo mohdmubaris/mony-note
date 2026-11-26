@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -30,6 +31,32 @@ struct Summary: Decodable {
     let today: String
     let month: String
     let top: [Top]
+    // ── extras for the entry & insight widgets (optional: older app versions don't send them) ──
+    struct Fav: Decodable { let id: Int; let emoji: String; let name: String }
+    struct Preset: Decodable { let id: String; let categoryId: Int; let emoji: String; let name: String; let amount: Double; let label: String }
+    struct Today: Decodable { let spent: String; let count: Int; let avg: String; let pct: Double }
+    struct Budget: Decodable { let emoji: String; let name: String; let spent: String; let left: String; let pct: Double }
+    struct Recent: Decodable { let emoji: String; let title: String; let amount: String; let income: Bool; let when: String }
+    struct Day: Decodable { let label: String; let value: Double; let text: String }
+    struct Friends: Decodable { let get: String; let give: String; let people: Int }
+    struct Goal: Decodable { let emoji: String; let name: String; let saved: String; let target: String; let pct: Double }
+    struct Acc: Decodable { let emoji: String; let name: String; let value: String }
+    var currency: String? = nil
+    var favorites: [Fav]? = nil
+    var presets: [Preset]? = nil
+    var todayInfo: Today? = nil
+    var budgets: [Budget]? = nil
+    var recent: [Recent]? = nil
+    var week: [Day]? = nil
+    var friends: Friends? = nil
+    var goal: Goal? = nil
+    var accounts: [Acc]? = nil
+    var streak: Int? = nil
+
+    enum CodingKeys: String, CodingKey {
+        case water, safe, balance, today, month, top, currency, favorites, presets, budgets, recent, week, friends, goal, accounts, streak
+        case todayInfo = "todayX"
+    }
 
     static let sample = Summary(
         water: Water(text: "1.25 L / 2 L", pct: 0.62, quick: 250, unit: "ml"),
@@ -273,5 +300,477 @@ struct MonyWidgets: WidgetBundle {
         SafeWidget()
         SummaryWidget()
         WaterWidget()
+        QuickAddWidget()
+        FavoritesWidget()
+        PresetsWidget()
+        TodayWidget()
+        BudgetsWidget()
+        RecentWidget()
+        MoreMonyWidgets().body
+    }
+}
+
+// ═════════ More widgets: easy entry + glanceable money ═════════
+
+let accent = Color(red: 0.04, green: 0.52, blue: 1)
+let green = Color(red: 0.19, green: 0.82, blue: 0.35)
+let red = Color(red: 1, green: 0.27, blue: 0.23)
+let group = UserDefaults(suiteName: "group.com.monynote.app")
+
+/// numbers roll smoothly when they change (iOS 17+)
+extension View {
+    @ViewBuilder func rolling() -> some View {
+        if #available(iOSApplicationExtension 17.0, *) { self.contentTransition(.numericText()) } else { self }
+    }
+}
+
+func addURL(type: String = "expense", cat: Int? = nil, amount: Double? = nil) -> URL {
+    var s = "monynote://add?type=\(type)"
+    if let c = cat { s += "&cat=\(c)" }
+    if let a = amount { s += "&amount=\(a)" }
+    return URL(string: s)!
+}
+
+struct Header: View {
+    let icon: String
+    let title: String
+    var body: some View {
+        HStack(spacing: 5) {
+            Text(icon).font(.caption)
+            Text(title).font(.caption).foregroundColor(dim).lineLimit(1)
+        }
+    }
+}
+
+struct Ring: View {
+    let value: Double
+    let color: Color
+    var width: CGFloat = 7
+    var body: some View {
+        ZStack {
+            Circle().stroke(Color.white.opacity(0.14), lineWidth: width)
+            Circle().trim(from: 0, to: min(1, max(0.001, value))).stroke(color, style: StrokeStyle(lineWidth: width, lineCap: .round)).rotationEffect(.degrees(-90))
+        }
+    }
+}
+
+struct EmptyHint: View {
+    let text: String
+    var body: some View {
+        Text(text).font(.footnote).foregroundColor(dim).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+}
+
+// ───── one-tap presets: save without opening the app (iOS 17 interactive widgets) ─────
+@available(iOS 17.0, *)
+struct LogPresetIntent: AppIntent {
+    static var title: LocalizedStringResource = "Log usual expense"
+    static var isDiscoverable: Bool = false
+    @Parameter(title: "Category") var categoryId: Int
+    @Parameter(title: "Name") var name: String
+    @Parameter(title: "Amount") var amount: Double
+    init() {}
+    init(categoryId: Int, name: String, amount: Double) {
+        self.categoryId = categoryId
+        self.name = name
+        self.amount = amount
+    }
+    func perform() async throws -> some IntentResult {
+        guard amount > 0 else { return .result() }
+        var list = (group?.array(forKey: "mony.quick.pending") as? [[String: Any]]) ?? []
+        list.append(["type": "expense", "amount": amount, "categoryId": categoryId, "category": name, "at": Date().timeIntervalSince1970 * 1000])
+        group?.set(Array(list.suffix(200)), forKey: "mony.quick.pending")
+        group?.set(["text": "✓ Saved \(name)", "at": Date().timeIntervalSince1970], forKey: "mony.lastSaved")
+        return .result()
+    }
+}
+
+func lastSaved() -> String? {
+    guard let d = group?.dictionary(forKey: "mony.lastSaved"), let at = d["at"] as? Double, Date().timeIntervalSince1970 - at < 90 else { return nil }
+    return d["text"] as? String
+}
+
+// 1 ─ Quick add (small + Lock Screen)
+struct QuickAddView: View {
+    @Environment(\.widgetFamily) var family
+    let e: Entry
+    var body: some View {
+        switch family {
+        case .accessoryCircular:
+            ZStack {
+                AccessoryWidgetBackground()
+                Image(systemName: "plus").font(.title2.weight(.bold))
+            }
+            .widgetURL(addURL())
+        default:
+            VStack(spacing: 8) {
+                Link(destination: addURL()) {
+                    HStack {
+                        Text("💸")
+                        Text("Expense").font(.subheadline.weight(.bold))
+                        Spacer()
+                        Image(systemName: "plus.circle.fill")
+                    }
+                    .foregroundColor(.white).padding(.horizontal, 12).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(RoundedRectangle(cornerRadius: 16).fill(red))
+                }
+                Link(destination: addURL(type: "income")) {
+                    HStack {
+                        Text("💰")
+                        Text("Income").font(.subheadline.weight(.bold))
+                        Spacer()
+                        Image(systemName: "plus.circle.fill")
+                    }
+                    .foregroundColor(.white).padding(.horizontal, 12).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(RoundedRectangle(cornerRadius: 16).fill(green))
+                }
+            }
+        }
+    }
+}
+
+// 2 ─ Favourite categories → straight to the amount
+struct FavoritesView: View {
+    @Environment(\.widgetFamily) var family
+    let e: Entry
+    var body: some View {
+        let favs = Array((e.s?.favorites ?? []).prefix(family == .systemLarge ? 8 : 4))
+        VStack(alignment: .leading, spacing: 8) {
+            Header(icon: "⭐", title: "Tap a category to add")
+            if favs.isEmpty {
+                EmptyHint(text: "Open Mony Note once to load your categories")
+            } else {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 10) {
+                    ForEach(favs, id: \.id) { c in
+                        Link(destination: addURL(cat: c.id)) {
+                            VStack(spacing: 4) {
+                                Text(c.emoji).font(.system(size: 26))
+                                    .frame(width: 48, height: 48)
+                                    .background(Circle().fill(Color.white.opacity(0.1)))
+                                Text(c.name).font(.system(size: 10, weight: .semibold)).foregroundColor(.white).lineLimit(1)
+                            }
+                        }
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+        }
+    }
+}
+
+// 3 ─ One-tap usual entries (saved instantly)
+struct PresetsView: View {
+    @Environment(\.widgetFamily) var family
+    let e: Entry
+    var body: some View {
+        let ps = Array((e.s?.presets ?? []).prefix(family == .systemSmall ? 2 : 4))
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Header(icon: "⚡", title: lastSaved() ?? "Your usual — one tap saves")
+                Spacer()
+            }
+            if ps.isEmpty {
+                EmptyHint(text: "Your frequent entries (like ☕ 15) appear here after a few days")
+            } else {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: family == .systemSmall ? 1 : 2), spacing: 6) {
+                    ForEach(ps, id: \.id) { p in presetButton(p) }
+                }
+                Spacer(minLength: 0)
+            }
+        }
+    }
+    @ViewBuilder func presetButton(_ p: Summary.Preset) -> some View {
+        let label = HStack(spacing: 6) {
+            Text(p.emoji)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(p.name).font(.system(size: 11, weight: .semibold)).lineLimit(1)
+                Text(p.label).font(.system(size: 13, weight: .bold, design: .rounded))
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "plus.circle.fill").foregroundColor(accent)
+        }
+        .foregroundColor(.white).padding(8).frame(maxWidth: .infinity)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.08)))
+        if #available(iOSApplicationExtension 17.0, *) {
+            Button(intent: LogPresetIntent(categoryId: p.categoryId, name: p.name, amount: p.amount)) { label }.buttonStyle(.plain)
+        } else {
+            Link(destination: addURL(cat: p.categoryId, amount: p.amount)) { label }
+        }
+    }
+}
+
+// 4 ─ Today (small + Lock Screen gauge)
+struct TodayView: View {
+    @Environment(\.widgetFamily) var family
+    let e: Entry
+    var body: some View {
+        if let t = e.s?.todayInfo {
+            switch family {
+            case .accessoryCircular:
+                Gauge(value: min(1, t.pct)) { Text("Today") } currentValueLabel: { Text(t.spent.split(separator: " ").last.map(String.init) ?? t.spent).font(.system(size: 11)) }
+                    .gaugeStyle(.accessoryCircular)
+            case .accessoryRectangular:
+                VStack(alignment: .leading) {
+                    Text("Spent today").font(.caption2)
+                    Text(t.spent).font(.headline).rolling()
+                    Text("\(t.count) item\(t.count == 1 ? "" : "s") · avg \(t.avg)").font(.caption2)
+                }
+            default:
+                HStack(spacing: 12) {
+                    ZStack {
+                        Ring(value: t.pct, color: t.pct > 1 ? red : t.pct > 0.8 ? .orange : green)
+                        Text("💸").font(.title3)
+                    }
+                    .frame(width: 54, height: 54)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Today").font(.caption).foregroundColor(dim)
+                        Text(t.spent).font(.system(size: 18, weight: .bold, design: .rounded)).foregroundColor(.white).minimumScaleFactor(0.6).lineLimit(1).rolling()
+                        Text("avg \(t.avg)").font(.caption2).foregroundColor(dim).lineLimit(1)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .overlay(alignment: .bottomTrailing) {
+                    Link(destination: addURL()) { Image(systemName: "plus.circle.fill").font(.title2).foregroundColor(accent) }
+                }
+            }
+        } else {
+            EmptyHint(text: "Open Mony Note to show today's spending")
+        }
+    }
+}
+
+// 5 ─ Budgets
+struct BudgetsView: View {
+    @Environment(\.widgetFamily) var family
+    let e: Entry
+    var body: some View {
+        let bs = Array((e.s?.budgets ?? []).prefix(family == .systemLarge ? 4 : 2))
+        VStack(alignment: .leading, spacing: 8) {
+            Header(icon: "🎯", title: "Budgets")
+            if bs.isEmpty { EmptyHint(text: "Create a budget in Mony Note") }
+            ForEach(Array(bs.enumerated()), id: \.offset) { _, b in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("\(b.emoji) \(b.name)").font(.footnote.weight(.semibold)).foregroundColor(.white).lineLimit(1)
+                        Spacer()
+                        Text(b.pct > 1 ? "Over" : "\(b.left) left").font(.caption.weight(.bold)).foregroundColor(b.pct > 1 ? red : dim).rolling()
+                    }
+                    Bar(value: min(1, b.pct), color: b.pct > 1 ? red : b.pct > 0.8 ? .orange : green)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+// 6 ─ Recent
+struct RecentView: View {
+    @Environment(\.widgetFamily) var family
+    let e: Entry
+    var body: some View {
+        let rs = Array((e.s?.recent ?? []).prefix(family == .systemLarge ? 6 : 3))
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Header(icon: "🧾", title: "Recent")
+                Spacer()
+                Link(destination: addURL()) { Image(systemName: "plus.circle.fill").foregroundColor(accent) }
+            }
+            if rs.isEmpty { EmptyHint(text: "No transactions yet") }
+            ForEach(Array(rs.enumerated()), id: \.offset) { _, r in
+                HStack(spacing: 8) {
+                    Text(r.emoji).frame(width: 26, height: 26).background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.08)))
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(r.title).font(.footnote.weight(.semibold)).foregroundColor(.white).lineLimit(1)
+                        Text(r.when).font(.system(size: 10)).foregroundColor(dim)
+                    }
+                    Spacer()
+                    Text(r.amount).font(.footnote.weight(.bold)).foregroundColor(r.income ? green : .white).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+// 7 ─ This week
+struct WeekView: View {
+    let e: Entry
+    var body: some View {
+        let w = e.s?.week ?? []
+        let mx = max(1, w.map(\.value).max() ?? 1)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Header(icon: "📊", title: "This week")
+                Spacer()
+                Text(w.last?.text ?? "").font(.caption.weight(.bold)).foregroundColor(.white).rolling()
+            }
+            HStack(alignment: .bottom, spacing: 6) {
+                ForEach(Array(w.enumerated()), id: \.offset) { i, d in
+                    VStack(spacing: 3) {
+                        RoundedRectangle(cornerRadius: 4)
+                            .fill(i == w.count - 1 ? accent : accent.opacity(0.45))
+                            .frame(height: max(3, CGFloat(d.value / mx) * 70))
+                        Text(d.label).font(.system(size: 9)).foregroundColor(dim)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .frame(maxHeight: .infinity, alignment: .bottom)
+        }
+    }
+}
+
+// 8 ─ Friends
+struct FriendsView: View {
+    let e: Entry
+    var body: some View {
+        if let f = e.s?.friends {
+            VStack(alignment: .leading, spacing: 6) {
+                Header(icon: "🤝", title: "Friends")
+                Text("You'll get").font(.caption2).foregroundColor(dim)
+                Text(f.get).font(.system(size: 16, weight: .bold, design: .rounded)).foregroundColor(green).lineLimit(1).minimumScaleFactor(0.6).rolling()
+                Text("You'll give").font(.caption2).foregroundColor(dim)
+                Text(f.give).font(.system(size: 16, weight: .bold, design: .rounded)).foregroundColor(red).lineLimit(1).minimumScaleFactor(0.6).rolling()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else { EmptyHint(text: "Open Mony Note to show your friends ledger") }
+    }
+}
+
+// 9 ─ Saving goal
+struct GoalView: View {
+    let e: Entry
+    var body: some View {
+        if let g = e.s?.goal {
+            VStack(spacing: 6) {
+                ZStack {
+                    Ring(value: g.pct, color: Color(red: 0.75, green: 0.35, blue: 0.95), width: 8)
+                    VStack(spacing: 0) {
+                        Text(g.emoji).font(.title3)
+                        Text("\(Int((g.pct * 100).rounded()))%").font(.caption.weight(.bold)).foregroundColor(.white).rolling()
+                    }
+                }
+                .frame(width: 72, height: 72)
+                Text(g.name).font(.caption.weight(.semibold)).foregroundColor(.white).lineLimit(1)
+                Text("\(g.saved) of \(g.target)").font(.system(size: 10)).foregroundColor(dim).lineLimit(1).minimumScaleFactor(0.6)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else { EmptyHint(text: "Create a saving goal in Mony Note") }
+    }
+}
+
+// 10 ─ Balance & accounts
+struct BalanceView: View {
+    let e: Entry
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Header(icon: "👛", title: "Balance")
+            Text(e.s?.balance ?? "—").font(.system(size: 20, weight: .bold, design: .rounded)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.6).rolling()
+            ForEach(Array((e.s?.accounts ?? []).prefix(2).enumerated()), id: \.offset) { _, a in
+                HStack {
+                    Text("\(a.emoji) \(a.name)").font(.system(size: 11)).foregroundColor(dim).lineLimit(1)
+                    Spacer()
+                    Text(a.value).font(.system(size: 11, weight: .semibold)).foregroundColor(.white).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+// 11 ─ Logging streak
+struct StreakView: View {
+    let e: Entry
+    var body: some View {
+        let n = e.s?.streak ?? 0
+        VStack(spacing: 4) {
+            Text(n > 0 ? "🔥" : "✍️").font(.system(size: 34))
+            Text("\(n)").font(.system(size: 30, weight: .heavy, design: .rounded)).foregroundColor(.white).rolling()
+            Text(n == 1 ? "day logged" : "days in a row").font(.caption2).foregroundColor(dim)
+            Link(destination: addURL()) {
+                Text("+ Log today").font(.caption.weight(.bold)).foregroundColor(.white).padding(.horizontal, 10).padding(.vertical, 4).background(Capsule().fill(accent))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+// ───── widget definitions ─────
+func config<V: View>(_ kind: String, _ name: String, _ desc: String, _ fams: [WidgetFamily], url: String = "monynote://open", @ViewBuilder _ view: @escaping (Entry) -> V) -> some WidgetConfiguration {
+    StaticConfiguration(kind: kind, provider: Provider()) { e in view(e).widgetBackground().widgetURL(URL(string: url)) }
+        .configurationDisplayName(name)
+        .description(desc)
+        .supportedFamilies(fams)
+}
+
+func lockFams(_ base: [WidgetFamily], _ extra: [WidgetFamily]) -> [WidgetFamily] {
+    if #available(iOSApplicationExtension 16.0, *) { return base + extra }
+    return base
+}
+
+struct QuickAddWidget: Widget {
+    var body: some WidgetConfiguration {
+        config("MonyQuickAdd", "Quick add", "+ Expense and + Income in one tap.", lockFams([.systemSmall], [.accessoryCircular])) { QuickAddView(e: $0) }
+    }
+}
+struct FavoritesWidget: Widget {
+    var body: some WidgetConfiguration {
+        config("MonyFavorites", "Favourite categories", "Tap Food, Coffee, Fuel… and type the amount.", [.systemMedium, .systemLarge]) { FavoritesView(e: $0) }
+    }
+}
+struct PresetsWidget: Widget {
+    var body: some WidgetConfiguration {
+        config("MonyPresets", "One-tap usual", "Your frequent expenses — one tap saves them, no app needed.", [.systemSmall, .systemMedium]) { PresetsView(e: $0) }
+    }
+}
+struct TodayWidget: Widget {
+    var body: some WidgetConfiguration {
+        config("MonyToday", "Today", "What you spent today vs your daily average.", lockFams([.systemSmall], [.accessoryCircular, .accessoryRectangular])) { TodayView(e: $0) }
+    }
+}
+struct BudgetsWidget: Widget {
+    var body: some WidgetConfiguration {
+        config("MonyBudgets", "Budgets", "Your budgets at a glance.", [.systemMedium, .systemLarge]) { BudgetsView(e: $0) }
+    }
+}
+struct RecentWidget: Widget {
+    var body: some WidgetConfiguration {
+        config("MonyRecent", "Recent", "Your latest transactions.", [.systemMedium, .systemLarge]) { RecentView(e: $0) }
+    }
+}
+struct WeekWidget: Widget {
+    var body: some WidgetConfiguration {
+        config("MonyWeek", "This week", "Daily spending for the last 7 days.", [.systemMedium]) { WeekView(e: $0) }
+    }
+}
+struct FriendsWidget: Widget {
+    var body: some WidgetConfiguration {
+        config("MonyFriends", "Friends", "What friends owe you and what you owe.", [.systemSmall]) { FriendsView(e: $0) }
+    }
+}
+struct GoalWidget: Widget {
+    var body: some WidgetConfiguration {
+        config("MonyGoal", "Saving goal", "Your goal's progress ring.", [.systemSmall]) { GoalView(e: $0) }
+    }
+}
+struct BalanceWidget: Widget {
+    var body: some WidgetConfiguration {
+        config("MonyBalance", "Balance", "Total balance and your top accounts.", [.systemSmall]) { BalanceView(e: $0) }
+    }
+}
+struct StreakWidget: Widget {
+    var body: some WidgetConfiguration {
+        config("MonyStreak", "Logging streak", "Days in a row you recorded your money.", [.systemSmall]) { StreakView(e: $0) }
+    }
+}
+
+/// second group (a bundle can list 10 widgets at most)
+struct MoreMonyWidgets: WidgetBundle {
+    var body: some Widget {
+        WeekWidget()
+        FriendsWidget()
+        GoalWidget()
+        BalanceWidget()
+        StreakWidget()
     }
 }
