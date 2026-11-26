@@ -51,5 +51,9 @@ describe('widget extras', () => {
     const merged = { ...homeSummary(d), ...widgetExtras(d) }
     expect(typeof merged.today).toBe('string')
   })
+  it('shows the currency once (not "AED AED")', () => {
+    const s = JSON.stringify({ ...homeSummary(d), ...widgetExtras(d) })
+    expect(s).not.toMatch(/([A-Z]{3}) /)
+  })
   it('hides amounts when asked', () => expect(widgetExtras(d, true).todayX.spent).toBe('••••'))
 })

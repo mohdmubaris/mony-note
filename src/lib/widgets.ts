@@ -9,6 +9,7 @@ import type { Transaction, WidgetConfig, WidgetDef, WidgetSize, WidgetType } fro
 import { budgetSpent, inRange, budgetRange, periodRange, recommendedDaily, signedAmount, totals } from './finance'
 import { dayKey, getCurrency, todayISO, TYPE_META } from './format'
 import { accountBalance, detectSubscriptions, goalSaved, safeToSpend } from './insights'
+import { dueLabel, emojiOf as billEmoji, nameOf, upcoming } from './bills'
 import { myDueDebts, summarizeAll } from './ledger'
 
 export interface WidgetData {
@@ -329,7 +330,7 @@ export function homeSummary(d: AppData, hidden = false): HomeSummary {
     if (x.categoryId != null) cats.set(x.categoryId, (cats.get(x.categoryId) ?? 0) + x.amount)
   }
   const cur = getCurrency()
-  const money = (v: number) => (hidden ? '••••' : `${cur} ${fmt(v)}`)
+  const money = (v: number) => (hidden ? '••••' : fmt(v))
   return {
     v: 1,
     at: Date.now(),
@@ -361,11 +362,12 @@ export interface WidgetExtras {
   goal: { emoji: string; name: string; saved: string; target: string; pct: number } | null
   accounts: { emoji: string; name: string; value: string }[]
   streak: number
+  /** next bills / subscriptions / card payments (lock screen) */
+  bills: { emoji: string; name: string; when: string; amount: string; days: number }[]
 }
 
 export function widgetExtras(d: AppData, hidden = false): WidgetExtras {
-  const cur = getCurrency()
-  const money = (v: number) => (hidden ? '••••' : `${cur} ${fmt(v)}`)
+  const money = (v: number) => (hidden ? '••••' : fmt(v))
   const since = Date.now() - 60 * 864e5
   const today = dayKey(todayISO())
   // favourites
@@ -456,6 +458,9 @@ export function widgetExtras(d: AppData, hidden = false): WidgetExtras {
     goal: g ? { emoji: g.x.emoji, name: g.x.name, saved: money(g.saved), target: money(g.x.target), pct: Math.min(1, g.saved / g.x.target) } : null,
     accounts,
     streak,
+    bills: upcoming(d.planned, 31)
+      .slice(0, 3)
+      .map(({ p, days }) => ({ emoji: billEmoji(p, d.catMap), name: nameOf(p, d.catMap), when: dueLabel(days, p.next), amount: p.varies ? 'statement' : money(p.amount), days })),
   }
 }
 function toLocalISOish(d: Date) {

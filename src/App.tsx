@@ -269,6 +269,11 @@ function Shell({ d }: { d: AppData }) {
         if (r.action === 'add') openTx()
         if (r.action === 'water') window.dispatchEvent(new Event('mony-water'))
         if (r.action === 'widgets') ui.push('widgets')
+        if (r.action === 'bills') ui.push('bills')
+        if (r.action === 'scan') {
+          openTx({ type: 'expense', skipPicker: true })
+          setTimeout(() => document.querySelector<HTMLInputElement>('input[type=file][accept*="pdf"]')?.click(), 600)
+        }
         if (r.action?.startsWith('widget:')) window.dispatchEvent(new CustomEvent('mony-open-widget', { detail: Number(r.action.slice(7)) }))
         if (r.water) toast(`+${r.water} ml water from your widget`, '💧')
         if (r.quick) toast(`Added ${r.quick} quick entr${r.quick === 1 ? 'y' : 'ies'}`, '⚡')
@@ -335,6 +340,7 @@ function Shell({ d }: { d: AppData }) {
           } else openTx({ type, ...(cat > 0 && d.catMap.has(cat) ? { categoryId: cat } : {}), ...(amount > 0 && amount < 1e9 ? { amount } : {}) })
         }
         else if (a === 'water') window.dispatchEvent(new Event('mony-water'))
+        else if (a === 'bills') ui.push('bills')
         else if (a?.startsWith('widget:')) window.dispatchEvent(new CustomEvent('mony-open-widget', { detail: Number(a.slice(7)) }))
         else if (a?.startsWith('water:')) {
           const ml = Number(a.slice(6))

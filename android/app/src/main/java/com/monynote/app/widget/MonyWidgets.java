@@ -29,6 +29,7 @@ public final class MonyWidgets {
     public static void save(Context c, String json) {
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("json", json).apply();
         refreshAll(c);
+        com.monynote.app.capture.LockBar.refresh(c);
     }
 
     static JSONObject data(Context c) {

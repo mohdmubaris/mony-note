@@ -74,6 +74,8 @@ interface MonyCapture {
   createSoundChannel(o: { id: string; name: string; sound: string; high: boolean }): Promise<void>
   previewTone(o: { uri?: string }): Promise<void>
   pinWidget(o: { id: number }): Promise<{ ok: boolean }>
+  setLockBar(o: { on: boolean }): Promise<void>
+  lockBar(): Promise<{ on: boolean }>
   setConfig(c: object): Promise<void>
   drain(): Promise<{ items: NativeItem[]; open: number; action?: string | null; water?: { ml: number; at: number }[]; quick?: QuickEntry[] }>
   setWidget(o: { json: string }): Promise<void>
@@ -104,6 +106,10 @@ export const previewPhoneTone = (uri?: string) => MC.previewTone({ uri }).catch(
 
 /** Android: asks the launcher to place "My widget" (showing this custom widget) on the home screen */
 export const pinPhoneWidget = (id: number) => MC.pinWidget({ id }).catch(() => ({ ok: false }))
+
+/** Android: a quiet pinned "Quick add" notification (Expense · Income · Water) that shows on the lock screen */
+export const setLockBar = (on: boolean) => MC.setLockBar({ on }).catch(() => {})
+export const lockBarOn = () => MC.lockBar().then((r) => r.on).catch(() => false)
 
 /** Android: hide the app from screenshots, screen recording and the recent-apps preview */
 export const setSecureScreen = (on: boolean) => (canNativeCapture() ? MC.setSecure({ on }).catch(() => {}) : Promise.resolve())

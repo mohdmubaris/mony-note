@@ -59,6 +59,9 @@ public class QuickAddActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        // opens over the lock screen (from the Quick add bar or a tile); it only shows category names, never balances
+        if (android.os.Build.VERSION.SDK_INT >= 27) setShowWhenLocked(true);
+        else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
         String t = getIntent().getStringExtra(EXTRA_TYPE);
         if ("income".equals(t)) type = "income";
         preselect = getIntent().getLongExtra("categoryId", -1);

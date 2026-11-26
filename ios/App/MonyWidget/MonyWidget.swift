@@ -41,6 +41,7 @@ struct Summary: Decodable {
     struct Friends: Decodable { let get: String; let give: String; let people: Int }
     struct Goal: Decodable { let emoji: String; let name: String; let saved: String; let target: String; let pct: Double }
     struct Acc: Decodable { let emoji: String; let name: String; let value: String }
+    struct Bill: Decodable { let emoji: String; let name: String; let when: String; let amount: String; let days: Int }
     var currency: String? = nil
     var favorites: [Fav]? = nil
     var presets: [Preset]? = nil
@@ -52,9 +53,10 @@ struct Summary: Decodable {
     var goal: Goal? = nil
     var accounts: [Acc]? = nil
     var streak: Int? = nil
+    var bills: [Bill]? = nil
 
     enum CodingKeys: String, CodingKey {
-        case water, safe, balance, today, month, top, currency, favorites, presets, budgets, recent, week, friends, goal, accounts, streak
+        case water, safe, balance, today, month, top, currency, favorites, presets, budgets, recent, week, friends, goal, accounts, streak, bills
         case todayInfo = "todayX"
     }
 
@@ -73,8 +75,7 @@ struct Entry: TimelineEntry {
 
 struct Provider: TimelineProvider {
     func load() -> Summary? {
-        guard let json = UserDefaults(suiteName: "group.com.monynote.app")?.string(forKey: "summary"),
-              let data = json.data(using: .utf8) else { return nil }
+        guard let json = MonyShared.summaryJSON(), let data = json.data(using: .utf8) else { return nil }
         return try? JSONDecoder().decode(Summary.self, from: data)
     }
     func placeholder(in context: Context) -> Entry { Entry(date: Date(), s: .sample) }
@@ -315,7 +316,7 @@ struct MonyWidgets: WidgetBundle {
 let accent = Color(red: 0.04, green: 0.52, blue: 1)
 let green = Color(red: 0.19, green: 0.82, blue: 0.35)
 let red = Color(red: 1, green: 0.27, blue: 0.23)
-let group = UserDefaults(suiteName: "group.com.monynote.app")
+let group = MonyShared.defaults
 
 /// numbers roll smoothly when they change (iOS 17+)
 extension View {
@@ -770,6 +771,7 @@ struct MoreMonyWidgets: WidgetBundle {
         if #available(iOSApplicationExtension 17.0, *) {
             MyWidget()
         }
+        LockMonyWidgets().body
         WeekWidget()
         FriendsWidget()
         GoalWidget()
@@ -804,7 +806,7 @@ struct CustomW: Decodable {
 struct CustomList: Decodable { let custom: [CustomW]? }
 
 func loadCustom() -> [CustomW] {
-    guard let json = UserDefaults(suiteName: "group.com.monynote.app")?.string(forKey: "summary"),
+    guard let json = MonyShared.summaryJSON(),
           let data = json.data(using: .utf8),
           let l = try? JSONDecoder().decode(CustomList.self, from: data) else { return [] }
     return l.custom ?? []
@@ -947,5 +949,263 @@ struct MyWidget: Widget {
         .configurationDisplayName("My widget")
         .description("Any widget you designed in Mony Note. Long-press → Edit Widget to choose which.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+    }
+}
+
+// ═════════ Shared data: works even when a sideloading tool renames the App Group ═════════
+/// The App Group the app and the widgets really share. Tools like Sideloadly re-sign the app and may
+/// rename "group.com.monynote.app"; the real name is read from the signing profile inside the bundle.
+enum MonyShared {
+    static let fallback = "group.com.monynote.app"
+    static let id: String = {
+        var names: [String] = []
+        if let p = Bundle.main.path(forResource: "embedded", ofType: "mobileprovision"),
+           let raw = try? Data(contentsOf: URL(fileURLWithPath: p)),
+           let text = String(data: raw, encoding: .isoLatin1),
+           let a = text.range(of: "<?xml"), let b = text.range(of: "</plist>"),
+           let plist = try? PropertyListSerialization.propertyList(from: Data(String(text[a.lowerBound..<b.upperBound]).utf8), format: nil) as? [String: Any],
+           let ent = plist["Entitlements"] as? [String: Any],
+           let groups = ent["com.apple.security.application-groups"] as? [String] {
+            names += groups.filter { !$0.contains("*") }.sorted { $0.contains("monynote") && !$1.contains("monynote") }
+        }
+        names.append(fallback)
+        return names.first { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) != nil } ?? fallback
+    }()
+    static var defaults: UserDefaults? { UserDefaults(suiteName: id) }
+    static var file: URL? { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id)?.appendingPathComponent("summary.json") }
+    static func summaryJSON() -> String? {
+        if let f = file, let s = try? String(contentsOf: f, encoding: .utf8), !s.isEmpty { return s }
+        return defaults?.string(forKey: "summary")
+    }
+}
+
+/// a missing or unexpected field never blanks the widgets: every part is read on its own
+extension Summary {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        water = try? c.decodeIfPresent(Water.self, forKey: .water)
+        safe = (try? c.decode(Safe.self, forKey: .safe)) ?? Safe(value: "—", sub: "Open Mony Note once", tone: "good", progress: 0)
+        balance = (try? c.decode(String.self, forKey: .balance)) ?? "—"
+        today = (try? c.decode(String.self, forKey: .today)) ?? "—"
+        month = (try? c.decode(String.self, forKey: .month)) ?? "—"
+        top = (try? c.decode([Top].self, forKey: .top)) ?? []
+        currency = try? c.decodeIfPresent(String.self, forKey: .currency)
+        favorites = try? c.decodeIfPresent([Fav].self, forKey: .favorites)
+        presets = try? c.decodeIfPresent([Preset].self, forKey: .presets)
+        todayInfo = try? c.decodeIfPresent(Today.self, forKey: .todayInfo)
+        budgets = try? c.decodeIfPresent([Budget].self, forKey: .budgets)
+        recent = try? c.decodeIfPresent([Recent].self, forKey: .recent)
+        week = try? c.decodeIfPresent([Day].self, forKey: .week)
+        friends = try? c.decodeIfPresent(Friends.self, forKey: .friends)
+        goal = try? c.decodeIfPresent(Goal.self, forKey: .goal)
+        accounts = try? c.decodeIfPresent([Acc].self, forKey: .accounts)
+        streak = try? c.decodeIfPresent(Int.self, forKey: .streak)
+        bills = try? c.decodeIfPresent([Bill].self, forKey: .bills)
+    }
+}
+
+// ═════════ Lock Screen: add money in one tap ═════════
+func lockConfig<V: View>(_ kind: String, _ name: String, _ desc: String, _ fams: [WidgetFamily], url: String, @ViewBuilder _ view: @escaping (Entry) -> V) -> some WidgetConfiguration {
+    StaticConfiguration(kind: kind, provider: Provider()) { e in
+        view(e).lockBackground().widgetURL(URL(string: url))
+    }
+    .configurationDisplayName(name)
+    .description(desc)
+    .supportedFamilies(fams)
+}
+extension View {
+    @ViewBuilder func lockBackground() -> some View {
+        if #available(iOSApplicationExtension 17.0, *) { containerBackground(for: .widget) { Color.clear } } else { self }
+    }
+}
+func accessory(_ base: [WidgetFamily]) -> [WidgetFamily] {
+    if #available(iOSApplicationExtension 16.0, *) { return base }
+    return [.systemSmall]
+}
+
+struct LockIcon: View {
+    let symbol: String
+    let label: String
+    var body: some View {
+        ZStack {
+            AccessoryWidgetBackground()
+            VStack(spacing: 0) {
+                Image(systemName: symbol).font(.system(size: 20, weight: .bold))
+                Text(label).font(.system(size: 9, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+            }
+        }
+    }
+}
+
+// 1 ─ Spend: + expense
+struct LockSpendWidget: Widget {
+    var body: some WidgetConfiguration {
+        lockConfig("MonyLockSpend", "Add expense", "One tap from the Lock Screen: amount → category → done.", accessory([.accessoryCircular]), url: "monynote://add?type=expense") { _ in
+            LockIcon(symbol: "minus", label: "Spend")
+        }
+    }
+}
+// 2 ─ Income
+struct LockIncomeWidget: Widget {
+    var body: some WidgetConfiguration {
+        lockConfig("MonyLockIncome", "Add income", "Record money that came in.", accessory([.accessoryCircular]), url: "monynote://add?type=income") { _ in
+            LockIcon(symbol: "plus", label: "Income")
+        }
+    }
+}
+// 3 ─ Scan a receipt
+struct LockScanWidget: Widget {
+    var body: some WidgetConfiguration {
+        lockConfig("MonyLockScan", "Scan receipt", "Snap a receipt — the amount is read for you.", accessory([.accessoryCircular]), url: "monynote://add?type=expense&scan=1") { _ in
+            LockIcon(symbol: "doc.text.viewfinder", label: "Scan")
+        }
+    }
+}
+// 4 ─ Your favourite category (most used)
+struct LockFavView: View {
+    @Environment(\.widgetFamily) var family
+    let e: Entry
+    var body: some View {
+        let f = e.s?.favorites?.first
+        switch family {
+        case .accessoryRectangular:
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Add to").font(.caption2)
+                Text("\(f?.emoji ?? "💸") \(f?.name ?? "Expense")").font(.headline).lineLimit(1)
+                Text("Tap → type the amount").font(.caption2).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        default:
+            ZStack {
+                AccessoryWidgetBackground()
+                VStack(spacing: 0) {
+                    Text(f?.emoji ?? "💸").font(.system(size: 22))
+                    Text(f?.name ?? "Add").font(.system(size: 9, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
+                }
+            }
+        }
+    }
+}
+struct LockFavWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "MonyLockFav", provider: Provider()) { e in
+            LockFavView(e: e).lockBackground().widgetURL(addURL(cat: e.s?.favorites?.first?.id))
+        }
+        .configurationDisplayName("Favourite category")
+        .description("Your most-used category: tap, type the amount, done.")
+        .supportedFamilies(accessory([.accessoryCircular, .accessoryRectangular]))
+    }
+}
+// 5 ─ Water: progress ring, tap logs a glass
+struct LockWaterView: View {
+    @Environment(\.widgetFamily) var family
+    let e: Entry
+    var body: some View {
+        let w = e.s?.water
+        switch family {
+        case .accessoryRectangular:
+            VStack(alignment: .leading, spacing: 2) {
+                Text("💧 Water").font(.caption2)
+                Text(w?.text ?? "Turn on in Mony Note").font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+                if let w = w { Gauge(value: min(1, w.pct)) { EmptyView() }.gaugeStyle(.accessoryLinearCapacity) }
+                Text(w.map { "Tap: +\($0.quick) \($0.unit)" } ?? "").font(.caption2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        case .accessoryInline:
+            Text("💧 \(w?.text ?? "Water")")
+        default:
+            Gauge(value: min(1, w?.pct ?? 0)) {
+                Image(systemName: "drop.fill")
+            } currentValueLabel: {
+                Image(systemName: "plus").font(.system(size: 12, weight: .bold))
+            }
+            .gaugeStyle(.accessoryCircularCapacity)
+        }
+    }
+}
+struct LockWaterWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "MonyLockWater", provider: Provider()) { e in
+            LockWaterView(e: e).lockBackground().widgetURL(URL(string: e.s?.water.map { "monynote://water?ml=\($0.quick)" } ?? "monynote://water"))
+        }
+        .configurationDisplayName("Water")
+        .description("Today's water at a glance — tap to log a glass.")
+        .supportedFamilies(accessory([.accessoryCircular, .accessoryRectangular, .accessoryInline]))
+    }
+}
+// 6 ─ Next bill / subscription / card payment
+struct LockBillView: View {
+    @Environment(\.widgetFamily) var family
+    let e: Entry
+    var body: some View {
+        let b = e.s?.bills?.first
+        switch family {
+        case .accessoryInline:
+            Text(b.map { "\($0.emoji) \($0.name) · \($0.when)" } ?? "🧾 No bills due")
+        default:
+            VStack(alignment: .leading, spacing: 1) {
+                Text("🧾 Next payment").font(.caption2)
+                Text(b.map { "\($0.emoji) \($0.name)" } ?? "Nothing due").font(.headline).lineLimit(1)
+                Text(b.map { "\($0.when) · \($0.amount)" } ?? "Add bills in Mony Note").font(.caption2).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+struct LockBillWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "MonyLockBill", provider: Provider()) { e in
+            LockBillView(e: e).lockBackground().widgetURL(URL(string: "monynote://bills"))
+        }
+        .configurationDisplayName("Next bill")
+        .description("Your next subscription, bill or card payment.")
+        .supportedFamilies(accessory([.accessoryRectangular, .accessoryInline]))
+    }
+}
+// 7 ─ Your usual (e.g. ☕ Coffee 15): one tap saves it, no app (iOS 17)
+struct LockUsualView: View {
+    let e: Entry
+    var body: some View {
+        let p = e.s?.presets?.first
+        VStack(alignment: .leading, spacing: 1) {
+            Text(lastSaved() ?? "⚡ Your usual").font(.caption2).lineLimit(1)
+            if let p = p {
+                if #available(iOSApplicationExtension 17.0, *) {
+                    Button(intent: LogPresetIntent(categoryId: p.categoryId, name: p.name, amount: p.amount)) {
+                        Text("\(p.emoji) \(p.label)").font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Text("\(p.emoji) \(p.label)").font(.headline).lineLimit(1)
+                }
+                Text("Tap to save").font(.caption2)
+            } else {
+                Text("Add the same thing twice").font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+                Text("…and it appears here").font(.caption2)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+struct LockUsualWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "MonyLockUsual", provider: Provider()) { e in
+            LockUsualView(e: e).lockBackground().widgetURL(e.s?.presets?.first.map { addURL(cat: $0.categoryId, amount: $0.amount) } ?? addURL())
+        }
+        .configurationDisplayName("One-tap usual")
+        .description("Your most frequent expense — one tap saves it from the Lock Screen.")
+        .supportedFamilies(accessory([.accessoryRectangular]))
+    }
+}
+
+struct LockMonyWidgets: WidgetBundle {
+    var body: some Widget {
+        LockSpendWidget()
+        LockIncomeWidget()
+        LockScanWidget()
+        LockFavWidget()
+        LockWaterWidget()
+        LockBillWidget()
+        LockUsualWidget()
     }
 }

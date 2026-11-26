@@ -237,6 +237,20 @@ public class MonyCapturePlugin extends Plugin {
         call.resolve();
     }
 
+    /** the optional "Quick add" bar on the lock screen */
+    @PluginMethod
+    public void setLockBar(PluginCall call) {
+        LockBar.set(getContext(), Boolean.TRUE.equals(call.getBoolean("on", false)));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void lockBar(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("on", LockBar.isOn(getContext()));
+        call.resolve(r);
+    }
+
     /** places "My widget" (showing one of your custom widgets) on the home screen */
     @PluginMethod
     public void pinWidget(PluginCall call) {

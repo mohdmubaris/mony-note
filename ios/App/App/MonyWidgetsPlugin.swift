@@ -17,6 +17,22 @@ public class MonyWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
     ]
 
     static let group = "group.com.monynote.app"
+    /// the App Group really granted to this install (sideloading tools may rename it) — read from the signing profile
+    static let groupID: String = {
+        var names: [String] = []
+        if let p = Bundle.main.path(forResource: "embedded", ofType: "mobileprovision"),
+           let raw = try? Data(contentsOf: URL(fileURLWithPath: p)),
+           let text = String(data: raw, encoding: .isoLatin1),
+           let a = text.range(of: "<?xml"), let b = text.range(of: "</plist>"),
+           let plist = try? PropertyListSerialization.propertyList(from: Data(String(text[a.lowerBound..<b.upperBound]).utf8), format: nil) as? [String: Any],
+           let ent = plist["Entitlements"] as? [String: Any],
+           let groups = ent["com.apple.security.application-groups"] as? [String] {
+            names += groups.filter { !$0.contains("*") }.sorted { $0.contains("monynote") && !$1.contains("monynote") }
+        }
+        names.append(group)
+        return names.first { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) != nil } ?? group
+    }()
+    static var shared: UserDefaults? { UserDefaults(suiteName: groupID) }
     /// set when the widget's "+" opened the app (monynote://add)
     static var pendingAction: String?
     static let actionNote = Notification.Name("MonyWidgetAction")
@@ -29,7 +45,10 @@ public class MonyWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func update(_ call: CAPPluginCall) {
         guard let json = call.getString("json") else { return call.reject("json missing") }
-        UserDefaults(suiteName: MonyWidgetsPlugin.group)?.set(json, forKey: "summary")
+        MonyWidgetsPlugin.shared?.set(json, forKey: "summary")
+        if let f = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: MonyWidgetsPlugin.groupID)?.appendingPathComponent("summary.json") {
+            try? json.write(to: f, atomically: true, encoding: .utf8)
+        }
         WidgetCenter.shared.reloadAllTimelines()
         call.resolve()
     }
@@ -80,7 +99,7 @@ public class MonyWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
         var list = (UserDefaults.standard.array(forKey: "mony.quick.pending") as? [[String: Any]]) ?? []
         UserDefaults.standard.removeObject(forKey: "mony.quick.pending")
         // one-tap presets saved straight from the home-screen widget (shared App Group)
-        if let g = UserDefaults(suiteName: MonyWidgetsPlugin.group) {
+        if let g = MonyWidgetsPlugin.shared {
             list += (g.array(forKey: "mony.quick.pending") as? [[String: Any]]) ?? []
             g.removeObject(forKey: "mony.quick.pending")
         }
@@ -107,6 +126,8 @@ public class MonyWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
             // monynote://water?ml=250 → log water;  monynote://water → open the water tracker
             let ml = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "ml" })?.value.flatMap { Int($0) }
             if let ml = ml, ml > 0, ml <= 5000 { pendingAction = "water:\(ml)" } else { pendingAction = "water" }
+        case "bills":
+            pendingAction = "bills"
         case "widget":
             // monynote://widget?id=123 → open the screen that widget belongs to
             let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "id" })?.value ?? ""

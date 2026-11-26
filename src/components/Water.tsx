@@ -13,14 +13,14 @@ const SIZE_META: Record<number, string> = { 150: '🥃', 200: '🥛', 250: '🥛
 const sizeIcon = (ml: number) => SIZE_META[ml] ?? '💧'
 
 /** logs of the last 8 days (enough for today, the week chart and the streak start) */
-function useWater() {
+export function useWater() {
   return useLiveQuery(() => db.water.where('at').above(Date.now() - 60 * 864e5).toArray(), []) ?? []
 }
 
 export const openWater = () => window.dispatchEvent(new Event('mony-water'))
 
 /** Animated glass with a moving water surface */
-function Glass({ pct, size = 56 }: { pct: number; size?: number }) {
+export function Glass({ pct, size = 56 }: { pct: number; size?: number }) {
   const p = Math.max(0, Math.min(1, pct))
   return (
     <div className="wglass" style={{ width: size, height: size * 1.2 }}>

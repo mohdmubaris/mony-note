@@ -1,12 +1,17 @@
 import { Capacitor } from '@capacitor/core'
 import { motion } from 'framer-motion'
-import { useState } from 'react'
-import { Screen, Segmented } from '../components/ui'
+import { useEffect, useState } from 'react'
+import { Screen, Segmented, Toggle } from '../components/ui'
+import { canNativeCapture, lockBarOn, setLockBar } from '../lib/nativeCapture'
 import { useUI } from '../store'
 
 /** "Quick add shortcuts": every way to record a spending in seconds, without going into the app */
 export function QuickAddGuide() {
-  const { openTx } = useUI()
+  const { openTx, toast } = useUI()
+  const [bar, setBar] = useState(false)
+  useEffect(() => {
+    if (canNativeCapture()) lockBarOn().then(setBar)
+  }, [])
   const plat = Capacitor.getPlatform()
   const [p, setP] = useState<'iphone' | 'android' | 'computer'>(plat === 'ios' ? 'iphone' : plat === 'android' ? 'android' : /iphone|ipad/i.test(navigator.userAgent) ? 'iphone' : /android/i.test(navigator.userAgent) ? 'android' : 'computer')
 
@@ -57,6 +62,21 @@ export function QuickAddGuide() {
         <>
           <Card
             best
+            e="🔒"
+            t="Lock Screen widgets"
+            sub="Add money in one tap, right from the Lock Screen"
+            steps={[
+              <>
+                Long-press the Lock Screen → <b>Customize</b> → <b>Lock Screen</b> → tap the widget area.
+              </>,
+              <>
+                Pick <b>Mony Note</b>: <b>Spend</b>, <b>Income</b>, <b>Scan</b>, <b>Favourite category</b>, <b>Water</b>, <b>Next bill</b>, <b>One-tap usual</b>, <b>Today</b>, <b>Safe to spend</b>.
+              </>,
+              <>Tap one any time — it opens straight to the amount.</>,
+            ]}
+          />
+          <Card
+            best
             e="👆"
             t="Back Tap — tap the back of your iPhone twice"
             sub="Asks the amount, the category and a note, right where you are"
@@ -103,6 +123,41 @@ export function QuickAddGuide() {
 
       {p === 'android' && (
         <>
+          <motion.div className="qa-card best" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
+            <div className="qa-head">
+              <span className="qa-e">🔒</span>
+              <div className="grow">
+                <b>
+                  Quick add on the lock screen <span className="new-tag">NEW</span>
+                </b>
+                <small>A quiet bar with 💸 Expense · 💰 Income · 💧 Water — works without unlocking. Shows only today's total, never balances.</small>
+              </div>
+              {canNativeCapture() ? (
+                <Toggle
+                  on={bar}
+                  onChange={async (on) => {
+                    await setLockBar(on)
+                    setBar(on)
+                    toast(on ? 'Quick add bar is on — check your lock screen' : 'Quick add bar removed', '🔒')
+                  }}
+                />
+              ) : (
+                <small className="muted">In the Android app</small>
+              )}
+            </div>
+          </motion.div>
+          <Card
+            e="🧩"
+            t="Quick Settings tiles — also on the lock screen"
+            sub="Swipe down from the top, even when the phone is locked"
+            steps={[
+              <>Swipe down twice → ✏️ <b>Edit</b>.</>,
+              <>
+                Drag in Mony Note tiles: <b>Add expense</b>, <b>Add income</b>, <b>Water</b> (+1 glass in one tap), <b>Scan receipt</b>, <b>Next bill</b>.
+              </>,
+              <>Some phones (Samsung, tablets) also let you put Mony Note widgets right on the lock screen.</>,
+            ]}
+          />
           <Card
             best
             e="⚡"

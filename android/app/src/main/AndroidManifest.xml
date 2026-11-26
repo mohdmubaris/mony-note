@@ -83,6 +83,44 @@
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
+        <service
+            android:name=".capture.LockBar$IncomeTile"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_mony"
+            android:label="Add income"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service
+            android:name=".capture.LockBar$WaterTile"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_mony"
+            android:label="Water"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service
+            android:name=".capture.LockBar$ScanTile"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_mony"
+            android:label="Scan receipt"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service
+            android:name=".capture.LockBar$BillTile"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_mony"
+            android:label="Next bill"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <receiver android:name=".capture.LockBar$Boot" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <receiver android:name=".widget.MonyWidgets$FavsWidget" android:exported="true" android:label="Favourite categories">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_favs_info" />
@@ -121,4 +159,6 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- reminders: bills, budgets, friends -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- only to bring back the optional "Quick add" bar after a restart -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 </manifest>

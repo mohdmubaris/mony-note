@@ -3,7 +3,7 @@
  * Security: sandboxed renderer, context isolation, no Node in the page, strict CSP,
  * navigation locked to the app, only https links open externally, minimal permissions.
  */
-const { app, BrowserWindow, Menu, Notification, Tray, ipcMain, nativeImage, nativeTheme, net, protocol, screen, session, shell } = require('electron')
+const { app, BrowserWindow, Menu, Notification, Tray, globalShortcut, ipcMain, nativeImage, nativeTheme, net, protocol, screen, session, shell } = require('electron')
 const fs = require('node:fs')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
@@ -36,6 +36,11 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: t
 /** @type {BrowserWindow | null} */ let win = null
 /** @type {BrowserWindow | null} */ let widget = null
 /** @type {Tray | null} */ let tray = null
+/** @type {BrowserWindow | null} */ let bubble = null
+let bubbleOpen = false
+/** @type {{x:number,y:number}|null} */ let dragFrom = null
+const COIN = 64
+const PANEL = { width: 330, height: 500 }
 let quitting = false
 
 function readState() {
@@ -175,6 +180,78 @@ function toggleWidget(force) {
   buildTray()
 }
 
+// ───────── Floating quick-add bubble: drag it anywhere, click to add, Ctrl+Alt+M from any app ─────────
+function bubbleSpot() {
+  const s = readState()
+  const area = screen.getPrimaryDisplay().workArea
+  const p = s.bubble && onScreen({ ...s.bubble, width: COIN, height: COIN }) ? s.bubble : { x: area.x + area.width - COIN - 24, y: area.y + Math.round(area.height * 0.55) }
+  return p
+}
+function toggleBubble(force) {
+  const on = force ?? !bubble
+  if (!on) {
+    bubble?.close()
+    return
+  }
+  if (bubble) return bubble.show()
+  const p = bubbleSpot()
+  bubble = new BrowserWindow({
+    x: p.x,
+    y: p.y,
+    width: COIN,
+    height: COIN,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    maximizable: false,
+    minimizable: false,
+    fullscreenable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    hasShadow: false,
+    title: 'Mony Note quick add',
+    backgroundColor: '#00000000',
+    webPreferences: webPreferences(),
+  })
+  bubble.setAlwaysOnTop(true, 'floating')
+  harden(bubble)
+  bubble.loadURL(`${ORIGIN}/index.html?bubble=1`)
+  bubble.on('closed', () => {
+    bubble = null
+    bubbleOpen = false
+    writeState({ bubbleOn: quitting ? readState().bubbleOn : false })
+    buildTray()
+  })
+  // click elsewhere → the panel folds back into the coin
+  bubble.on('blur', () => bubbleOpen && setBubble(false, true))
+  writeState({ bubbleOn: true })
+  buildTray()
+}
+/** coin ↔ panel; the panel opens towards the middle of the screen so it always fits */
+function setBubble(open, tell) {
+  if (!bubble) return
+  const b = bubble.getBounds()
+  const area = screen.getDisplayMatching(b).workArea
+  if (open && !bubbleOpen) {
+    const x = Math.min(Math.max(area.x, b.x + COIN - PANEL.width), area.x + area.width - PANEL.width)
+    const y = Math.min(Math.max(area.y, b.y), area.y + area.height - PANEL.height)
+    writeState({ bubble: { x: b.x, y: b.y } })
+    bubble.setBounds({ x, y, ...PANEL })
+    bubble.focus()
+  } else if (!open && bubbleOpen) {
+    const p = readState().bubble ?? bubbleSpot()
+    bubble.setBounds({ x: p.x, y: p.y, width: COIN, height: COIN })
+  }
+  bubbleOpen = open
+  if (tell) bubble.webContents.send('mony:bubble', open)
+}
+function quickAddAnywhere() {
+  toggleBubble(true)
+  const go = () => setBubble(true, true)
+  if (bubble?.webContents.isLoading()) bubble.webContents.once('did-finish-load', go)
+  else go()
+}
+
 function buildTray() {
   const s = readState()
   const icon = nativeImage.createFromPath(path.join(__dirname, 'tray.png'))
@@ -191,6 +268,8 @@ function buildTray() {
       { label: '💰  Add income', click: () => showMain('?new=income') },
       { label: '🧾  Scan receipt', click: () => showMain('?new=expense&scan=1') },
       { type: 'separator' },
+      { label: '⚡  Quick add (Ctrl+Alt+M)', click: () => quickAddAnywhere() },
+      { label: 'Floating quick-add bubble', type: 'checkbox', checked: !!bubble, click: () => toggleBubble() },
       { label: 'Desktop widget', type: 'checkbox', checked: !!widget, click: () => toggleWidget() },
       {
         label: 'Widget always on top',
@@ -239,9 +318,27 @@ ipcMain.on('mony:widget-action', (e, href) => {
 })
 ipcMain.on('mony:widget-close', (e) => fromApp(e) && toggleWidget(false))
 ipcMain.on('mony:open-main', (e) => fromApp(e) && showMain())
+ipcMain.on('mony:bubble-expand', (e, open) => fromApp(e) && setBubble(!!open, false))
+ipcMain.on('mony:bubble-close', (e) => fromApp(e) && toggleBubble(false))
+ipcMain.on('mony:bubble-drag', (e, phase, dx, dy) => {
+  if (!fromApp(e) || !bubble || BrowserWindow.fromWebContents(e.sender) !== bubble) return
+  if (phase === 'start') {
+    const b = bubble.getBounds()
+    dragFrom = { x: b.x, y: b.y }
+  } else if (phase === 'move' && dragFrom && Number.isFinite(dx) && Number.isFinite(dy)) {
+    bubble.setPosition(Math.round(dragFrom.x + dx), Math.round(dragFrom.y + dy))
+  } else if (phase === 'end') {
+    dragFrom = null
+    if (!bubbleOpen) {
+      const b = bubble.getBounds()
+      writeState({ bubble: { x: b.x, y: b.y } })
+    }
+  }
+})
 
 app.on('second-instance', () => showMain())
 app.on('before-quit', () => (quitting = true))
+app.on('will-quit', () => globalShortcut.unregisterAll())
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null)
@@ -254,6 +351,11 @@ app.whenReady().then(() => {
   buildTray()
   if (process.argv.includes('--hidden')) win.once('ready-to-show', () => win.hide())
   if (readState().widgetOpen) toggleWidget(true)
+  // the bubble is on by default (turn it off from the tray menu)
+  if (readState().bubbleOn !== false) toggleBubble(true)
+  try {
+    globalShortcut.register('CommandOrControl+Alt+M', quickAddAnywhere)
+  } catch {}
 })
 
 app.on('window-all-closed', () => {
