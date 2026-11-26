@@ -45,6 +45,13 @@
             </intent-filter>
         </service>
         <!-- home-screen widgets -->
+        <receiver android:name=".widget.CustomWidget" android:exported="true" android:label="My widget">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_custom_info" />
+        </receiver>
+        <activity android:name=".widget.CustomWidget$Config" android:exported="true" android:theme="@style/QuickAddTheme" android:excludeFromRecents="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
+        </activity>
         <receiver android:name=".widget.MonyWidgets$SafeWidget" android:exported="true" android:label="Safe to spend">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_safe_info" />

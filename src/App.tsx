@@ -33,7 +33,7 @@ import { drink, dueWebReminder, fmtWater, listenWaterActions, scheduleWaterRemin
 import { dayKey, todayISO } from './lib/format'
 import { DonatePrompt, DonateScreen } from './screens/Donate'
 import { WidgetsScreen } from './screens/Widgets'
-import { homeSummary, widgetExtras, widgetSnapshot } from './lib/widgets'
+import { homeSummary, phoneWidgets, widgetExtras, widgetSnapshot } from './lib/widgets'
 import { onIosAction, pushIosQuick, pushIosWidget, takeIosAction, takeIosQuick } from './lib/iosWidget'
 import { checkRenewalAlerts, notify, processPlanned } from './lib/data'
 import { Budgets } from './screens/Budgets'
@@ -55,6 +55,7 @@ import { Landing } from './screens/Landing'
 import { runAutoNotices, syncAdminNotices } from './lib/notices'
 import { AppBanner } from './components/AppBanner'
 import { UIProvider, useAppearance, useData, useTheme, useUI, type AppData, type Route, type Tab } from './store'
+import { useOpenWidgetFromPhone } from './screens/Widgets'
 import type { ThemeMode } from './types'
 
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
@@ -159,6 +160,7 @@ function Shell({ d }: { d: AppData }) {
   const ui = useUI()
   const { tab, setTab, stack, openTx, toast, togglePrivacy, privacy } = ui
   const desktop = useIsDesktop()
+  useOpenWidgetFromPhone(d)
   const [locked, setLocked] = useState(!!d.settings.pin)
   const [dragging, setDragging] = useState(false)
   const [remote, setRemote] = useState<RemoteConfig | null>(null)
@@ -263,6 +265,8 @@ function Shell({ d }: { d: AppData }) {
         const r = await drainCaptured()
         if (r.action === 'add') openTx()
         if (r.action === 'water') window.dispatchEvent(new Event('mony-water'))
+        if (r.action === 'widgets') ui.push('widgets')
+        if (r.action?.startsWith('widget:')) window.dispatchEvent(new CustomEvent('mony-open-widget', { detail: Number(r.action.slice(7)) }))
         if (r.water) toast(`+${r.water} ml water from your widget`, '💧')
         if (r.quick) toast(`Added ${r.quick} quick entr${r.quick === 1 ? 'y' : 'ies'}`, '⚡')
         if (r.open) {
@@ -328,6 +332,7 @@ function Shell({ d }: { d: AppData }) {
           } else openTx({ type, ...(cat > 0 && d.catMap.has(cat) ? { categoryId: cat } : {}), ...(amount > 0 && amount < 1e9 ? { amount } : {}) })
         }
         else if (a === 'water') window.dispatchEvent(new Event('mony-water'))
+        else if (a?.startsWith('widget:')) window.dispatchEvent(new CustomEvent('mony-open-widget', { detail: Number(a.slice(7)) }))
         else if (a?.startsWith('water:')) {
           const ml = Number(a.slice(6))
           if (ml > 0 && ml <= 5000) {
@@ -478,6 +483,7 @@ function Shell({ d }: { d: AppData }) {
         const home = JSON.stringify({
           ...homeSummary(d, !!d.settings.widgetHide),
           ...widgetExtras(d, !!d.settings.widgetHide),
+          custom: phoneWidgets(d, !!d.settings.widgetHide),
           water: ws.show ? { ml, goal: ws.goal, unit: ws.unit, quick: ws.sizes[0] ?? 250, day: dayKey(todayISO()), text: `${fmtWater(ml, ws.unit)} / ${fmtWater(ws.goal, ws.unit)}`, pct: Math.min(1, ml / ws.goal) } : null,
         })
         pushWidgetData(home)

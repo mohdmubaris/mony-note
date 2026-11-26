@@ -5217,3 +5217,12 @@ button.summary-card {
 }
 .tone-play:active { transform: scale(.88); }
 .tone-check { color: var(--accent); font-weight: 800; margin-left: 8px; }
+
+/* water: turn on from the sheet */
+.w-enable { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; border: 1px solid color-mix(in srgb, #64d2ff 45%, transparent); background: color-mix(in srgb, #0a84ff 14%, var(--card)); overflow: hidden; }
+
+/* widgets on other tabs */
+.screen-widgets { margin: 4px 0 14px; }
+.howto { padding-left: 20px; line-height: 1.7; }
+.howto li { margin-bottom: 6px; }
+.wslot { -webkit-touch-callout: none; user-select: none; }

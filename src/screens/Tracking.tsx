@@ -1,5 +1,6 @@
 import { TypeSheet, type CardKind } from '../components/TypeSheet'
 import { WaterBar, WaterButton } from '../components/Water'
+import { ScreenWidgets } from './Widgets'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../components/Icon'
@@ -140,6 +141,7 @@ export function Tracking({ d }: { d: AppData }) {
       {/* Summary cards – swipe on phone, grid on desktop */}
       <SummaryCards cards={cards} onOpen={openCard} />
       <WaterBar d={d} />
+      <ScreenWidgets d={d} place="tracking" />
       <TypeSheet d={d} kind={cardOpen} txs={filtered} period={month != null ? `${MONTHS[month]} ${year}` : String(year)} accountId={accId} onClose={() => setCardOpen(null)} />
 
       {d.inbox.length > 0 && (

@@ -313,7 +313,10 @@ export interface WidgetDef {
   order: number
   /** also show on the Overview screen */
   pinned: boolean
+  /** other app screens it appears on (Overview is `pinned`) */
+  places?: WidgetPlace[]
 }
+export type WidgetPlace = 'tracking' | 'budgets' | 'friends'
 
 // ───────── Notification center ─────────
 export type NoticeKind = 'welcome' | 'tip' | 'reminder' | 'budget' | 'bill' | 'friend' | 'goal' | 'summary' | 'news'

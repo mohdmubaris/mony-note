@@ -107,6 +107,11 @@ public class MonyWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
             // monynote://water?ml=250 → log water;  monynote://water → open the water tracker
             let ml = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "ml" })?.value.flatMap { Int($0) }
             if let ml = ml, ml > 0, ml <= 5000 { pendingAction = "water:\(ml)" } else { pendingAction = "water" }
+        case "widget":
+            // monynote://widget?id=123 → open the screen that widget belongs to
+            let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "id" })?.value ?? ""
+            guard !id.isEmpty, id.count < 20, id.allSatisfy({ $0.isNumber }) else { return }
+            pendingAction = "widget:" + id
         default:
             return
         }

@@ -1,12 +1,72 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Capacitor } from '@capacitor/core'
 import { Icon } from '../components/Icon'
 import { COLORS, confirmDialog, Empty, Screen, Segmented, Sheet, Toggle } from '../components/ui'
 import { WidgetView } from '../components/Widget'
 import { db } from '../db'
 import { computeWidget, defaultConfig, kindOf, WIDGET_KINDS } from '../lib/widgets'
 import { useUI, type AppData } from '../store'
-import type { WidgetBg, WidgetConfig, WidgetDef, WidgetSize, WidgetType } from '../types'
+import type { WidgetBg, WidgetConfig, WidgetDef, WidgetPlace, WidgetSize, WidgetType } from '../types'
+import { pinPhoneWidget } from '../lib/nativeCapture'
+
+/** where a widget can live inside the app */
+export const PLACES: { v: 'overview' | WidgetPlace; label: string }[] = [
+  { v: 'overview', label: '📊 Overview' },
+  { v: 'tracking', label: '💸 Tracking' },
+  { v: 'budgets', label: '🎯 Budgets' },
+  { v: 'friends', label: '🤝 Friends' },
+]
+const isOn = (w: WidgetDef, p: 'overview' | WidgetPlace) => (p === 'overview' ? w.pinned : !!w.places?.includes(p))
+const withPlace = (w: WidgetDef, p: 'overview' | WidgetPlace, on: boolean): Partial<WidgetDef> =>
+  p === 'overview' ? { pinned: on } : { places: on ? [...new Set([...(w.places ?? []), p])] : (w.places ?? []).filter((x) => x !== p) }
+
+/** asks first, then deletes (from every screen and the phone) */
+export async function deleteWidget(w: WidgetDef) {
+  if (!(await confirmDialog({ title: 'Delete this widget?', text: 'It disappears from every screen and from your phone home screen.', ok: 'Delete', danger: true }))) return false
+  await db.widgets.delete(w.id!)
+  return true
+}
+
+/** "Add to home screen": Android places it for you; iPhone needs a long-press on the home screen */
+export function usePhonePin() {
+  const { toast } = useUI()
+  const [howTo, setHowTo] = useState<null | 'ios' | 'web'>(null)
+  const pin = async (w: WidgetDef) => {
+    const plat = Capacitor.getPlatform()
+    if (plat === 'android') {
+      const r = await pinPhoneWidget(w.id!)
+      if (r.ok) toast('Tap “Add” to place it on your home screen', '📱')
+      else toast('Long-press your home screen → Widgets → Mony Note → “My widget”', '📱')
+    } else setHowTo(plat === 'ios' ? 'ios' : 'web')
+  }
+  const sheet = (
+    <Sheet open={!!howTo} onClose={() => setHowTo(null)} title="Put it on your home screen">
+      {howTo === 'ios' ? (
+        <ol className="howto">
+          <li>Go to your iPhone home screen and <b>long-press</b> an empty spot until the apps jiggle.</li>
+          <li>
+            Tap <b>Edit</b> (top-left) → <b>Add Widget</b> → search <b>Mony Note</b>.
+          </li>
+          <li>
+            Swipe to <b>My widget</b>, choose a size, tap <b>Add Widget</b>.
+          </li>
+          <li>
+            Long-press the new widget → <b>Edit Widget</b> → pick which of your widgets to show.
+          </li>
+        </ol>
+      ) : (
+        <p className="muted">
+          Install the Mony Note app on your iPhone or Android phone. Your widgets sync there automatically — then long-press the home screen → Widgets → Mony Note → <b>My widget</b>.
+        </p>
+      )}
+      <button className="btn primary block mt" onClick={() => setHowTo(null)}>
+        Got it
+      </button>
+    </Sheet>
+  )
+  return { pin, sheet }
+}
 
 const SIZE_LABEL: Record<WidgetSize, string> = { small: 'Small', medium: 'Medium', large: 'Large' }
 const PREVIEW: Record<WidgetSize, [number, number]> = { small: [158, 158], medium: [330, 158], large: [330, 330] }
@@ -44,8 +104,39 @@ export function useWidgetOpen() {
   return { open, action }
 }
 
+/** a tap on "My widget" on the phone home screen opens the matching screen */
+export function useOpenWidgetFromPhone(d: AppData) {
+  const { open } = useWidgetOpen()
+  const ref = useRef(d.widgets)
+  ref.current = d.widgets
+  useEffect(() => {
+    const h = (e: Event) => {
+      const w = ref.current.find((x) => x.id === (e as CustomEvent<number>).detail)
+      if (w) open(w)
+    }
+    window.addEventListener('mony-open-widget', h)
+    return () => window.removeEventListener('mony-open-widget', h)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+}
+
 export function WidgetGrid({ d, list, editing, onEdit }: { d: AppData; list: WidgetDef[]; editing?: boolean; onEdit?: (w: WidgetDef) => void }) {
   const { open, action } = useWidgetOpen()
+  const { push, toast } = useUI()
+  const [menu, setMenu] = useState<WidgetDef | null>(null)
+  const press = useRef<{ t?: ReturnType<typeof setTimeout>; fired?: boolean }>({})
+  const phone = usePhonePin()
+  const startPress = (w: WidgetDef) => {
+    press.current.fired = false
+    clearTimeout(press.current.t)
+    press.current.t = setTimeout(() => {
+      press.current.fired = true
+      if ('vibrate' in navigator) navigator.vibrate?.(15)
+      setMenu(w)
+    }, 480)
+  }
+  const endPress = () => clearTimeout(press.current.t)
+  const live = menu ? (d.widgets.find((x) => x.id === menu.id) ?? null) : null
   const move = async (w: WidgetDef, dir: -1 | 1) => {
     const i = list.findIndex((x) => x.id === w.id)
     const j = i + dir
@@ -70,7 +161,20 @@ export function WidgetGrid({ d, list, editing, onEdit }: { d: AppData; list: Wid
               exit={{ opacity: 0, scale: 0.6 }}
               transition={editing ? { rotate: { duration: 0.28 + (i % 3) * 0.03, repeat: Infinity, ease: 'easeInOut' }, layout: { type: 'spring', stiffness: 350, damping: 30 } } : { type: 'spring', stiffness: 350, damping: 28 }}
               whileTap={editing ? undefined : { scale: 0.96 }}
-              onClick={() => (editing ? onEdit?.(w) : open(w))}
+              onPointerDown={() => !editing && startPress(w)}
+              onPointerUp={endPress}
+              onPointerLeave={endPress}
+              onPointerCancel={endPress}
+              onContextMenu={(e) => {
+                if (editing) return
+                e.preventDefault()
+                setMenu(w)
+              }}
+              onClick={() => {
+                if (press.current.fired) return void (press.current.fired = false)
+                if (editing) onEdit?.(w)
+                else open(w)
+              }}
               style={{ cursor: 'pointer' }}
             >
               <WidgetView data={computeWidget(w, d)} size={w.size} config={w.config} onAction={action} editing={editing} />
@@ -83,7 +187,7 @@ export function WidgetGrid({ d, list, editing, onEdit }: { d: AppData; list: Wid
                     aria-label="Remove widget"
                     onClick={async (e) => {
                       e.stopPropagation()
-                      await db.widgets.delete(w.id!)
+                      if (await deleteWidget(w)) toast('Widget deleted', '🗑️')
                     }}
                   >
                     <Icon name="close" size={14} stroke={3} />
@@ -106,6 +210,58 @@ export function WidgetGrid({ d, list, editing, onEdit }: { d: AppData; list: Wid
           ))}
         </AnimatePresence>
       </div>
+      {/* long-press (or right-click) menu */}
+      <Sheet open={!!live} onClose={() => setMenu(null)} title={live ? computeWidget(live, d).title : ''}>
+        {live && (
+          <>
+            <div className="list">
+              <div className="row" role="button" onClick={() => (setMenu(null), onEdit ? onEdit(live) : push('widgets'))}>
+                <span className="tone-e">✏️</span>
+                <div className="main">
+                  <div className="title">Customize</div>
+                </div>
+              </div>
+              <div className="row" role="button" onClick={() => (setMenu(null), phone.pin(live))}>
+                <span className="tone-e">📱</span>
+                <div className="main">
+                  <div className="title">Add to phone home screen</div>
+                </div>
+              </div>
+            </div>
+            <div className="section-title sm">Show on</div>
+            <div className="chips">
+              {PLACES.map((p) => (
+                <button key={p.v} className={`chip${isOn(live, p.v) ? ' on' : ''}`} onClick={() => db.widgets.update(live.id!, withPlace(live, p.v, !isOn(live, p.v)))}>
+                  {p.label}
+                </button>
+              ))}
+            </div>
+            <button
+              className="btn danger block mt"
+              onClick={async () => {
+                if (await deleteWidget(live)) {
+                  setMenu(null)
+                  toast('Widget deleted', '🗑️')
+                }
+              }}
+            >
+              <Icon name="trash" size={18} /> Delete widget
+            </button>
+          </>
+        )}
+      </Sheet>
+      {phone.sheet}
+    </div>
+  )
+}
+
+/** your widgets on a tab (Tracking, Budgets, Friends) — long-press one to move or delete it */
+export function ScreenWidgets({ d, place }: { d: AppData; place: WidgetPlace }) {
+  const list = d.widgets.filter((w) => w.places?.includes(place))
+  if (!list.length) return null
+  return (
+    <div className="screen-widgets">
+      <WidgetGrid d={d} list={list} />
     </div>
   )
 }
@@ -168,7 +324,7 @@ export function WidgetsScreen({ d }: { d: AppData }) {
       ) : (
         <>
           <p className="muted" style={{ margin: '-6px 6px 16px', fontSize: 14 }}>
-            {editing ? 'Tap a widget to customize. Use the arrows to move it.' : 'Tap a widget to open it. Tap Edit to customize or rearrange.'}
+            {editing ? 'Tap a widget to customize, ✕ to delete, arrows to move.' : 'Tap to open · long-press to delete, show it on another screen or add it to your phone · Edit to rearrange.'}
           </p>
           <WidgetGrid d={d} list={d.widgets} editing={editing} onEdit={setBuild} />
         </>
@@ -179,7 +335,7 @@ export function WidgetsScreen({ d }: { d: AppData }) {
         <div>
           <b>On your phone & computer home screen</b>
           <p className="muted" style={{ margin: '4px 0 0', fontSize: 14, lineHeight: 1.5 }}>
-            With the Mony Note iPhone, Android and Windows apps, long-press your home screen → Widgets → Mony Note and pick any widget you designed here. They stay in sync automatically.
+            Every widget you design here can go on your phone: long-press your home screen → Widgets → Mony Note → <b>My widget</b>, then pick which one. On Android, “Add to phone home screen” places it for you.
           </p>
         </div>
       </div>
@@ -247,6 +403,7 @@ function Builder({ d, initial, onDone }: { d: AppData; initial: WidgetDef; onDon
   const set = (c: Partial<WidgetConfig>) => setW((x) => ({ ...x, config: { ...x.config, ...c } }))
   const data = useMemo(() => computeWidget(w, d), [w, d])
   const [pw, ph] = PREVIEW[w.size]
+  const phone = usePhonePin()
 
   const save = async () => {
     if (w.id) await db.widgets.update(w.id, { ...w })
@@ -371,12 +528,15 @@ function Builder({ d, initial, onDone }: { d: AppData; initial: WidgetDef; onDon
           </div>
           <Toggle on={!!w.config.compact} onChange={(compact) => set({ compact })} />
         </div>
-        <div className="row">
-          <div className="main">
-            <div className="title">Show on Overview</div>
-            <div className="sub">Pin to the top of your Overview tab</div>
-          </div>
-          <Toggle on={w.pinned} onChange={(pinned) => setW({ ...w, pinned })} />
+      </div>
+      <div className="field">
+        <label>Show on these screens</label>
+        <div className="chips">
+          {PLACES.map((p) => (
+            <button key={p.v} className={`chip${isOn(w, p.v) ? ' on' : ''}`} onClick={() => setW({ ...w, ...withPlace(w, p.v, !isOn(w, p.v)) })}>
+              {p.label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -385,14 +545,26 @@ function Builder({ d, initial, onDone }: { d: AppData; initial: WidgetDef; onDon
       </button>
       {w.id && (
         <button
+          className="btn block mt"
+          onClick={async () => {
+            await db.widgets.update(w.id!, { ...w })
+            phone.pin(w)
+          }}
+        >
+          📱 Add to phone home screen
+        </button>
+      )}
+      {phone.sheet}
+      {w.id && (
+        <button
           className="btn danger block mt"
           onClick={async () => {
-            if (!(await confirmDialog({ title: 'Remove this widget?', ok: 'Remove', danger: true }))) return
-            await db.widgets.delete(w.id!)
+            if (!(await deleteWidget(w))) return
+            toast('Widget deleted', '🗑️')
             onDone()
           }}
         >
-          <Icon name="trash" size={18} /> Remove widget
+          <Icon name="trash" size={18} /> Delete widget
         </button>
       )}
     </>

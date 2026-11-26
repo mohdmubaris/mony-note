@@ -194,6 +194,29 @@ function WaterBody({ d }: { d: AppData }) {
 
   return (
     <div className="wsheet">
+      {/* skipped at the start? switch it on right here */}
+      <AnimatePresence initial={false}>
+        {!w.show && (
+          <motion.div className="card w-enable" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0, marginBottom: 0, padding: 0 }}>
+            <span style={{ fontSize: 30 }}>💧</span>
+            <div className="grow">
+              <b>Water tracking is off</b>
+              <div className="muted" style={{ fontSize: 13 }}>
+                Turn it on to get the 💧 button and water bar on Tracking{w.reminders.on ? '' : ', plus gentle reminders'}.
+              </div>
+            </div>
+            <button
+              className="btn primary sm"
+              onClick={async () => {
+                await set({ show: true, reminders: { ...w.reminders, on: true } })
+                toast('Water tracking is on', '💧')
+              }}
+            >
+              Turn on
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
       {/* big progress */}
       <div className="whero">
         <div className="whero-glass">

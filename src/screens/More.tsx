@@ -3,6 +3,7 @@ import { openWater } from '../components/Water'
 import { motion } from 'framer-motion'
 import { Reveal, Row, Screen } from '../components/ui'
 import { useUI, type AppData } from '../store'
+import { waterSettings } from '../lib/water'
 import { Avatar, type Profile, type Session } from './Profile'
 
 export function More({ d }: { d: AppData }) {
@@ -87,7 +88,7 @@ export function More({ d }: { d: AppData }) {
       <div className="list">
         <Row icon="trend" color="#30D158" title={<>Investments <span className="new-tag">NEW</span></>} sub="Stocks, gold, funds, deposits & ideas" chevron onClick={() => push('investments')} />
         <Row emoji="⚡" color="#FF9F0A" title={<>Quick add shortcuts <span className="new-tag">NEW</span></>} sub="Back Tap, Siri, widget, Quick Settings tile…" chevron onClick={() => push('quickadd')} />
-        <Row emoji="💧" color="#0A84FF" title={<>Water tracker <span className="new-tag">NEW</span></>} sub="Daily goal, reminders & streak" chevron onClick={openWater} />
+        <Row emoji="💧" color="#0A84FF" title={<>Water tracker <span className="new-tag">NEW</span></>} sub={waterSettings(d.settings).show ? 'Daily goal, reminders & streak' : 'Off · tap to turn on'} chevron onClick={openWater} />
         <Row icon="bell" color="#FF9F0A" title={<>Notifications <span className="new-tag">NEW</span></>} sub="Your alerts · ⚙️ Time Sensitive, quiet hours" chevron onClick={() => push('alerts')} />
         <Row icon="budgets" color="#FF2D55" title="Widgets" sub={d.widgets.length ? `${d.widgets.length} widgets · create & customize` : 'Create & customize home widgets'} chevron onClick={() => push('widgets')} />
         <Row icon="bank" color="#5E5CE6" title="Accounts" sub={`${d.accounts.filter((a) => !a.archived).length} wallets, banks & savings`} chevron onClick={() => push('accounts')} />

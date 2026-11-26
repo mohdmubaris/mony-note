@@ -11,6 +11,7 @@ import { getCurrency } from '../lib/format'
 import { CurrencyPick } from './Investments'
 import { curOf, deleteDebt, initials, PERSON_COLORS, saveDebt, sendReminder, settleUp, summarize, summarizeAll, type PersonSummary } from '../lib/ledger'
 import { useUI, type AppData } from '../store'
+import { ScreenWidgets } from './Widgets'
 import type { Debt, Person } from '../types'
 
 const WhatsAppIcon = () => (
@@ -79,6 +80,7 @@ export function Friends({ d }: { d: AppData }) {
       <div className="mb">
         <Segmented value={view} onChange={switchView} options={[{ value: 'ledger', label: 'Friends ledger' }, { value: 'shared', label: 'Shared spaces' }]} />
       </div>
+      <ScreenWidgets d={d} place="friends" />
       {/* summary */}
       <Reveal>
         <div className="card glassy" style={{ padding: 18 }}>

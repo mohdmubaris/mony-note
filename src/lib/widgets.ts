@@ -462,3 +462,60 @@ function toLocalISOish(d: Date) {
   const p = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T12:00`
 }
+
+// ───────── Your own widgets on the phone home screen ─────────
+/** a custom widget, flattened to plain text so the iPhone / Android widget only has to draw it */
+export interface PhoneWidget {
+  id: number
+  title: string
+  icon: string
+  color: string
+  /** gradient | solid | glass | card */
+  bg: string
+  size: WidgetSize
+  value: string
+  sub: string
+  progress?: number
+  tone?: 'good' | 'warn' | 'bad'
+  rows: { e: string; l: string; v: string }[]
+  bars: { l: string; v: number; hi?: boolean }[]
+  /** what tapping it does */
+  url: string
+}
+
+export function phoneWidgets(d: AppData, hidden = false): PhoneWidget[] {
+  return d.widgets
+    .filter((w) => w.id != null)
+    .slice(0, 24)
+    .map((w) => {
+      const x = computeWidget(w, d)
+      const hide = hidden || !!w.config.hideAmounts
+      const compact = !!w.config.compact || w.size === 'small'
+      const money = (v: number, sign = false) => {
+        if (hide) return '•••••'
+        const s = sign ? (v > 0 ? '+' : v < 0 ? '−' : '') : v < 0 ? '−' : ''
+        return s + fmt(Math.abs(v), compact)
+      }
+      const rows = x.rows?.length
+        ? x.rows.map((r) => ({ e: r.emoji, l: r.label, v: money(r.value, r.signed) }))
+        : x.split?.length
+          ? x.split.map((r) => ({ e: '•', l: r.label, v: money(r.v) }))
+          : (x.actions ?? []).map((a) => ({ e: a.emoji, l: a.label, v: '' }))
+      const max = Math.max(1, ...(x.bars ?? []).map((b) => b.v))
+      return {
+        id: w.id!,
+        title: x.title,
+        icon: x.icon,
+        color: w.config.color || kindOf(w.type).defaultColor,
+        bg: w.config.bg,
+        size: w.size,
+        value: x.valueText ?? (x.value != null ? money(x.value, x.sign) : ''),
+        sub: x.sub ?? x.empty ?? '',
+        progress: x.progress != null ? Math.max(0, Math.min(1, x.progress)) : undefined,
+        tone: x.tone,
+        rows: rows.slice(0, 4),
+        bars: (x.bars ?? []).slice(-7).map((b) => ({ l: b.label, v: hide ? 0.5 : b.v / max, hi: b.hi })),
+        url: w.type === 'quickadd' ? 'monynote://add?type=expense' : `monynote://widget?id=${w.id}`,
+      }
+    })
+}

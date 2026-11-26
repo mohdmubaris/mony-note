@@ -237,6 +237,15 @@ public class MonyCapturePlugin extends Plugin {
         call.resolve();
     }
 
+    /** places "My widget" (showing one of your custom widgets) on the home screen */
+    @PluginMethod
+    public void pinWidget(PluginCall call) {
+        long id = call.getData().optLong("id", -1);
+        JSObject r = new JSObject();
+        r.put("ok", id >= 0 && com.monynote.app.widget.CustomWidget.pin(getContext(), id));
+        call.resolve(r);
+    }
+
     /** a sample pop-up, so the tutorial can show how it works */
     @PluginMethod
     public void test(PluginCall call) {

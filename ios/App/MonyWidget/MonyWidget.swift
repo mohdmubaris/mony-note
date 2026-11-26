@@ -767,10 +767,185 @@ struct StreakWidget: Widget {
 /// second group (a bundle can list 10 widgets at most)
 struct MoreMonyWidgets: WidgetBundle {
     var body: some Widget {
+        if #available(iOSApplicationExtension 17.0, *) {
+            MyWidget()
+        }
         WeekWidget()
         FriendsWidget()
         GoalWidget()
         BalanceWidget()
         StreakWidget()
+    }
+}
+
+// ═════════ My widget: any widget you designed in the app (iOS 17+) ═════════
+// Long-press it on the home screen → Edit Widget → choose which of your widgets it shows.
+
+struct CustomRow: Decodable { let e: String; let l: String; let v: String }
+struct CustomBar: Decodable { let l: String; let v: Double; let hi: Bool? }
+struct CustomW: Decodable {
+    let id: Double
+    let title: String
+    let icon: String
+    let color: String
+    let bg: String
+    let size: String
+    let value: String
+    let sub: String
+    let progress: Double?
+    let tone: String?
+    let rows: [CustomRow]
+    let bars: [CustomBar]
+    let url: String
+    var key: String { String(format: "%.0f", id) }
+
+    static let sample = CustomW(id: 0, title: "Spent Today", icon: "💸", color: "#FF453A", bg: "gradient", size: "small", value: "AED 42", sub: "3 transactions", progress: nil, tone: nil, rows: [], bars: [], url: "monynote://open")
+}
+struct CustomList: Decodable { let custom: [CustomW]? }
+
+func loadCustom() -> [CustomW] {
+    guard let json = UserDefaults(suiteName: "group.com.monynote.app")?.string(forKey: "summary"),
+          let data = json.data(using: .utf8),
+          let l = try? JSONDecoder().decode(CustomList.self, from: data) else { return [] }
+    return l.custom ?? []
+}
+
+func hexColor(_ s: String) -> Color? {
+    var h = s.trimmingCharacters(in: .whitespaces)
+    if h.hasPrefix("#") { h.removeFirst() }
+    guard h.count == 6, let v = UInt64(h, radix: 16) else { return nil }
+    return Color(red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
+}
+
+@available(iOSApplicationExtension 17.0, *)
+struct MyWidgetEntity: AppEntity {
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Widget"
+    static var defaultQuery = MyWidgetQuery()
+    let id: String
+    let name: String
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
+}
+
+@available(iOSApplicationExtension 17.0, *)
+struct MyWidgetQuery: EntityQuery {
+    func all() -> [MyWidgetEntity] { loadCustom().map { MyWidgetEntity(id: $0.key, name: "\($0.icon) \($0.title)") } }
+    func entities(for identifiers: [String]) async throws -> [MyWidgetEntity] { all().filter { identifiers.contains($0.id) } }
+    func suggestedEntities() async throws -> [MyWidgetEntity] { all() }
+    func defaultResult() async -> MyWidgetEntity? { all().first }
+}
+
+@available(iOSApplicationExtension 17.0, *)
+struct PickMyWidget: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "Choose widget"
+    static var description = IntentDescription("Pick one of the widgets you made in Mony Note.")
+    @Parameter(title: "Widget") var widget: MyWidgetEntity?
+}
+
+struct MyEntry: TimelineEntry {
+    let date: Date
+    let w: CustomW?
+}
+
+@available(iOSApplicationExtension 17.0, *)
+struct MyProvider: AppIntentTimelineProvider {
+    func entry(_ c: PickMyWidget) -> MyEntry {
+        let all = loadCustom()
+        let chosen = c.widget.flatMap { sel in all.first { $0.key == sel.id } }
+        return MyEntry(date: Date(), w: chosen ?? all.first)
+    }
+    func placeholder(in context: Context) -> MyEntry { MyEntry(date: Date(), w: .sample) }
+    func snapshot(for configuration: PickMyWidget, in context: Context) async -> MyEntry {
+        let e = entry(configuration)
+        return e.w == nil ? MyEntry(date: Date(), w: .sample) : e
+    }
+    func timeline(for configuration: PickMyWidget, in context: Context) async -> Timeline<MyEntry> {
+        Timeline(entries: [entry(configuration)], policy: .after(Date().addingTimeInterval(30 * 60)))
+    }
+}
+
+struct MyWidgetView: View {
+    @Environment(\.widgetFamily) var family
+    let e: MyEntry
+
+    var body: some View {
+        if let w = e.w {
+            content(w)
+        } else {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("🧩 My widget").font(.caption).foregroundColor(dim)
+                Spacer()
+                Text("Make a widget").font(.headline).foregroundColor(.white)
+                Text("Mony Note → More → Widgets → +").font(.caption2).foregroundColor(dim)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    func content(_ w: CustomW) -> some View {
+        let c = hexColor(w.color) ?? accent
+        let filled = w.bg == "gradient" || w.bg == "solid"
+        let sub = filled ? Color.white.opacity(0.8) : dim
+        let toneC: Color = w.tone == "bad" ? red : w.tone == "warn" ? Color.orange : c
+        let maxRows = family == .systemSmall ? 2 : family == .systemLarge ? 5 : 3
+        return VStack(alignment: .leading, spacing: 4) {
+            Text("\(w.icon) \(w.title)").font(.caption.weight(.semibold)).foregroundColor(sub).lineLimit(1)
+            if !w.value.isEmpty {
+                Text(w.value)
+                    .font(.system(size: family == .systemSmall ? 22 : 26, weight: .bold, design: .rounded))
+                    .foregroundColor(filled ? .white : (w.tone != nil ? toneC : c))
+                    .minimumScaleFactor(0.5).lineLimit(1).rolling()
+            }
+            if let p = w.progress { Bar(value: p, color: filled ? .white : toneC) }
+            if !w.sub.isEmpty { Text(w.sub).font(.caption2).foregroundColor(sub).lineLimit(2) }
+            Spacer(minLength: 0)
+            if !w.bars.isEmpty && family != .systemSmall {
+                HStack(alignment: .bottom, spacing: 4) {
+                    ForEach(Array(w.bars.enumerated()), id: \.offset) { _, b in
+                        VStack(spacing: 2) {
+                            Capsule()
+                                .fill((b.hi ?? false) ? (filled ? Color.white : c) : (filled ? Color.white.opacity(0.4) : c.opacity(0.4)))
+                                .frame(height: max(3, 34 * min(1, max(0, b.v))))
+                            Text(b.l).font(.system(size: 8)).foregroundColor(sub)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+                .frame(height: 48)
+            }
+            ForEach(Array(w.rows.prefix(maxRows).enumerated()), id: \.offset) { _, r in
+                HStack {
+                    Text("\(r.e) \(r.l)").lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text(r.v).fontWeight(.semibold).lineLimit(1)
+                }
+                .font(.caption)
+                .foregroundColor(.white)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+@ViewBuilder func myBackground(_ w: CustomW?) -> some View {
+    if let w = w, w.bg == "gradient", let c = hexColor(w.color) {
+        LinearGradient(colors: [c, c.opacity(0.7)], startPoint: .topLeading, endPoint: .bottomTrailing)
+    } else if let w = w, w.bg == "solid", let c = hexColor(w.color) {
+        c
+    } else {
+        cardBg
+    }
+}
+
+@available(iOSApplicationExtension 17.0, *)
+struct MyWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "MonyMyWidget", intent: PickMyWidget.self, provider: MyProvider()) { e in
+            MyWidgetView(e: e)
+                .containerBackground(for: .widget) { myBackground(e.w) }
+                .widgetURL(URL(string: e.w?.url ?? "monynote://open"))
+        }
+        .configurationDisplayName("My widget")
+        .description("Any widget you designed in Mony Note. Long-press → Edit Widget to choose which.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }

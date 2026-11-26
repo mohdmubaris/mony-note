@@ -41,7 +41,7 @@ public final class MonyWidgets {
 
     public static void refreshAll(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
-        for (Class<?> k : new Class<?>[] {SafeWidget.class, SummaryWidget.class, WaterWidget.class, QuickWidget.class, FavsWidget.class, PresetsWidget.class, TodayWidget.class}) {
+        for (Class<?> k : new Class<?>[] {SafeWidget.class, SummaryWidget.class, WaterWidget.class, QuickWidget.class, FavsWidget.class, PresetsWidget.class, TodayWidget.class, CustomWidget.class}) {
             int[] ids = m.getAppWidgetIds(new ComponentName(c, k));
             if (ids.length == 0) continue;
             Intent i = new Intent(c, k).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids);

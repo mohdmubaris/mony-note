@@ -8,6 +8,7 @@ import { db } from '../db'
 import { budgetPeriodLabel, budgetRange, budgetSpent, previousRange, recommendedDaily } from '../lib/finance'
 import { compact, monthLabel } from '../lib/format'
 import { useUI, type AppData } from '../store'
+import { ScreenWidgets } from './Widgets'
 import type { Budget, Category } from '../types'
 
 export function Budgets({ d }: { d: AppData }) {
@@ -26,6 +27,7 @@ export function Budgets({ d }: { d: AppData }) {
         <div style={{ fontSize: 22, fontWeight: 700 }}>Current Month</div>
         <div className="muted">{monthLabel(new Date())}</div>
       </div>
+      <ScreenWidgets d={d} place="budgets" />
 
       {items.length === 0 ? (
         <Empty

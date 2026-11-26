@@ -12,5 +12,6 @@
     <string name="sc_income">Add income</string>
     <string name="widget_favs_desc">Your favourite categories — tap, type the amount, done</string>
     <string name="widget_presets_desc">Your usual expenses — one tap saves them</string>
+    <string name="widget_custom_desc">Any widget you designed in Mony Note</string>
     <string name="widget_today_desc">Spent today and your latest entries</string>
 </resources>

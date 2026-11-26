@@ -73,6 +73,7 @@ interface MonyCapture {
   pickTone(o: { current?: string }): Promise<{ uri?: string; title?: string; cancelled?: boolean }>
   createSoundChannel(o: { id: string; name: string; sound: string; high: boolean }): Promise<void>
   previewTone(o: { uri?: string }): Promise<void>
+  pinWidget(o: { id: number }): Promise<{ ok: boolean }>
   setConfig(c: object): Promise<void>
   drain(): Promise<{ items: NativeItem[]; open: number; action?: string | null; water?: { ml: number; at: number }[]; quick?: QuickEntry[] }>
   setWidget(o: { json: string }): Promise<void>
@@ -100,6 +101,9 @@ export const openAppInfo = () => MC.openAppInfo().catch(() => {})
 export const pickPhoneTone = (current?: string) => MC.pickTone({ current })
 export const createSoundChannel = (o: { id: string; name: string; sound: string; high: boolean }) => MC.createSoundChannel(o).catch(() => {})
 export const previewPhoneTone = (uri?: string) => MC.previewTone({ uri }).catch(() => {})
+
+/** Android: asks the launcher to place "My widget" (showing this custom widget) on the home screen */
+export const pinPhoneWidget = (id: number) => MC.pinWidget({ id }).catch(() => ({ ok: false }))
 
 /** Android: hide the app from screenshots, screen recording and the recent-apps preview */
 export const setSecureScreen = (on: boolean) => (canNativeCapture() ? MC.setSecure({ on }).catch(() => {}) : Promise.resolve())
