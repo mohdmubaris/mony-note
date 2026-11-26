@@ -86,6 +86,7 @@ export function More({ d }: { d: AppData }) {
       <div className="section-title sm">Tools</div>
       <div className="list">
         <Row icon="trend" color="#30D158" title={<>Investments <span className="new-tag">NEW</span></>} sub="Stocks, gold, funds, deposits & ideas" chevron onClick={() => push('investments')} />
+        <Row emoji="⚡" color="#FF9F0A" title={<>Quick add shortcuts <span className="new-tag">NEW</span></>} sub="Back Tap, Siri, widget, Quick Settings tile…" chevron onClick={() => push('quickadd')} />
         <Row emoji="💧" color="#0A84FF" title={<>Water tracker <span className="new-tag">NEW</span></>} sub="Daily goal, reminders & streak" chevron onClick={openWater} />
         <Row icon="bell" color="#FF9F0A" title="Notification center" sub="Reminders, bills, weekly summary" chevron onClick={() => push('alerts')} />
         <Row icon="budgets" color="#FF2D55" title="Widgets" sub={d.widgets.length ? `${d.widgets.length} widgets · create & customize` : 'Create & customize home widgets'} chevron onClick={() => push('widgets')} />

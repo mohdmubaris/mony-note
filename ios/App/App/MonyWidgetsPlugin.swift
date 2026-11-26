@@ -11,6 +11,8 @@ public class MonyWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "update", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "takeAction", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setQuick", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "takeQuick", returnType: CAPPluginReturnPromise),
     ]
 
     static let group = "group.com.monynote.app"
@@ -29,6 +31,24 @@ public class MonyWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
         UserDefaults(suiteName: MonyWidgetsPlugin.group)?.set(json, forKey: "summary")
         WidgetCenter.shared.reloadAllTimelines()
         call.resolve()
+    }
+
+    /// categories + currency for the Siri / Back Tap "Add expense" questions
+    @objc func setQuick(_ call: CAPPluginCall) {
+        var cats: [String: [String]] = [:]
+        if let c = call.getObject("categories") {
+            for key in ["expense", "income"] { cats[key] = (c[key] as? [String])?.prefix(40).map { String($0.prefix(40)) } ?? [] }
+        }
+        UserDefaults.standard.set(cats, forKey: "mony.quick.categories")
+        UserDefaults.standard.set(String((call.getString("currency") ?? "").prefix(6)), forKey: "mony.quick.currency")
+        call.resolve()
+    }
+
+    /// entries saved from Siri / Shortcuts / Back Tap while the app was closed
+    @objc func takeQuick(_ call: CAPPluginCall) {
+        let list = (UserDefaults.standard.array(forKey: "mony.quick.pending") as? [[String: Any]]) ?? []
+        UserDefaults.standard.removeObject(forKey: "mony.quick.pending")
+        call.resolve(["items": list])
     }
 
     @objc func takeAction(_ call: CAPPluginCall) {

@@ -41,7 +41,7 @@ public final class MonyWidgets {
 
     public static void refreshAll(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
-        for (Class<?> k : new Class<?>[] {SafeWidget.class, SummaryWidget.class, WaterWidget.class}) {
+        for (Class<?> k : new Class<?>[] {SafeWidget.class, SummaryWidget.class, WaterWidget.class, QuickWidget.class}) {
             int[] ids = m.getAppWidgetIds(new ComponentName(c, k));
             if (ids.length == 0) continue;
             Intent i = new Intent(c, k).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids);
@@ -158,6 +158,20 @@ public final class MonyWidgets {
             int ml = i.getIntExtra("ml", 250);
             if (ml > 0 && ml <= 5000) addWater(c, ml);
             com.monynote.app.capture.MonyCapturePlugin.emitWater(c);
+        }
+    }
+
+    /** Quick add: "+ Expense" and "+ Income" open the quick-add pop-up (the app stays closed) */
+    public static class QuickWidget extends AppWidgetProvider {
+        @Override
+        public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+            for (int id : ids) {
+                RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_quick);
+                int f = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+                v.setOnClickPendingIntent(R.id.w_quick_exp, PendingIntent.getActivity(c, 901, com.monynote.app.capture.QuickAddActivity.intent(c, "expense"), f));
+                v.setOnClickPendingIntent(R.id.w_quick_inc, PendingIntent.getActivity(c, 902, com.monynote.app.capture.QuickAddActivity.intent(c, "income"), f));
+                m.updateAppWidget(id, v);
+            }
         }
     }
 

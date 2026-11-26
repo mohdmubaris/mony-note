@@ -24,6 +24,7 @@ import { autoBackupTick, watchChanges } from './lib/vault'
 import { startSync } from './lib/sync'
 import { primeRates } from './lib/fx'
 import { autoSaveTick } from './lib/icloud'
+import { recordQuick } from './lib/nativeCapture'
 import { canNativeCapture, captureStatus, drainCaptured, onCaptured, pushCaptureConfig, pushWidgetData, setSecureScreen } from './lib/nativeCapture'
 import { CaptureTutorial } from './components/CaptureTutorial'
 import { WaterIntro, WaterSheet } from './components/Water'
@@ -32,7 +33,7 @@ import { dayKey, todayISO } from './lib/format'
 import { DonatePrompt, DonateScreen } from './screens/Donate'
 import { WidgetsScreen } from './screens/Widgets'
 import { homeSummary, widgetSnapshot } from './lib/widgets'
-import { onIosAction, pushIosWidget, takeIosAction } from './lib/iosWidget'
+import { onIosAction, pushIosQuick, pushIosWidget, takeIosAction, takeIosQuick } from './lib/iosWidget'
 import { checkRenewalAlerts, notify, processPlanned } from './lib/data'
 import { Budgets } from './screens/Budgets'
 import { CaptureSetup, Inbox, MonthBalance, Photos, SafeDetail, Subscriptions } from './screens/Capture'
@@ -47,6 +48,7 @@ import { Tracking } from './screens/Tracking'
 import { AlertsScreen } from './screens/Alerts'
 import { InvestmentsScreen } from './screens/Investments'
 import { StatementView } from './screens/Statement'
+import { QuickAddGuide } from './screens/QuickAdd'
 import { Landing } from './screens/Landing'
 import { runAutoNotices, syncAdminNotices } from './lib/notices'
 import { AppBanner } from './components/AppBanner'
@@ -260,6 +262,7 @@ function Shell({ d }: { d: AppData }) {
         if (r.action === 'add') openTx()
         if (r.action === 'water') window.dispatchEvent(new Event('mony-water'))
         if (r.water) toast(`+${r.water} ml water from your widget`, '💧')
+        if (r.quick) toast(`Added ${r.quick} quick entr${r.quick === 1 ? 'y' : 'ies'}`, '⚡')
         if (r.open) {
           const it = r.open
           openTx({ inboxId: it.id, type: it.parsed.type ?? 'expense', amount: it.parsed.amount, note: it.parsed.merchant, merchant: it.parsed.merchant, date: new Date(it.receivedAt - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16), source: it.source === 'paste' ? 'share' : it.source })
@@ -285,6 +288,23 @@ function Shell({ d }: { d: AppData }) {
     return () => (off(), document.removeEventListener('visibilitychange', vis), clearTimeout(t), window.removeEventListener('mony-capture-tutorial', open))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  // iPhone: entries from Siri / Back Tap / Action Button ("Add expense") + categories for its question
+  useEffect(() => {
+    const take = async () => {
+      const n = await recordQuick(await takeIosQuick())
+      if (n) toast(`Added ${n} quick entr${n === 1 ? 'y' : 'ies'}`, '⚡')
+    }
+    take()
+    const vis = () => document.visibilityState === 'visible' && take()
+    document.addEventListener('visibilitychange', vis)
+    return () => document.removeEventListener('visibilitychange', vis)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  useEffect(() => {
+    const names = (k: 'expense' | 'income') => d.categories.filter((c) => c.kind === k && !c.archived).sort((a, b) => a.order - b.order).map((c) => c.name)
+    pushIosQuick((d.settings.currency as string) || '', { expense: names('expense'), income: names('income') })
+  }, [d.categories, d.settings.currency])
+
   // iPhone widget "+" → new transaction
   useEffect(() => {
     const check = () =>
@@ -715,6 +735,7 @@ function RouteView({ r, d }: { r: Route; d: AppData }) {
     legal: <LegalScreen doc={r.params?.doc === 'terms' ? 'terms' : 'privacy'} />,
     alerts: <AlertsScreen d={d} />,
     investments: <InvestmentsScreen d={d} />,
+    quickadd: <QuickAddGuide />,
   }
   return <>{map[r.name]}</>
 }

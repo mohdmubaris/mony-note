@@ -24,13 +24,54 @@ interface NativeItem {
   categoryId?: number
   sample?: boolean
 }
+/** saved from the quick-add pop-up / tile / widget / iPhone Shortcut while the app was closed */
+export interface QuickEntry {
+  type: 'expense' | 'income'
+  amount: number
+  categoryId?: number
+  category?: string
+  note?: string
+  at: number
+}
+
+/** records quick entries (validated) — shared by Android (pop-up) and iPhone (Siri / Back Tap shortcut) */
+export async function recordQuick(list: QuickEntry[]) {
+  let n = 0
+  if (!list.length) return 0
+  const [accounts, cats] = await Promise.all([db.accounts.toArray(), db.categories.toArray()])
+  const acc = accounts.filter((a) => !a.archived).sort((a, b) => a.order - b.order)[0]
+  if (!acc) return 0
+  for (const e of list) {
+    const type = e.type === 'income' ? 'income' : 'expense'
+    const amount = Number(e.amount)
+    if (!(amount > 0 && amount < 1e9)) continue
+    let categoryId = typeof e.categoryId === 'number' && cats.some((c) => c.id === e.categoryId) ? e.categoryId : undefined
+    if (categoryId == null && e.category) categoryId = cats.find((c) => !c.archived && c.kind === type && c.name.toLowerCase() === String(e.category).trim().toLowerCase())?.id
+    const at = Math.min(Date.now(), Number(e.at) || Date.now())
+    const d = new Date(at)
+    const p = (x: number) => String(x).padStart(2, '0')
+    await db.transactions.add({
+      type,
+      amount: Math.round(amount * 100) / 100,
+      categoryId,
+      accountId: acc.id!,
+      note: e.note ? String(e.note).slice(0, 120) : undefined,
+      date: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`,
+      source: 'manual',
+      createdAt: Date.now(),
+    })
+    n++
+  }
+  return n
+}
+
 interface MonyCapture {
   status(): Promise<{ listener: boolean; notifications: boolean }>
   openListenerSettings(): Promise<void>
   openAppInfo(): Promise<void>
   setSecure(o: { on: boolean }): Promise<void>
   setConfig(c: object): Promise<void>
-  drain(): Promise<{ items: NativeItem[]; open: number; action?: string | null; water?: { ml: number; at: number }[] }>
+  drain(): Promise<{ items: NativeItem[]; open: number; action?: string | null; water?: { ml: number; at: number }[]; quick?: QuickEntry[] }>
   setWidget(o: { json: string }): Promise<void>
   test(o: { currency: string; amount: number }): Promise<void>
   addListener(e: 'captured', cb: () => void): Promise<{ remove: () => void }>
@@ -66,11 +107,12 @@ export async function pushCaptureConfig(d: AppData) {
     d.categories
       .filter((c) => c.kind === kind && !c.archived)
       .sort((a, b) => (uses.get(b.id!) ?? 0) - (uses.get(a.id!) ?? 0) || a.order - b.order)
-      .slice(0, 8)
+      .slice(0, 16)
       .map((c) => ({ id: c.id, name: c.name, emoji: c.emoji }))
   const rules: Record<string, number> = {}
   for (const r of (await db.rules.toArray()).sort((a, b) => b.hits - a.hits).slice(0, 400)) if (r.keyword.length >= 4) rules[r.keyword] = r.categoryId
   await MC.setConfig({
+    currency: (d.settings.currency as string) || '',
     enabled: d.settings.captureOn !== false,
     popup: d.settings.capturePopup !== false,
     sources: { ...DEFAULT_SOURCES, ...((d.settings.captureSources as Partial<CaptureSources>) ?? {}) },
@@ -84,9 +126,10 @@ export async function pushCaptureConfig(d: AppData) {
  * Returns how many were recorded (category chosen on the pop-up), how many wait in the Inbox,
  * and the Inbox item to open if the user tapped the pop-up.
  */
-export async function drainCaptured(): Promise<{ saved: number; waiting: number; open?: InboxItem; action?: string | null; water: number }> {
-  if (!canNativeCapture()) return { saved: 0, waiting: 0, water: 0 }
-  const { items, open, action, water = [] } = await MC.drain()
+export async function drainCaptured(): Promise<{ saved: number; waiting: number; open?: InboxItem; action?: string | null; water: number; quick: number }> {
+  if (!canNativeCapture()) return { saved: 0, waiting: 0, water: 0, quick: 0 }
+  const { items, open, action, water = [], quick = [] } = await MC.drain()
+  const quickAdded = await recordQuick(quick)
   // water added with the home-screen widget's "+" button
   let waterMl = 0
   for (const w of water) {
@@ -129,7 +172,7 @@ export async function drainCaptured(): Promise<{ saved: number; waiting: number;
   for (const k of ids.slice(300)) delete map[k]
   localStorage.setItem('cap-map', JSON.stringify(map))
   const openRow = open > 0 && map[open] != null ? await db.inbox.get(map[open]) : undefined
-  return { saved, waiting, open: openRow?.status === 'pending' ? openRow : undefined, action, water: waterMl }
+  return { saved, waiting, open: openRow?.status === 'pending' ? openRow : undefined, action, water: waterMl, quick: quickAdded }
 }
 
 /** Android home-screen widgets: send the latest summary */

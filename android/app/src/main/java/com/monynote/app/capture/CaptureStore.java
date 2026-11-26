@@ -99,6 +99,29 @@ public final class CaptureStore {
         return out;
     }
 
+    // ───── quick add (pop-up / tile / widget) — waiting for the app to record them ─────
+    public static synchronized void addQuick(Context c, JSONObject e) {
+        JSONArray a;
+        try {
+            a = new JSONArray(prefs(c).getString("quick", "[]"));
+        } catch (Exception x) {
+            a = new JSONArray();
+        }
+        a.put(e);
+        prefs(c).edit().putString("quick", a.toString()).apply();
+    }
+
+    public static synchronized JSONArray drainQuick(Context c) {
+        JSONArray a;
+        try {
+            a = new JSONArray(prefs(c).getString("quick", "[]"));
+        } catch (Exception x) {
+            a = new JSONArray();
+        }
+        prefs(c).edit().putString("quick", "[]").apply();
+        return a;
+    }
+
     // ───── settings shared by the app ─────
     public static JSONObject config(Context c) {
         try {

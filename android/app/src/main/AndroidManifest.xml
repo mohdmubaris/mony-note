@@ -23,6 +23,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
             <!-- "Open in app" from the website: monynote://open -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -57,6 +58,28 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_water_info" />
         </receiver>
         <receiver android:name=".widget.MonyWidgets$WaterAddReceiver" android:exported="false" />
+        <!-- Quick add: pop-up, Quick Settings tile, widget -->
+        <activity
+            android:name=".capture.QuickAddActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:noHistory="true"
+            android:launchMode="singleInstance"
+            android:theme="@style/QuickAddTheme"
+            android:windowSoftInputMode="adjustResize|stateVisible" />
+        <service
+            android:name=".capture.QuickAddTile"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_mony"
+            android:label="Add expense"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <receiver android:name=".widget.MonyWidgets$QuickWidget" android:exported="true" android:label="Quick add">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_quick_info" />
+        </receiver>
         <!-- category buttons on the "what was it for?" pop-up -->
         <receiver android:name=".capture.CaptureActionReceiver" android:exported="false" />
 

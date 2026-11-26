@@ -118,6 +118,11 @@ public class MonyCapturePlugin extends Plugin {
         r.put("open", openId);
         r.put("action", action);
         try {
+            r.put("quick", new JSArray(CaptureStore.drainQuick(getContext()).toString()));
+        } catch (Exception e) {
+            r.put("quick", new JSArray());
+        }
+        try {
             r.put("water", new JSArray(com.monynote.app.widget.MonyWidgets.pendingWater(getContext(), true).toString()));
         } catch (Exception e) {
             r.put("water", new JSArray());

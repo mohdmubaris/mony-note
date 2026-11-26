@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the Mony Note icon → "Add expense" / "Add income" (also usable from back-tap gestures) -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="add_expense"
+        android:enabled="true"
+        android:icon="@drawable/ic_stat_mony"
+        android:shortcutShortLabel="@string/sc_expense"
+        android:shortcutLongLabel="@string/sc_expense">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.monynote.app"
+            android:targetClass="com.monynote.app.capture.QuickAddActivity">
+            <extra android:name="type" android:value="expense" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="add_income"
+        android:enabled="true"
+        android:icon="@drawable/ic_stat_mony"
+        android:shortcutShortLabel="@string/sc_income"
+        android:shortcutLongLabel="@string/sc_income">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.monynote.app"
+            android:targetClass="com.monynote.app.capture.QuickAddActivity">
+            <extra android:name="type" android:value="income" />
+        </intent>
+    </shortcut>
+</shortcuts>

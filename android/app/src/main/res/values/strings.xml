@@ -7,4 +7,7 @@
     <string name="widget_safe_desc">Safe to spend today</string>
     <string name="widget_summary_desc">Safe to spend, balance and this month</string>
     <string name="widget_water_desc">Water today, with a one-tap +250 ml</string>
+    <string name="widget_quick_desc">Add an expense or income in one tap</string>
+    <string name="sc_expense">Add expense</string>
+    <string name="sc_income">Add income</string>
 </resources>

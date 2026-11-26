@@ -7,8 +7,27 @@ import { Capacitor, registerPlugin } from '@capacitor/core'
 const W = registerPlugin<{
   update(o: { json: string }): Promise<void>
   takeAction(): Promise<{ action: string | null }>
+  setQuick(o: { currency: string; categories: { expense: string[]; income: string[] } }): Promise<void>
+  takeQuick(): Promise<{ items: { type: 'expense' | 'income'; amount: number; category?: string; note?: string; at: number }[] }>
   addListener(e: 'action', cb: () => void): Promise<{ remove: () => void }>
 }>('MonyWidgetsIOS')
+
+/** iPhone "Add expense" (Siri / Shortcuts / Back Tap / Action Button): your categories for the question */
+let lastQuick = ''
+export function pushIosQuick(currency: string, categories: { expense: string[]; income: string[] }) {
+  if (Capacitor.getPlatform() !== 'ios') return
+  const k = JSON.stringify([currency, categories])
+  if (k === lastQuick) return
+  lastQuick = k
+  W.setQuick({ currency, categories }).catch(() => {})
+}
+/** entries saved by the iPhone action while the app was closed */
+export async function takeIosQuick() {
+  if (Capacitor.getPlatform() !== 'ios') return []
+  return W.takeQuick()
+    .then((r) => r.items ?? [])
+    .catch(() => [])
+}
 
 /** the widget's "+" opened the app → returns 'add' once */
 export async function takeIosAction(): Promise<string | null> {
