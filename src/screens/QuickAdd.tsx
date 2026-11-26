@@ -72,7 +72,7 @@ export function QuickAddGuide() {
               <>
                 Pick <b>Mony Note</b>: <b>Spend</b>, <b>Income</b>, <b>Scan</b>, <b>Favourite category</b>, <b>Water</b>, <b>Next bill</b>, <b>One-tap usual</b>, <b>Today</b>, <b>Safe to spend</b>.
               </>,
-              <>Tap one any time — it opens straight to the amount.</>,
+              <>Spend / Income / Scan open Mony Note straight at the amount (iPhone always opens the app from a Lock Screen widget). The 💧 Water ring and ⚡ One-tap usual save without opening. For a pop-up without the app, use the buttons below.</>,
             ]}
           />
           <Card
@@ -95,10 +95,25 @@ export function QuickAddGuide() {
           <Card e="🔘" t="Action Button (iPhone 15 Pro and newer)" sub="Press and hold the side button" steps={[<>Settings → <b>Action Button</b> → swipe to <b>Shortcut</b>.</>, <>Choose <b>Mony Note → Add expense</b>.</>]} />
           <Card e="🗣️" t="Siri" sub="Hands-free, no setup" steps={[<>Say “<b>Hey Siri, add expense in Mony Note</b>” (or “Mony Note income”).</>]} />
           <Card
+            best
             e="🎛️"
-            t="Control Center & Lock Screen (iOS 18)"
-            sub="One tap from anywhere"
-            steps={[<>Open Control Center → long-press → <b>Add a Control</b>.</>, <>Search <b>Shortcuts</b> → pick your <b>Add expense</b> shortcut.</>]}
+            t="Lock Screen & Control Center buttons (iOS 18)"
+            sub="A pop-up asks how much → which category. Mony Note stays closed."
+            steps={[
+              <>
+                Lock Screen: long-press → <b>Customize</b> → <b>Lock Screen</b> → tap the <b>flashlight</b> or <b>camera</b> button → <b>−</b> → <b>+</b> → search <b>Mony Note</b> → <b>Add expense</b>.
+              </>,
+              <>
+                Control Center: swipe down from the top-right → <b>+</b> → <b>Add a Control</b> → <b>Mony Note</b>: <b>Add expense</b>, <b>Add income</b>, <b>Log water</b>.
+              </>,
+            ]}
+          />
+          <Card
+            best
+            e="🔢"
+            t="Keypad widget — type the amount on the Home Screen"
+            sub="iOS 17+: tap the numbers, pick a category, Save. The app never opens."
+            steps={[<>Long-press the Home Screen → <b>Edit</b> → <b>Add Widget</b> → <b>Mony Note</b> → <b>Quick entry (keypad)</b> (large = full keypad, medium = +1/+5/+10/+50).</>]}
           />
           <Card
             best

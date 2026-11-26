@@ -12,7 +12,7 @@ import { authConfigured, watchUser, type AppUser } from './lib/auth'
 import { AuthScreen } from './screens/Auth'
 import { Onboarding, Permissions, Splash } from './screens/Onboarding'
 import { Avatar, ProfileScreen, type Profile, type Session } from './screens/Profile'
-import { ingest, ingestFromUrl } from './lib/capture'
+import { ingest, ingestFromUrl, ingestWithCategory } from './lib/capture'
 import { APP_VERSION, fetchRemoteConfig, heartbeat, reportError, syncParserRules, versionLess, type RemoteConfig } from './lib/cloud'
 import { donationAnswer, shouldAskForDonation } from './lib/donate'
 import { dueReminders } from './lib/ledger'
@@ -305,8 +305,23 @@ function Shell({ d }: { d: AppData }) {
   // iPhone: entries from Siri / Back Tap / Action Button ("Add expense") + categories for its question
   useEffect(() => {
     const take = async () => {
-      const n = await recordQuick(await takeIosQuick())
+      const q = await takeIosQuick()
+      const n = await recordQuick(q.items)
       if (n) toast(`Added ${n} quick entr${n === 1 ? 'y' : 'ies'}`, '⚡')
+      // water glasses logged from the Lock Screen / Control Center
+      let ml = 0
+      for (const w of q.water) if (w.ml > 0 && w.ml <= 5000) (await drink(w.ml, w.at || Date.now()), (ml += w.ml))
+      if (ml) toast(`+${ml} ml water from your widget`, '💧')
+      // bank messages from the "Save bank message" Shortcuts action
+      let saved = 0
+      let waiting = 0
+      for (const c of q.captures) {
+        if (!c.text) continue
+        const s = await ingestWithCategory(c.text, 'sms', c.category)
+        if (s === 'saved') saved++
+        else if (s === 'inbox') waiting++
+      }
+      if (saved || waiting) toast(`${saved ? `${saved} payment${saved > 1 ? 's' : ''} saved` : ''}${saved && waiting ? ' · ' : ''}${waiting ? `${waiting} in Capture Inbox` : ''}`, '📩')
     }
     take()
     const vis = () => document.visibilityState === 'visible' && take()

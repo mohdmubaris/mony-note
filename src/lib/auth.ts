@@ -52,7 +52,18 @@ export function fb() {
   if (!authConfigured) return Promise.reject(new AuthError('not-configured'))
   authP ??= (async () => {
     const [app, m] = await Promise.all([firebaseApp(), import('firebase/auth')])
-    const auth = m.getAuth(app)
+    // Phones (iPhone/Android app): the default web setup loads a hidden sign-in frame from the auth domain,
+    // which never finishes inside the app's web view — every sign-in / sign-up then waits forever.
+    // "App mode" keeps the session in IndexedDB and skips that frame.
+    const native = !!(globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
+    let auth: Auth
+    if (native) {
+      try {
+        auth = m.initializeAuth(app, { persistence: [m.indexedDBLocalPersistence, m.browserLocalPersistence] })
+      } catch {
+        auth = m.getAuth(app) // already initialised
+      }
+    } else auth = m.getAuth(app)
     auth.useDeviceLanguage()
     return { auth, m }
   })()
@@ -81,6 +92,7 @@ function friendly(code: string) {
     'invalid-email': 'That email address looks wrong.',
     'too-many-requests': 'Too many attempts. Please wait a moment and try again.',
     'network-request-failed': 'No internet connection.',
+    timeout: 'The server is taking too long. Check your internet and try again.',
     'popup-closed-by-user': 'Sign-in was cancelled.',
     'cancelled-popup-request': 'Sign-in was cancelled.',
     'popup-blocked': 'Your browser blocked the sign-in window. Allow pop-ups and try again.',
@@ -91,12 +103,20 @@ function friendly(code: string) {
   return map[c] ?? 'Something went wrong. Please try again.'
 }
 
-async function wrap<T>(fn: () => Promise<T>): Promise<T> {
+async function wrap<T>(fn: () => Promise<T>, ms = 30_000): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
   try {
-    return await fn()
+    return await Promise.race([
+      fn(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new AuthError('timeout')), ms)
+      }),
+    ])
   } catch (e) {
     if (e instanceof AuthError) throw e
     throw new AuthError((e as { code?: string }).code ?? 'unknown')
+  } finally {
+    clearTimeout(timer)
   }
 }
 
@@ -106,8 +126,12 @@ function toUser(u: FbUser): AppUser {
   return { uid: u.uid, email: u.email, name: u.displayName, photo: u.photoURL, provider, verified: u.emailVerified }
 }
 
+const isNative = () => !!(globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
+
 async function persistence(remember: boolean) {
   const { auth, m } = await fb()
+  // in the app, "remember me" always keeps you signed in (the app has no browser tabs to close)
+  if (isNative()) return
   await m.setPersistence(auth, remember ? m.browserLocalPersistence : m.browserSessionPersistence)
 }
 
@@ -134,6 +158,7 @@ export function signInWith(p: SocialProvider, remember: boolean) {
   return wrap(async () => {
     await persistence(remember)
     const { auth, m } = await fb()
+    if (isNative()) throw new AuthError('operation-not-allowed')
     const provider =
       p === 'google' ? new m.GoogleAuthProvider() : p === 'facebook' ? new m.FacebookAuthProvider() : new m.OAuthProvider('apple.com')
     if (p === 'apple') {

@@ -5310,3 +5310,9 @@ html.bubble-window body { margin: 0; }
 .siri-head { width: 100%; display: flex; align-items: center; gap: 10px; padding: 11px 12px; border: 0; background: none; color: var(--text); cursor: pointer; text-align: left; font-size: 14.5px; }
 .siri-text { margin: 0 12px 10px; padding: 10px 12px; border-radius: 12px; background: var(--card-2); font-size: 13px; line-height: 1.55; user-select: text; word-break: break-word; }
 .siri-prompt .btn { margin: 0 12px 12px; width: calc(100% - 24px); }
+.siri-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 12px; }
+.siri-mode button { border: 1px solid var(--sep); border-radius: 12px; padding: 8px 6px; background: color-mix(in srgb, var(--card) 80%, transparent); color: var(--text-2); font-weight: 650; font-size: 13px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.siri-mode button small { font-size: 10.5px; color: var(--green); font-weight: 700; }
+.siri-mode button.on { border-color: var(--accent); color: var(--text); background: color-mix(in srgb, var(--accent) 14%, var(--card)); }
+.siri-text { white-space: pre-wrap; }
+.siri-check { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--green) 10%, var(--card)); font-size: 12.5px; line-height: 1.5; display: grid; gap: 3px; }

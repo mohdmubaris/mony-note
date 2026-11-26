@@ -93,6 +93,38 @@ struct AddIncomeIntent: AppIntent {
     }
 }
 
+/// For Shortcuts automations: "When I get a message from my bank → Save bank message in Mony Note".
+/// No links to build: the automation passes the message, this asks "What was it for?" in a pop-up and saves it.
+@available(iOS 16.0, *)
+struct SaveBankMessageIntent: AppIntent {
+    static var title: LocalizedStringResource = "Save bank message"
+    static var description = IntentDescription("Reads a bank SMS or email (amount, shop, card), asks what it was for and adds it to Mony Note — without opening the app.")
+    static var openAppWhenRun: Bool = false
+
+    @Parameter(title: "Message", description: "The bank SMS or email text", requestValueDialog: IntentDialog("Paste the bank message"))
+    var message: String
+
+    @Parameter(title: "Category", requestValueDialog: IntentDialog("What was it for?"), optionsProvider: ExpenseCategories())
+    var category: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Save \(\.$message) in Mony Note as \(\.$category)")
+    }
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let text = String(message.trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000))
+        guard !text.isEmpty else { throw $message.needsValueError("Which message should I save?") }
+        if category == nil { category = try? await $category.requestValue("What was it for?") }
+        var list = (QuickStore.defaults.array(forKey: "mony.capture.pending") as? [[String: Any]]) ?? []
+        var e: [String: Any] = ["text": text, "at": Date().timeIntervalSince1970 * 1000]
+        if let c = category, !c.isEmpty { e["category"] = c }
+        list.append(e)
+        QuickStore.defaults.set(Array(list.suffix(100)), forKey: "mony.capture.pending")
+        if let c = category, !c.isEmpty { return .result(dialog: IntentDialog("Saved as \(c) ✓")) }
+        return .result(dialog: IntentDialog("Saved to your Capture Inbox ✓"))
+    }
+}
+
 /// Shows up by itself in the Shortcuts app and Siri — no setup needed.
 @available(iOS 16.0, *)
 struct MonyShortcuts: AppShortcutsProvider {
@@ -102,6 +134,12 @@ struct MonyShortcuts: AppShortcutsProvider {
             phrases: ["Add expense in \(.applicationName)", "Record spending in \(.applicationName)", "\(.applicationName) expense"],
             shortTitle: "Add expense",
             systemImageName: "minus.circle.fill"
+        )
+        AppShortcut(
+            intent: SaveBankMessageIntent(),
+            phrases: ["Save bank message in \(.applicationName)", "\(.applicationName) bank message"],
+            shortTitle: "Save bank message",
+            systemImageName: "text.bubble.fill"
         )
         AppShortcut(
             intent: AddIncomeIntent(),

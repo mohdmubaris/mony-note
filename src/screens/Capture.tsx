@@ -170,11 +170,17 @@ function InboxCard({ it, d }: { it: InboxItem; d: AppData }) {
 }
 
 // ───────────────────────── iPhone: let Siri build the automation ─────────────────────────
-/** Newer iOS can build a shortcut from a sentence (Shortcuts → + → "Describe a shortcut"). These prompts are written so it gets it right first time. */
+/**
+ * Newer iOS can build a shortcut from a sentence (Shortcuts → + → "Describe a shortcut").
+ * Two versions:
+ *  • App (recommended): uses Mony Note's own "Save bank message" action — nothing to encode, no link that can break.
+ *  • Website: opens your private capture link; written step by step so Siri fills the link correctly.
+ */
 function SiriPrompts({ d, url }: { d: AppData; url: string }) {
   const { toast } = useUI()
+  const [mode, setMode] = useState<'app' | 'web'>('app')
   const [open, setOpen] = useState<string | null>('sms')
-  // your most-used expense categories first, then the rest (max 8 keeps the menu short)
+  // your most-used expense categories first (max 8 keeps the menu short)
   const cats = useMemo(() => {
     const uses = new Map<number, number>()
     for (const t of d.txs) if (t.type === 'expense' && t.categoryId != null) uses.set(t.categoryId, (uses.get(t.categoryId) ?? 0) + 1)
@@ -187,27 +193,77 @@ function SiriPrompts({ d, url }: { d: AppData; url: string }) {
   }, [d.txs, d.categories])
   const cur = getCurrency()
   const list = cats.map((c) => `"${c}"`).join(', ')
-  const link = url.replace(/cat=&capture=$/, '')
-  const prompts = [
+  const base = url.replace(/cat=&capture=$/, '')
+
+  const app = [
     {
       key: 'sms',
       e: '💬',
       t: 'Bank SMS',
-      text: `Create a personal automation that runs when I receive a message that contains "${cur}" or "debited" or "spent" or "purchase" or "credited". Run it immediately without asking and without notifying me. Then show a "Choose from Menu" with the prompt "What was it for?" and these options: ${list}. For whichever option I choose, open this URL: ${link}cat=[the option I chose]&capture=[the full text of the message that triggered the automation, URL-encoded]. Use the exact URL — do not change it.`,
+      text: `Create a personal automation in Shortcuts.
+TRIGGER: "Message" — when I receive a message that contains "${cur}". (If you can add more words, also: "debited", "spent", "purchase", "credited".) Set it to "Run Immediately" and turn off "Notify When Run".
+ACTIONS: add exactly one action — the Mony Note app's action called "Save bank message".
+• Set its "Message" field to the Shortcut Input's message Content (the full text of the message that started the automation).
+• Leave its "Category" field empty, so Mony Note asks me "What was it for?" each time.
+Do NOT add "Open URLs", "URL Encode", "Text" or "Choose from Menu" actions. Name the automation "Mony Note – bank SMS".`,
     },
     {
       key: 'pay',
       e: '💳',
       t: 'Apple Pay & Wallet',
-      text: `Create a personal automation that runs when I tap to pay with any of my Wallet cards (Transaction trigger). Run it immediately without asking. Show a "Choose from Menu" with the prompt "What was it for?" and these options: ${list}. For whichever option I choose, open this URL: ${link.replace('source=sms', 'source=notification')}cat=[the option I chose]&capture=Paid [Amount] at [Merchant] (insert the transaction's Amount and Merchant, URL-encoded). Use the exact URL — do not change it.`,
+      text: `Create a personal automation in Shortcuts.
+TRIGGER: "Wallet" (Transaction) — when I tap any of my cards to pay. Set it to "Run Immediately" and turn off "Notify When Run".
+ACTIONS:
+1. A "Text" action containing: Paid [Amount] at [Merchant] — insert the Shortcut Input's Amount and Merchant variables where the brackets are.
+2. The Mony Note app's action "Save bank message", with its "Message" field set to the Text from step 1. Leave "Category" empty so it asks me "What was it for?".
+Do NOT add "Open URLs" or "Choose from Menu". Name it "Mony Note – Apple Pay".`,
     },
     {
       key: 'mail',
       e: '✉️',
       t: 'Bank email',
-      text: `Create a personal automation that runs when I get an email whose subject contains "transaction" or "debited" or "purchase" or "payment". Run it immediately without asking. Show a "Choose from Menu" with the prompt "What was it for?" and these options: ${list}. For whichever option I choose, open this URL: ${link.replace('source=sms', 'source=email')}cat=[the option I chose]&capture=[the subject and body of the email, URL-encoded]. Use the exact URL — do not change it.`,
+      text: `Create a personal automation in Shortcuts.
+TRIGGER: "Email" — when I get an email whose subject contains "transaction" (if you can, also "debited", "purchase" or "payment"). Set it to "Run Immediately".
+ACTIONS:
+1. A "Text" action containing the Shortcut Input's Subject, a new line, then the Shortcut Input's Body.
+2. The Mony Note app's action "Save bank message", with "Message" set to that Text. Leave "Category" empty so it asks me "What was it for?".
+Do NOT add "Open URLs". Name it "Mony Note – bank email".`,
     },
   ]
+  const web = [
+    {
+      key: 'sms',
+      e: '💬',
+      t: 'Bank SMS (website)',
+      text: `Create a personal automation in Shortcuts.
+TRIGGER: "Message" — when I receive a message that contains "${cur}". Set it to "Run Immediately" and turn off "Notify When Run".
+ACTIONS, in this exact order:
+1. "URL Encode" — encode the Shortcut Input's message Content.
+2. "Choose from Menu" with the prompt "What was it for?" and these options: ${list}.
+3. Inside EACH menu option add a "Text" action that contains exactly this, with nothing changed:
+${base}cat=OPTION&capture=ENCODED
+— replace OPTION with that option's name typed as plain text (for example: Groceries), and replace ENCODED with the "URL Encoded Text" variable from step 1.
+4. Right after that Text, still inside the same option, add "Open URLs" and set its URL to the "Text" variable from step 3.
+Every option must have its own Text + Open URLs pair. Never leave Open URLs empty.`,
+    },
+    {
+      key: 'pay',
+      e: '💳',
+      t: 'Apple Pay (website)',
+      text: `Create a personal automation in Shortcuts.
+TRIGGER: "Wallet" (Transaction) — when I tap any of my cards. Set it to "Run Immediately".
+ACTIONS, in this exact order:
+1. "Text": Paid [Amount] at [Merchant] — insert the Shortcut Input's Amount and Merchant variables.
+2. "URL Encode" the Text from step 1.
+3. "Choose from Menu" with the prompt "What was it for?" and these options: ${list}.
+4. Inside EACH option: a "Text" action containing exactly:
+${base.replace('source=sms', 'source=notification')}cat=OPTION&capture=ENCODED
+(OPTION = that option's name as plain text, ENCODED = the "URL Encoded Text" from step 2), then "Open URLs" with that Text.
+Never leave Open URLs empty.`,
+    },
+  ]
+  const prompts = mode === 'app' ? app : web
+
   return (
     <div className="siri-card">
       <div className="hstack" style={{ gap: 10, alignItems: 'flex-start' }}>
@@ -215,12 +271,25 @@ function SiriPrompts({ d, url }: { d: AppData; url: string }) {
         <div>
           <b>Easiest: let Siri build it for you</b>
           <div className="muted" style={{ fontSize: 13.5, lineHeight: 1.5, marginTop: 2 }}>
-            On newer iOS, Shortcuts can create the automation from a sentence. Copy a prompt below, then open <b>Shortcuts</b> → <b>+</b> → paste it into <b>“Describe a shortcut”</b>. Check it, tap <b>Done</b>.
+            On newer iOS, Shortcuts builds the automation from a description. <b>1.</b> Copy a prompt. <b>2.</b> Open <b>Shortcuts</b> → <b>Automation</b> → <b>+</b> (or the <b>+</b> on My Shortcuts) → <b>“Describe a shortcut”</b>. <b>3.</b> Paste, send, check it, tap <b>Done</b>.
           </div>
         </div>
       </div>
+      <div className="siri-mode">
+        <button className={mode === 'app' ? 'on' : ''} onClick={() => setMode('app')}>
+          📱 With the Mony Note app <small>recommended</small>
+        </button>
+        <button className={mode === 'web' ? 'on' : ''} onClick={() => setMode('web')}>
+          🌐 Website only
+        </button>
+      </div>
+      {mode === 'app' && (
+        <div className="muted" style={{ fontSize: 12.5, lineHeight: 1.5, margin: '8px 2px 0' }}>
+          Uses Mony Note's own <b>“Save bank message”</b> action — no links, so the “No URL Specified” error can't happen. It asks “What was it for?” in a pop-up and saves; the app doesn't open. Needs the latest Mony Note iPhone app (open it once after installing).
+        </div>
+      )}
       {prompts.map((p) => (
-        <div key={p.key} className={`siri-prompt${open === p.key ? ' on' : ''}`}>
+        <div key={mode + p.key} className={`siri-prompt${open === p.key ? ' on' : ''}`}>
           <button className="siri-head" onClick={() => setOpen(open === p.key ? null : p.key)}>
             <span>{p.e}</span>
             <b className="grow">{p.t}</b>
@@ -244,8 +313,17 @@ function SiriPrompts({ d, url }: { d: AppData; url: string }) {
           </AnimatePresence>
         </div>
       ))}
-      <div className="muted" style={{ fontSize: 12.5, lineHeight: 1.5, marginTop: 8 }}>
-        💡 The prompt has your private capture link inside — don't share it. If Siri asks a question, answer it; if something looks different, use the steps below. Test it: send yourself a message with “{cur} 10 debited”.
+      <div className="siri-check">
+        <b>✅ Check what Siri made</b>
+        {mode === 'app' ? (
+          <span>
+            Open the automation: it should be <b>1 action</b> — “Save bank message” with <i>Message = Shortcut Input</i>. If Siri added “Open URLs”, delete it. Then send yourself a test SMS: “{cur} 10 debited at Test Shop”.
+          </span>
+        ) : (
+          <span>
+            Every menu option must end with <b>Open URLs</b> using a <b>Text</b> that starts with <code>https://</code>. “No URL Specified” means an option's Open URLs is empty — tap it and pick the Text variable. Your link is private, don't share it.
+          </span>
+        )}
       </div>
     </div>
   )

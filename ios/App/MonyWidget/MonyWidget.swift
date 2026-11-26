@@ -32,7 +32,7 @@ struct Summary: Decodable {
     let month: String
     let top: [Top]
     // ── extras for the entry & insight widgets (optional: older app versions don't send them) ──
-    struct Fav: Decodable { let id: Int; let emoji: String; let name: String }
+    struct Fav: Decodable { let id: Int; let emoji: String; let name: String; let type: String? }
     struct Preset: Decodable { let id: String; let categoryId: Int; let emoji: String; let name: String; let amount: Double; let label: String }
     struct Today: Decodable { let spent: String; let count: Int; let avg: String; let pct: Double }
     struct Budget: Decodable { let emoji: String; let name: String; let spent: String; let left: String; let pct: Double }
@@ -772,6 +772,12 @@ struct MoreMonyWidgets: WidgetBundle {
             MyWidget()
         }
         LockMonyWidgets().body
+        PadWidget()
+        if #available(iOSApplicationExtension 18.0, *) {
+            SpendControl()
+            IncomeControl()
+            WaterControl()
+        }
         WeekWidget()
         FriendsWidget()
         GoalWidget()
@@ -1114,13 +1120,20 @@ struct LockWaterView: View {
         case .accessoryInline:
             Text("💧 \(w?.text ?? "Water")")
         default:
-            Gauge(value: min(1, w?.pct ?? 0)) {
-                Image(systemName: "drop.fill")
-            } currentValueLabel: {
-                Image(systemName: "plus").font(.system(size: 12, weight: .bold))
+            if #available(iOSApplicationExtension 17.0, *), let w = w {
+                Button(intent: LogWaterIntent(ml: w.quick)) { ring(w.pct) }.buttonStyle(.plain)
+            } else {
+                ring(w?.pct ?? 0)
             }
-            .gaugeStyle(.accessoryCircularCapacity)
         }
+    }
+    func ring(_ pct: Double) -> some View {
+        Gauge(value: min(1, pct)) {
+            Image(systemName: "drop.fill")
+        } currentValueLabel: {
+            Image(systemName: "plus").font(.system(size: 12, weight: .bold))
+        }
+        .gaugeStyle(.accessoryCircularCapacity)
     }
 }
 struct LockWaterWidget: Widget {
@@ -1207,5 +1220,303 @@ struct LockMonyWidgets: WidgetBundle {
         LockWaterWidget()
         LockBillWidget()
         LockUsualWidget()
+    }
+}
+
+// ═════════ Enter money right inside the widget — the app never opens ═════════
+// iPhone widgets can't show a text box, so the "Quick entry" widget has its own keypad (iOS 17 interactive widgets).
+// Every key is a tiny action that runs in the background; Save puts the entry in the shared queue and
+// Mony Note adds it the next time it opens.
+
+enum Pad {
+    static var d: UserDefaults? { MonyShared.defaults }
+    static var amount: String { d?.string(forKey: "pad.amt") ?? "" }
+    static var type: String { d?.string(forKey: "pad.type") ?? "expense" }
+    static var cat: Int { d?.integer(forKey: "pad.cat") ?? 0 }
+    static func set(_ key: String, _ value: Any?) { d?.set(value, forKey: key) }
+
+    struct Cat { let name: String; let emoji: String; let id: Int? }
+    static func cats(_ s: Summary?) -> [Cat] {
+        let favs = (s?.favorites ?? []).filter { ($0.type ?? "expense") == type }.prefix(4).map { Cat(name: $0.name, emoji: $0.emoji, id: $0.id) }
+        if favs.count >= 2 { return Array(favs) }
+        let names = (d?.dictionary(forKey: "mony.quick.categories") as? [String: [String]])?[type]
+            ?? (type == "income" ? ["Salary", "Business", "Gifts", "Other Income"] : ["Food", "Groceries", "Transportation", "Shopping"])
+        return names.prefix(4).map { Cat(name: $0, emoji: "•", id: nil) }
+    }
+    static func num(_ v: Double) -> String {
+        v == v.rounded() ? String(Int(v)) : String(format: "%.2f", v).replacingOccurrences(of: "0+$", with: "", options: .regularExpression)
+    }
+    /// saves an entry for the app to pick up (same queue as Siri, Back Tap and the one-tap widgets)
+    static func queue(type: String, amount: Double, category: String, categoryId: Int?, note: String?) {
+        var list = (d?.array(forKey: "mony.quick.pending") as? [[String: Any]]) ?? []
+        var e: [String: Any] = ["type": type, "amount": amount, "category": category, "at": Date().timeIntervalSince1970 * 1000]
+        if let id = categoryId { e["categoryId"] = id }
+        if let n = note?.trimmingCharacters(in: .whitespacesAndNewlines), !n.isEmpty { e["note"] = String(n.prefix(120)) }
+        list.append(e)
+        d?.set(Array(list.suffix(200)), forKey: "mony.quick.pending")
+    }
+}
+
+@available(iOS 17.0, *)
+struct PadKeyIntent: AppIntent {
+    static var title: LocalizedStringResource = "Keypad key"
+    static var isDiscoverable: Bool = false
+    @Parameter(title: "Key") var key: String
+    init() {}
+    init(_ key: String) { self.key = key }
+    func perform() async throws -> some IntentResult {
+        var a = Pad.amount
+        switch key {
+        case "⌫":
+            if !a.isEmpty { a.removeLast() }
+        case "C":
+            a = ""
+        case ".":
+            if !a.contains(".") { a = a.isEmpty ? "0." : a + "." }
+        default:
+            if key.hasPrefix("+"), let n = Double(key.dropFirst()) {
+                a = Pad.num((Double(a) ?? 0) + n)
+            } else if a.count < 9 {
+                if let dot = a.firstIndex(of: "."), a.distance(from: dot, to: a.endIndex) > 2 { break }
+                a = (a == "0" ? "" : a) + key
+            }
+        }
+        Pad.set("pad.amt", a)
+        return .result()
+    }
+}
+
+@available(iOS 17.0, *)
+struct PadCatIntent: AppIntent {
+    static var title: LocalizedStringResource = "Keypad category"
+    static var isDiscoverable: Bool = false
+    @Parameter(title: "Index") var index: Int
+    init() {}
+    init(_ index: Int) { self.index = index }
+    func perform() async throws -> some IntentResult {
+        Pad.set("pad.cat", index)
+        return .result()
+    }
+}
+
+@available(iOS 17.0, *)
+struct PadTypeIntent: AppIntent {
+    static var title: LocalizedStringResource = "Expense or income"
+    static var isDiscoverable: Bool = false
+    func perform() async throws -> some IntentResult {
+        Pad.set("pad.type", Pad.type == "expense" ? "income" : "expense")
+        Pad.set("pad.cat", 0)
+        return .result()
+    }
+}
+
+@available(iOS 17.0, *)
+struct PadSaveIntent: AppIntent {
+    static var title: LocalizedStringResource = "Save entry"
+    static var isDiscoverable: Bool = false
+    func perform() async throws -> some IntentResult {
+        guard let amount = Double(Pad.amount), amount > 0, amount < 1_000_000_000 else { return .result() }
+        let cats = Pad.cats(Provider().load())
+        let c = cats.indices.contains(Pad.cat) ? cats[Pad.cat] : cats.first
+        Pad.queue(type: Pad.type, amount: amount, category: c?.name ?? "Other", categoryId: c?.id, note: nil)
+        Pad.set("pad.amt", "")
+        group?.set(["text": "✓ Saved \(Pad.num(amount)) · \(c?.name ?? "")", "at": Date().timeIntervalSince1970], forKey: "mony.lastSaved")
+        return .result()
+    }
+}
+
+/// 💧 one glass, logged in the background (widgets, Lock Screen, Control Center)
+@available(iOS 17.0, *)
+struct LogWaterIntent: AppIntent {
+    static var title: LocalizedStringResource = "Log a glass of water"
+    static var description = IntentDescription("Adds a glass of water in Mony Note without opening the app.")
+    static var openAppWhenRun: Bool = false
+    @Parameter(title: "Millilitres", default: 250) var ml: Int
+    init() {}
+    init(ml: Int) { self.ml = ml }
+    func perform() async throws -> some IntentResult {
+        guard ml > 0, ml <= 5000 else { return .result() }
+        var list = (group?.array(forKey: "mony.water.pending") as? [[String: Any]]) ?? []
+        list.append(["ml": ml, "at": Date().timeIntervalSince1970 * 1000])
+        group?.set(Array(list.suffix(200)), forKey: "mony.water.pending")
+        group?.set(["text": "💧 +\(ml) ml logged", "at": Date().timeIntervalSince1970], forKey: "mony.lastSaved")
+        return .result()
+    }
+}
+
+struct PadKey: View {
+    let label: String
+    var wide = false
+    var tint = Color.white.opacity(0.12)
+    var body: some View {
+        Text(label)
+            .font(.system(size: 18, weight: .semibold, design: .rounded))
+            .foregroundColor(.white)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(RoundedRectangle(cornerRadius: 10).fill(tint))
+    }
+}
+
+struct PadView: View {
+    @Environment(\.widgetFamily) var family
+    let e: Entry
+    var body: some View {
+        if #available(iOSApplicationExtension 17.0, *) {
+            content
+        } else {
+            Text("Quick entry needs iOS 17").font(.caption).foregroundColor(dim)
+        }
+    }
+
+    @available(iOSApplicationExtension 17.0, *)
+    var content: some View {
+        let cats = Pad.cats(e.s)
+        let sel = min(Pad.cat, max(0, cats.count - 1))
+        let isExp = Pad.type == "expense"
+        let tint = isExp ? red : green
+        let cur = e.s?.currency ?? ""
+        let amt = Pad.amount.isEmpty ? "0" : Pad.amount
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Button(intent: PadTypeIntent()) {
+                    Text(isExp ? "💸 Expense" : "💰 Income").font(.caption.weight(.bold)).foregroundColor(.white)
+                        .padding(.horizontal, 9).padding(.vertical, 4).background(Capsule().fill(tint))
+                }
+                .buttonStyle(.plain)
+                Spacer()
+                Text(lastSaved() ?? "No need to open the app").font(.caption2).foregroundColor(dim).lineLimit(1)
+            }
+            Text("\(cur) \(amt)").font(.system(size: family == .systemLarge ? 30 : 24, weight: .bold, design: .rounded))
+                .foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.5).rolling()
+            HStack(spacing: 5) {
+                ForEach(Array(cats.prefix(family == .systemLarge ? 4 : 3).enumerated()), id: \.offset) { i, c in
+                    Button(intent: PadCatIntent(i)) {
+                        Text("\(c.emoji) \(c.name)").font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                            .foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 5)
+                            .background(RoundedRectangle(cornerRadius: 9).fill(i == sel ? tint.opacity(0.85) : Color.white.opacity(0.1)))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            if family == .systemLarge {
+                VStack(spacing: 5) {
+                    ForEach([["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], [".", "0", "⌫"]], id: \.self) { row in
+                        HStack(spacing: 5) {
+                            ForEach(row, id: \.self) { k in
+                                Button(intent: PadKeyIntent(k)) { PadKey(label: k) }.buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+            } else {
+                HStack(spacing: 5) {
+                    ForEach(["+1", "+5", "+10", "+50", "C"], id: \.self) { k in
+                        Button(intent: PadKeyIntent(k)) { PadKey(label: k) }.buttonStyle(.plain)
+                    }
+                }
+            }
+            Button(intent: PadSaveIntent()) {
+                PadKey(label: "Save ✓", tint: accent)
+            }
+            .buttonStyle(.plain)
+            .frame(height: family == .systemLarge ? 40 : 30)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+struct PadWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "MonyPad", provider: Provider()) { e in
+            PadView(e: e).widgetBackground()
+        }
+        .configurationDisplayName("Quick entry (keypad)")
+        .description("Type the amount, pick a category, Save — right on the Home Screen. The app doesn't open.")
+        .supportedFamilies([.systemMedium, .systemLarge])
+    }
+}
+
+// ═════════ Control Center & Lock Screen buttons (iOS 18) ═════════
+// These run Mony Note's actions in a system pop-up — "How much?" → "Which category?" — without opening the app.
+
+struct WidgetExpenseCats: DynamicOptionsProvider {
+    func results() async throws -> [String] {
+        (MonyShared.defaults?.dictionary(forKey: "mony.quick.categories") as? [String: [String]])?["expense"].flatMap { $0.isEmpty ? nil : $0 }
+            ?? ["Food", "Groceries", "Eating Out", "Transportation", "Shopping", "Bills", "Health", "Other"]
+    }
+}
+struct WidgetIncomeCats: DynamicOptionsProvider {
+    func results() async throws -> [String] {
+        (MonyShared.defaults?.dictionary(forKey: "mony.quick.categories") as? [String: [String]])?["income"].flatMap { $0.isEmpty ? nil : $0 }
+            ?? ["Salary", "Business", "Freelance", "Gifts", "Refund", "Other Income"]
+    }
+}
+
+@available(iOS 18.0, *)
+struct ControlSpendIntent: AppIntent {
+    static var title: LocalizedStringResource = "Add expense"
+    static var description = IntentDescription("Asks how much, which category and a note — without opening Mony Note.")
+    static var openAppWhenRun: Bool = false
+    static var isDiscoverable: Bool = false
+    @Parameter(title: "Amount", requestValueDialog: IntentDialog("How much did you spend?")) var amount: Double
+    @Parameter(title: "Category", requestValueDialog: IntentDialog("Which category?"), optionsProvider: WidgetExpenseCats()) var category: String
+    @Parameter(title: "Note", requestValueDialog: IntentDialog("Add a note? (optional)")) var note: String?
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard amount > 0, amount < 1_000_000_000 else { throw $amount.needsValueError("Please enter an amount above zero.") }
+        Pad.queue(type: "expense", amount: amount, category: category, categoryId: nil, note: note)
+        return .result(dialog: IntentDialog("Saved \(Pad.num(amount)) · \(category) ✓"))
+    }
+}
+
+@available(iOS 18.0, *)
+struct ControlIncomeIntent: AppIntent {
+    static var title: LocalizedStringResource = "Add income"
+    static var openAppWhenRun: Bool = false
+    static var isDiscoverable: Bool = false
+    @Parameter(title: "Amount", requestValueDialog: IntentDialog("How much did you receive?")) var amount: Double
+    @Parameter(title: "Category", requestValueDialog: IntentDialog("Which category?"), optionsProvider: WidgetIncomeCats()) var category: String
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard amount > 0, amount < 1_000_000_000 else { throw $amount.needsValueError("Please enter an amount above zero.") }
+        Pad.queue(type: "income", amount: amount, category: category, categoryId: nil, note: nil)
+        return .result(dialog: IntentDialog("Saved \(Pad.num(amount)) · \(category) ✓"))
+    }
+}
+
+@available(iOS 18.0, *)
+struct SpendControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "MonySpendControl") {
+            ControlWidgetButton(action: ControlSpendIntent()) {
+                Label("Add expense", systemImage: "minus.circle.fill")
+            }
+        }
+        .displayName("Add expense")
+        .description("Asks how much and which category in a pop-up. Mony Note stays closed.")
+    }
+}
+
+@available(iOS 18.0, *)
+struct IncomeControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "MonyIncomeControl") {
+            ControlWidgetButton(action: ControlIncomeIntent()) {
+                Label("Add income", systemImage: "plus.circle.fill")
+            }
+        }
+        .displayName("Add income")
+        .description("Record money that came in, from a pop-up.")
+    }
+}
+
+@available(iOS 18.0, *)
+struct WaterControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "MonyWaterControl") {
+            ControlWidgetButton(action: LogWaterIntent(ml: 250)) {
+                Label("+250 ml water", systemImage: "drop.fill")
+            }
+        }
+        .displayName("Log water")
+        .description("One tap adds a glass of water.")
     }
 }

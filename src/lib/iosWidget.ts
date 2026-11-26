@@ -8,7 +8,11 @@ const W = registerPlugin<{
   update(o: { json: string }): Promise<void>
   takeAction(): Promise<{ action: string | null }>
   setQuick(o: { currency: string; categories: { expense: string[]; income: string[] }; favorite?: { id: number; name: string; emoji: string }; water?: number }): Promise<void>
-  takeQuick(): Promise<{ items: { type: 'expense' | 'income'; amount: number; category?: string; note?: string; at: number }[] }>
+  takeQuick(): Promise<{
+    items: { type: 'expense' | 'income'; amount: number; category?: string; note?: string; at: number }[]
+    water?: { ml: number; at: number }[]
+    captures?: { text: string; category?: string; at: number }[]
+  }>
   addListener(e: 'action', cb: () => void): Promise<{ remove: () => void }>
 }>('MonyWidgetsIOS')
 
@@ -22,12 +26,13 @@ export function pushIosQuick(currency: string, categories: { expense: string[]; 
   // also updates the long-press quick actions on the app icon (favourite category, water)
   W.setQuick({ currency, categories, ...(favorite ? { favorite } : {}), ...(water ? { water } : {}) }).catch(() => {})
 }
-/** entries saved by the iPhone action while the app was closed */
+/** everything saved while the app was closed: Siri / Back Tap / keypad widget entries, water glasses, bank messages */
 export async function takeIosQuick() {
-  if (Capacitor.getPlatform() !== 'ios') return []
+  const none = { items: [], water: [], captures: [] }
+  if (Capacitor.getPlatform() !== 'ios') return none
   return W.takeQuick()
-    .then((r) => r.items ?? [])
-    .catch(() => [])
+    .then((r) => ({ items: r.items ?? [], water: r.water ?? [], captures: r.captures ?? [] }))
+    .catch(() => none)
 }
 
 /** the widget's "+" opened the app → returns 'add' once */

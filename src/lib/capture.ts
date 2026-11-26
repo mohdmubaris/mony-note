@@ -117,6 +117,22 @@ export async function captureKey(): Promise<string> {
   return k
 }
 
+/** a bank message + the category the person chose (iPhone "Save bank message" action, Shortcut links) */
+export async function ingestWithCategory(text: string, source: InboxItem['source'], category?: string | null) {
+  const r = await ingest(text.slice(0, 2000), source)
+  const cat = category?.trim().toLowerCase()
+  if (cat && r.status === 'inbox' && r.id) {
+    const item = await db.inbox.get(r.id)
+    const kind = item?.parsed.type === 'income' || item?.parsed.type === 'deposit' ? 'income' : 'expense'
+    const c = (await db.categories.toArray()).find((x) => !x.archived && x.kind === kind && x.name.toLowerCase() === cat)
+    if (c) {
+      await saveFromInbox(r.id, { categoryId: c.id })
+      return 'saved' as const
+    }
+  }
+  return r.status
+}
+
 export async function ingestFromUrl(): Promise<boolean> {
   const u = new URL(location.href)
   const text = u.searchParams.get('capture') || u.searchParams.get('text') || u.searchParams.get('body')
@@ -131,12 +147,7 @@ export async function ingestFromUrl(): Promise<boolean> {
   const mine = await getSetting<string | null>('captureKey', null)
   const trusted = !!given && !!mine && given === mine
   if (text.length > 2000) return false
-  const r = await ingest(text, src)
-  if (cat && trusted && r.status === 'inbox' && r.id) {
-    const item = await db.inbox.get(r.id)
-    const kind = item?.parsed.type === 'income' || item?.parsed.type === 'deposit' ? 'income' : 'expense'
-    const c = (await db.categories.toArray()).find((x) => !x.archived && x.kind === kind && x.name.toLowerCase() === cat)
-    if (c) await saveFromInbox(r.id, { categoryId: c.id })
-  }
+  // only a link carrying your private key may save straight away; others wait in the Inbox
+  await ingestWithCategory(text, src, trusted ? cat : null)
   return true
 }

@@ -61,6 +61,9 @@ public class MonyWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         UserDefaults.standard.set(cats, forKey: "mony.quick.categories")
         UserDefaults.standard.set(String((call.getString("currency") ?? "").prefix(6)), forKey: "mony.quick.currency")
+        // the widgets and Control Center buttons run outside the app: give them the same list
+        MonyWidgetsPlugin.shared?.set(cats, forKey: "mony.quick.categories")
+        MonyWidgetsPlugin.shared?.set(String((call.getString("currency") ?? "").prefix(6)), forKey: "mony.quick.currency")
         MonyWidgetsPlugin.setDynamicShortcuts(call.getObject("favorite"), water: call.getInt("water"))
         call.resolve()
     }
@@ -99,11 +102,19 @@ public class MonyWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
         var list = (UserDefaults.standard.array(forKey: "mony.quick.pending") as? [[String: Any]]) ?? []
         UserDefaults.standard.removeObject(forKey: "mony.quick.pending")
         // one-tap presets saved straight from the home-screen widget (shared App Group)
+        var water: [[String: Any]] = []
+        // bank messages saved by the "Save bank message" action (Shortcuts automations, Siri)
+        var captures = (UserDefaults.standard.array(forKey: "mony.capture.pending") as? [[String: Any]]) ?? []
+        UserDefaults.standard.removeObject(forKey: "mony.capture.pending")
         if let g = MonyWidgetsPlugin.shared {
             list += (g.array(forKey: "mony.quick.pending") as? [[String: Any]]) ?? []
             g.removeObject(forKey: "mony.quick.pending")
+            water = (g.array(forKey: "mony.water.pending") as? [[String: Any]]) ?? []
+            g.removeObject(forKey: "mony.water.pending")
+            captures += (g.array(forKey: "mony.capture.pending") as? [[String: Any]]) ?? []
+            g.removeObject(forKey: "mony.capture.pending")
         }
-        call.resolve(["items": list])
+        call.resolve(["items": list, "water": water, "captures": captures])
     }
 
     @objc func takeAction(_ call: CAPPluginCall) {
