@@ -6,7 +6,10 @@ import { Amount, ColorPick, confirmDialog, Empty, Reveal, Screen, Segmented, She
 import { SpacesHome } from './Spaces'
 import { db } from '../db'
 import { dayKey, num, prettyDay, todayISO, toLocalISO } from '../lib/format'
-import { deleteDebt, initials, PERSON_COLORS, saveDebt, sendReminder, settleUp, summarize, summarizeAll, type PersonSummary } from '../lib/ledger'
+import { convertSync, POPULAR_CURRENCIES } from '../lib/fx'
+import { getCurrency } from '../lib/format'
+import { CurrencyPick } from './Investments'
+import { curOf, deleteDebt, initials, PERSON_COLORS, saveDebt, sendReminder, settleUp, summarize, summarizeAll, type PersonSummary } from '../lib/ledger'
 import { useUI, type AppData } from '../store'
 import type { Debt, Person } from '../types'
 
@@ -196,7 +199,7 @@ function PersonRow({ r, onClick }: { r: PersonSummary; onClick: () => void }) {
         {r.balance !== 0 && (
           <>
             <div style={{ fontWeight: 750, color: r.balance > 0 ? 'var(--green)' : 'var(--red)' }}>
-              <Amount value={Math.abs(r.balance)} animated={false} />
+              <Amount value={Math.abs(r.balance)} animated={false} currency={curOf(r.person)} />
             </div>
             <div className="muted" style={{ fontSize: 12 }}>
               {r.balance > 0 ? 'owes you' : 'you owe'}
@@ -246,11 +249,11 @@ export function PersonDetail({ d, id }: { d: AppData; id: number }) {
           {s.balance > 0 ? `${person.name} owes you` : s.balance < 0 ? `You owe ${person.name}` : 'All settled up'}
         </div>
         <div style={{ fontSize: 40, fontWeight: 800, color, letterSpacing: '-0.03em', fontFamily: 'var(--font-display)' }}>
-          {s.balance === 0 ? '✓' : <Amount value={Math.abs(s.balance)} />}
+          {s.balance === 0 ? '✓' : <Amount value={Math.abs(s.balance)} currency={curOf(person)} />}
         </div>
         {s.overdue > 0 && (
           <div className="tag" style={{ '--c': 'var(--red)', marginTop: 6 } as React.CSSProperties}>
-            ⏰ <Amount value={s.overdue} animated={false} /> overdue
+            ⏰ <Amount value={s.overdue} animated={false} currency={curOf(person)} /> overdue
           </div>
         )}
         {s.nextDue && !s.overdue && <div className="muted" style={{ fontSize: 13.5, marginTop: 4 }}>{dueLabel(s.nextDue).text}</div>}
@@ -414,10 +417,24 @@ function EntryForm({ d, entry, onClose }: { d: AppData; entry: Partial<Debt>; on
         ? `${name} is paying you back`
         : `You're borrowing from ${name}`
 
+  // currency: a friend's ledger has one currency; an entry can be typed in another and is converted
+  const base = getCurrency()
+  const personCur = person ? curOf(person) : base
+  const [pickedCur, setPickedCur] = useState<string | null>(null)
+  const entryCur = pickedCur ?? personCur
+  const othersCount = s?.count ?? 0
+  // a friend with no other entries simply switches to the chosen currency
+  const switches = entryCur !== personCur && (!person || othersCount === 0)
+  const converts = entryCur !== personCur && !switches
+  const typed = parseFloat(amount) || 0
+  const converted = converts ? convertSync(typed, entryCur, personCur, base) : typed
+
   const save = async () => {
-    const amt = parseFloat(amount)
+    const amt = converts ? converted : parseFloat(amount)
     let pid = personId
-    if (!pid && newName.trim()) pid = await db.people.add({ name: newName.trim(), phone: newPhone || undefined, color: PERSON_COLORS[d.people.length % PERSON_COLORS.length], createdAt: Date.now() })
+    const ledgerCur = switches ? entryCur : personCur
+    if (!pid && newName.trim()) pid = await db.people.add({ name: newName.trim(), phone: newPhone || undefined, currency: ledgerCur !== base ? ledgerCur : undefined, color: PERSON_COLORS[d.people.length % PERSON_COLORS.length], createdAt: Date.now() })
+    else if (pid && switches) await db.people.update(pid, { currency: ledgerCur !== base ? ledgerCur : undefined })
     if (!pid || !amt) {
       setShake((x) => x + 1)
       return
@@ -425,12 +442,12 @@ function EntryForm({ d, entry, onClose }: { d: AppData; entry: Partial<Debt>; on
     const pname = person?.name ?? newName.trim()
     await saveDebt(
       { ...(entry as Debt), personId: pid, kind, amount: amt, date, dueDate: due || undefined, note: note.trim() || undefined, accountId: inAccount ? accountId : undefined, createdAt: entry.createdAt ?? Date.now() },
-      { recordInAccount: inAccount, personName: pname },
+      { recordInAccount: inAccount, personName: pname, currency: ledgerCur },
     )
     onClose()
     setTimeout(() => celebrate(kind === 'gave' ? 'withdrawal' : 'deposit', amt), 360)
     // the toast waits until the money animation is done, so they never overlap
-    setTimeout(() => toast(kind === 'gave' ? `Recorded: you gave ${pname} ${num(amt)}` : `Recorded: you got ${num(amt)} from ${pname}`, '🤝'), 1450)
+    setTimeout(() => toast(kind === 'gave' ? `Recorded: you gave ${pname} ${ledgerCur} ${num(amt)}` : `Recorded: you got ${ledgerCur} ${num(amt)} from ${pname}`, '🤝'), 1450)
   }
 
   return (
@@ -492,11 +509,26 @@ function EntryForm({ d, entry, onClose }: { d: AppData; entry: Partial<Debt>; on
       </AnimatePresence>
 
       <motion.div key={shake} animate={shake ? { x: [0, -10, 10, -6, 6, 0] } : {}} className="field">
-        <label>Amount ({d.settings.currency as string})</label>
+        <div className="amt-label">
+          <label>Amount</label>
+          <select className="cur-mini" value={entryCur} onChange={(e) => setPickedCur(e.target.value)} aria-label="Currency">
+            {[...new Set([personCur, base, ...POPULAR_CURRENCIES])].map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </div>
         <input autoFocus={!!entry.personId} className="input num" inputMode="decimal" placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} style={{ fontSize: 30, fontWeight: 800, height: 66, color: kind === 'gave' ? 'var(--red)' : 'var(--green)' }} />
-        {s && s.balance !== 0 && (
+        {converts && typed > 0 && (
+          <div className="muted" style={{ fontSize: 13.5, margin: '6px 6px 0' }}>
+            ≈ {personCur} {num(converted)} · {name}'s ledger is in {personCur}
+          </div>
+        )}
+        {switches && person && <div className="muted" style={{ fontSize: 13.5, margin: '6px 6px 0' }}>{name}'s ledger will use {entryCur}</div>}
+        {s && s.balance !== 0 && !converts && (
           <button className="chip" style={{ alignSelf: 'flex-start', marginTop: 4 }} onClick={() => setAmount(String(Math.abs(s.balance)))}>
-            Use full balance · {num(Math.abs(s.balance))}
+            Use full balance · {personCur} {num(Math.abs(s.balance))}
           </button>
         )}
       </motion.div>
@@ -597,8 +629,23 @@ export function PersonSheet({ person, onClose, onCreated, onDeleted }: { person:
   }
   const save = async () => {
     if (!p.name?.trim()) return toast('Type a name', '✏️')
-    const row = { name: p.name.trim().slice(0, 60), color: p.color!, emoji: p.emoji || undefined, phone: p.phone?.trim() || undefined, note: p.note?.trim() || undefined }
+    const base = getCurrency()
+    const newCur = p.currency && p.currency !== base ? p.currency : undefined
+    const row = { name: p.name.trim().slice(0, 60), color: p.color!, emoji: p.emoji || undefined, phone: p.phone?.trim() || undefined, note: p.note?.trim() || undefined, currency: newCur }
     if (p.id) {
+      // currency changed and there are entries → convert them at today's rate
+      const oldCur = curOf(person ?? undefined)
+      const nowCur = newCur ?? base
+      if (oldCur !== nowCur) {
+        const entries = await db.debts.where('personId').equals(p.id).toArray()
+        if (entries.length) {
+          const one = convertSync(1, oldCur, nowCur, base)
+          if (!(await confirmDialog({ title: `Switch ${row.name} to ${nowCur}?`, text: `${entries.length} entr${entries.length === 1 ? 'y' : 'ies'} will be converted at today's rate (1 ${oldCur} ≈ ${num(one, 4)} ${nowCur}).`, ok: 'Convert' }))) return
+          await db.transaction('rw', db.debts, async () => {
+            for (const x of entries) await db.debts.update(x.id!, { amount: Math.round(convertSync(x.amount, oldCur, nowCur, base) * 100) / 100 })
+          })
+        }
+      }
       await db.people.update(p.id, row)
       onClose()
     } else {
@@ -649,6 +696,10 @@ export function PersonSheet({ person, onClose, onCreated, onDeleted }: { person:
       <div className="field">
         <label>Name</label>
         <input id="friend-name" className="input" placeholder="e.g. Ali, Sara, Roommate" value={p.name ?? ''} onChange={(e) => setP({ ...p, name: e.target.value })} />
+      </div>
+      <div className="field">
+        <label>Currency</label>
+        <CurrencyPick value={p.currency || getCurrency()} onChange={(c) => setP((x) => ({ ...x, currency: c }))} />
       </div>
       <div className="field">
         <label>Avatar (optional)</label>

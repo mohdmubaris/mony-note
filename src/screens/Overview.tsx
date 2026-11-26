@@ -1,3 +1,5 @@
+import { getCurrency } from '../lib/format'
+import { PieChart } from '../components/PieChart'
 import { motion } from 'framer-motion'
 import { useMemo, useState } from 'react'
 import { Icon } from '../components/Icon'
@@ -487,6 +489,22 @@ function CategoriesCard({ d, txs }: { d: AppData; txs: AppData['txs'] }) {
           </div>
         ) : (
           <>
+            <div style={{ marginTop: 18 }}>
+              <PieChart
+                slices={stats.spent.map((s) => ({ key: s.id, label: s.c!.name, value: s.sum, color: s.c!.color, emoji: s.c!.emoji, onClick: () => push('category', { id: s.id }) }))}
+                total={stats.total}
+                center={
+                  <>
+                    <span className="pie-sub">Spent</span>
+                    <b>
+                      <Amount value={stats.total} animated={false} cur={false} />
+                    </b>
+                    <span className="pie-sub">{getCurrency()}</span>
+                  </>
+                }
+                money={(v) => <Amount value={v} animated={false} />}
+              />
+            </div>
             <div className="center" style={{ fontWeight: 650, fontSize: 18, margin: '20px 0 14px' }}>
               The Most Spent
             </div>

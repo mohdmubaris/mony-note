@@ -6,7 +6,9 @@ import { Amount, confirmDialog, Empty, Reveal, Screen, Sheet } from '../componen
 import { db } from '../db'
 import { fetchRemoteConfig, type InvestTip } from '../lib/cloud'
 import { safeUrl } from '../lib/donate'
-import { num } from '../lib/format'
+import { getCurrency, num } from '../lib/format'
+import { POPULAR_CURRENCIES, toBaseSync } from '../lib/fx'
+import { PieChart } from '../components/PieChart'
 import { useUI, type AppData } from '../store'
 import type { Investment, InvestmentKind } from '../types'
 
@@ -34,16 +36,21 @@ export function InvestmentsScreen({ d: _d }: { d: AppData }) {
     })
   }, [])
 
+  const base = getCurrency()
+  // holdings can be in any currency; totals are in my main currency (saved exchange rates)
+  const inBase = (v: number, c?: string) => toBaseSync(v, c, base)
   const tot = useMemo(() => {
-    const invested = list.reduce((s, x) => s + x.invested, 0)
-    const value = list.reduce((s, x) => s + x.value, 0)
+    const invested = list.reduce((s, x) => s + inBase(x.invested, x.currency), 0)
+    const value = list.reduce((s, x) => s + inBase(x.value, x.currency), 0)
     return { invested, value, gain: value - invested, pct: invested ? ((value - invested) / invested) * 100 : 0 }
-  }, [list])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list, base])
   const byKind = useMemo(() => {
     const m = new Map<InvestmentKind, number>()
-    for (const x of list) m.set(x.kind, (m.get(x.kind) ?? 0) + x.value)
+    for (const x of list) m.set(x.kind, (m.get(x.kind) ?? 0) + inBase(x.value, x.currency))
     return [...m.entries()].sort((a, b) => b[1] - a[1])
-  }, [list])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list, base])
   const up = tot.gain >= 0
 
   return (
@@ -78,15 +85,28 @@ export function InvestmentsScreen({ d: _d }: { d: AppData }) {
                   invested <Amount value={tot.invested} animated={false} />
                 </span>
               </div>
-              {tot.value > 0 && (
-                <div className="invest-bar">
-                  {byKind.map(([k, v]) => (
-                    <motion.i key={k} initial={{ width: 0 }} animate={{ width: `${(v / tot.value) * 100}%` }} transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }} style={{ background: INVEST_KINDS[k].color }} title={INVEST_KINDS[k].label} />
-                  ))}
-                </div>
-              )}
             </div>
           </Reveal>
+          {tot.value > 0 && (
+            <>
+              <div className="section-title sm">Where it's invested</div>
+              <div className="card">
+                <PieChart
+                  slices={byKind.map(([k, v]) => ({ key: k, label: INVEST_KINDS[k].label, value: v, color: INVEST_KINDS[k].color, emoji: INVEST_KINDS[k].emoji }))}
+                  center={
+                    <>
+                      <span className="pie-sub">{list.length} holding{list.length === 1 ? '' : 's'}</span>
+                      <b>
+                        <Amount value={tot.value} animated={false} cur={false} />
+                      </b>
+                      <span className="pie-sub">{base}</span>
+                    </>
+                  }
+                  money={(v) => <Amount value={v} animated={false} />}
+                />
+              </div>
+            </>
+          )}
           <div className="section-title sm">Holdings</div>
           <div className="list">
             {list.map((x) => {
@@ -105,7 +125,7 @@ export function InvestmentsScreen({ d: _d }: { d: AppData }) {
                   </div>
                   <div style={{ textAlign: 'right' }}>
                     <div style={{ fontWeight: 700 }}>
-                      <Amount value={x.value} animated={false} cur={false} />
+                      <Amount value={x.value} animated={false} cur={!!x.currency && x.currency !== base} currency={x.currency} />
                     </div>
                     <div style={{ fontSize: 12.5, fontWeight: 600, color: g >= 0 ? 'var(--green)' : 'var(--red)' }}>
                       {g >= 0 ? '+' : '−'}
@@ -152,6 +172,21 @@ export function InvestmentsScreen({ d: _d }: { d: AppData }) {
   )
 }
 
+/** main currency first, then the popular ones */
+export function CurrencyPick({ value, onChange }: { value: string; onChange: (c: string) => void }) {
+  const base = getCurrency()
+  const list = [base, ...POPULAR_CURRENCIES.filter((c) => c !== base)]
+  return (
+    <div className="cur-pick">
+      {list.map((c) => (
+        <button key={c} type="button" className={`chip${value === c ? ' on' : ''}`} onClick={() => onChange(c)}>
+          {c}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 function InvestSheet({ value, onClose }: { value: Partial<Investment> | null; onClose: () => void }) {
   const { toast } = useUI()
   const [x, setX] = useState<Partial<Investment>>({})
@@ -164,7 +199,8 @@ function InvestSheet({ value, onClose }: { value: Partial<Investment> | null; on
     const invested = Number(x.invested) || 0
     const val = x.value == null || String(x.value) === '' ? invested : Number(x.value) || 0
     if (!x.name?.trim()) return toast('Give it a name', '✏️')
-    const row = { name: x.name.trim().slice(0, 60), kind: x.kind ?? 'other', invested, value: val, note: x.note?.trim() || undefined, updatedAt: Date.now() }
+    const cur = x.currency && x.currency !== getCurrency() ? x.currency : undefined
+    const row = { name: x.name.trim().slice(0, 60), kind: x.kind ?? 'other', invested, value: val, currency: cur, note: x.note?.trim() || undefined, updatedAt: Date.now() }
     if (x.id) await db.investments.update(x.id, row)
     else await db.investments.add({ ...row, createdAt: Date.now() })
     onClose()
@@ -181,6 +217,10 @@ function InvestSheet({ value, onClose }: { value: Partial<Investment> | null; on
       <div className="field mt">
         <label>Name</label>
         <input className="input" placeholder="e.g. Apple shares, Gold coins, FD at ADCB" value={x.name ?? ''} onChange={(e) => setX((p) => ({ ...p, name: e.target.value }))} />
+      </div>
+      <div className="field">
+        <label>Currency</label>
+        <CurrencyPick value={x.currency ?? getCurrency()} onChange={(c) => setX((p) => ({ ...p, currency: c }))} />
       </div>
       <div className="grid-2">
         <div className="field">

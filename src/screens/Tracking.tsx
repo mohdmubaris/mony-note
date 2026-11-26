@@ -4,7 +4,8 @@ import { Icon } from '../components/Icon'
 import { AccountPill, PrivacyButton, TxRow, txTitle } from '../components/shared'
 import { Amount, Empty, Reveal, Screen, Sheet, spring } from '../components/ui'
 import { totals } from '../lib/finance'
-import { dayKey, num, prettyDay } from '../lib/format'
+import { dayKey, getCurrency, num, prettyDay } from '../lib/format'
+import { toBaseSync } from '../lib/fx'
 import { useUI, type AppData } from '../store'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db'
@@ -75,7 +76,7 @@ export function Tracking({ d }: { d: AppData }) {
   }, [groups.length])
 
   // investments: what my portfolio is worth now (More → Investments)
-  const invested = useLiveQuery(async () => (await db.investments.toArray()).reduce((s, x) => s + (x.value || 0), 0), []) ?? 0
+  const invested = useLiveQuery(async () => (await db.investments.toArray()).reduce((s, x) => s + toBaseSync(x.value || 0, x.currency, getCurrency()), 0), []) ?? 0
   const cards = [
     { label: 'Expenses', v: t.expense, emoji: '💸', c: 'var(--red)' },
     { label: 'Balance', v: t.balance, emoji: '👛', c: 'var(--blue)' },

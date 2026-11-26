@@ -56,6 +56,28 @@ export async function getRates(base: string, force = false): Promise<FxCache | n
   return mem && mem.base === base ? mem : null
 }
 
+/** Load the saved rates so screens can convert instantly (call once at start-up). */
+export function primeRates(base: string) {
+  return getRates(base).catch(() => null)
+}
+
+/** Instant conversion with the last saved rates (totals across currencies). Unknown rate → the same number. */
+export function toBaseSync(amount: number, from: string | undefined, base: string) {
+  if (!from || from === base || !mem || mem.base !== base) return amount
+  const r = mem.rates[from]
+  return r ? Math.round((amount / r) * 100) / 100 : amount
+}
+/** base → another currency (instant, last saved rates) */
+export function fromBaseSync(amount: number, to: string | undefined, base: string) {
+  if (!to || to === base || !mem || mem.base !== base) return amount
+  const r = mem.rates[to]
+  return r ? Math.round(amount * r * 100) / 100 : amount
+}
+/** between any two currencies (instant) */
+export function convertSync(amount: number, from: string, to: string, base: string) {
+  return from === to ? amount : fromBaseSync(toBaseSync(amount, from, base), to, base)
+}
+
 /** Convert `amount` in `from` currency into the base currency. Returns rate = base per 1 unit of `from`. */
 export async function toBase(amount: number, from: string, base: string) {
   if (!from || from === base) return { amount, rate: 1 }

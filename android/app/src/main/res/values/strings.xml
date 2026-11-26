@@ -4,4 +4,6 @@
     <string name="title_activity_main">Mony Note</string>
     <string name="package_name">com.monynote.app</string>
     <string name="custom_url_scheme">com.monynote.app</string>
+    <string name="widget_safe_desc">Safe to spend today</string>
+    <string name="widget_summary_desc">Safe to spend, balance and this month</string>
 </resources>

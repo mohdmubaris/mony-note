@@ -20,22 +20,27 @@ import org.json.JSONObject;
 public class MonyCapturePlugin extends Plugin {
     private static WeakReference<MonyCapturePlugin> live = new WeakReference<>(null);
     private long openId = -1;
+    /** "add" when the widget's + was tapped */
+    private String action = null;
 
     @Override
     public void load() {
         live = new WeakReference<>(this);
         Intent i = getActivity().getIntent();
-        if (i != null) openId = i.getLongExtra(Prompt.EXTRA_OPEN, -1);
+        if (i != null) {
+            openId = i.getLongExtra(Prompt.EXTRA_OPEN, -1);
+            action = i.getStringExtra(com.monynote.app.widget.MonyWidgets.EXTRA_ACTION);
+        }
     }
 
     @Override
     protected void handleOnNewIntent(Intent intent) {
         super.handleOnNewIntent(intent);
         long id = intent.getLongExtra(Prompt.EXTRA_OPEN, -1);
-        if (id >= 0) {
-            openId = id;
-            notifyListeners("captured", new JSObject());
-        }
+        String a = intent.getStringExtra(com.monynote.app.widget.MonyWidgets.EXTRA_ACTION);
+        if (a != null) action = a;
+        if (id >= 0) openId = id;
+        if (id >= 0 || a != null) notifyListeners("captured", new JSObject());
     }
 
     /** something new was captured or chosen → tell the app if it is running */
@@ -97,8 +102,18 @@ public class MonyCapturePlugin extends Plugin {
             r.put("items", new JSArray());
         }
         r.put("open", openId);
+        r.put("action", action);
         openId = -1;
+        action = null;
         call.resolve(r);
+    }
+
+    /** home-screen widgets: the app sends its latest summary */
+    @PluginMethod
+    public void setWidget(PluginCall call) {
+        String json = call.getString("json");
+        if (json != null) com.monynote.app.widget.MonyWidgets.save(getContext(), json);
+        call.resolve();
     }
 
     /** a sample pop-up, so the tutorial can show how it works */

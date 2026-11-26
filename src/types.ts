@@ -246,6 +246,8 @@ export interface Person {
   color: string
   phone?: string
   note?: string
+  /** currency of this friend's ledger (default: main currency), e.g. INR for a friend in India */
+  currency?: string
   archived?: boolean
   createdAt: number
 }
@@ -341,6 +343,8 @@ export interface Investment {
   /** what it is worth now */
   value: number
   note?: string
+  /** currency of invested/value (default: main currency) */
+  currency?: string
   createdAt: number
   updatedAt: number
 }

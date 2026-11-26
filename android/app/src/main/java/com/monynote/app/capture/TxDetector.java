@@ -23,13 +23,24 @@ public final class TxDetector {
         "(?i)\\b(debited|credited|spent|paid|payment|purchase|purchased|withdrawn|withdrawal|received|deposited|txn|transaction|transferred|sent|charged|refund(ed)?|upi|pos|card ending|a/c|acct)\\b");
     private static final Pattern CREDIT = Pattern.compile("(?i)\\b(credited|received|deposited|refund(ed)?|cashback|salary|credit of)\\b");
     private static final Pattern SKIP = Pattern.compile("(?i)\\b(otp|one[- ]time (pass(word|code)?)|verification code|do not share|login code|is your code)\\b");
+    /** offers and ads from payment apps ("Get ₹50 cashback on your next bill") */
+    private static final Pattern PROMO = Pattern.compile("(?i)\\b(offer|cashback up to|get up to|win|reward points|coupon|% off|sale|limited time|scratch card|refer)\\b");
     private static final Pattern MERCHANT = Pattern.compile(
         "(?i)\\b(?:at|to|from|towards|@)\\s+([A-Za-z0-9&.'*_ -]{2,40}?)(?=\\s+(?:on|via|ref|avl|avbl|bal|using|with|card|a/c|for|is|has|dated)\\b|[.,;:\\n]|$)");
 
     public static Result detect(String text) {
-        if (text == null || text.length() < 8) return null;
+        return detect(text, false);
+    }
+
+    /**
+     * @param paymentApp the notification comes from a wallet / payment app (Google Wallet, Samsung Wallet, GPay,
+     *                   PhonePe, Paytm, PayPal …): their "AED 45.00 · Visa ••1234" alerts need no extra words
+     */
+    public static Result detect(String text, boolean paymentApp) {
+        if (text == null || text.length() < 4) return null;
         if (SKIP.matcher(text).find()) return null;
-        if (!TX_WORDS.matcher(text).find()) return null;
+        if (!paymentApp && !TX_WORDS.matcher(text).find()) return null;
+        if (paymentApp && PROMO.matcher(text).find() && !TX_WORDS.matcher(text).find()) return null;
         Result r = new Result();
         Matcher m = AMOUNT_BEFORE.matcher(text);
         if (m.find()) {

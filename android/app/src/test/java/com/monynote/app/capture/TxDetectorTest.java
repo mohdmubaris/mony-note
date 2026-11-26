@@ -50,6 +50,20 @@ public class TxDetectorTest {
     }
 
     @Test
+    public void walletTapToPay() {
+        // Google Wallet / Samsung Wallet: no "paid" word, shop in the title
+        assertNull(TxDetector.detect("AED 45.00 with Visa ••1234"));
+        TxDetector.Result r = TxDetector.detect("AED 45.00 with Visa ••1234", true);
+        assertNotNull(r);
+        assertEquals(45.0, r.amount, 0.001);
+    }
+
+    @Test
+    public void paymentAppAdsAreIgnored() {
+        assertNull(TxDetector.detect("Get cashback up to ₹100 on your next recharge!", true));
+    }
+
+    @Test
     public void keyMatchesTheApp() {
         assertEquals("amazonpay", TxDetector.key("AMAZON PAY"));
     }

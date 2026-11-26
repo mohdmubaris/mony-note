@@ -41,8 +41,14 @@ jobs:
           npm run build
           npx cap sync ios
 
+      - name: Add the home-screen widget to the Xcode project
+        run: |
+          gem list -i xcodeproj >/dev/null || sudo gem install xcodeproj --no-document
+          ruby ios/scripts/add-widget.rb
+
       - name: Build unsigned app
         run: |
+          set -o pipefail
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/App.xcarchive" archive \
@@ -52,6 +58,7 @@ jobs:
         run: |
           mkdir -p out/Payload
           cp -R "$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app" out/Payload/
+          echo "Widgets inside the app:"; ls out/Payload/App.app/PlugIns || echo "(none)"
           cd out && zip -qry MonyNote-unsigned.ipa Payload && rm -rf Payload && ls -la
 
       - uses: actions/upload-artifact@v4

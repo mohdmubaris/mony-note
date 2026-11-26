@@ -7,6 +7,12 @@
 import { db } from '../db'
 import type { Debt, Person } from '../types'
 import { dayKey, getCurrency, num, todayISO, toLocalISO } from './format'
+import { toBaseSync } from './fx'
+
+/** the currency of a friend's ledger */
+export const curOf = (p?: Pick<Person, 'currency'>) => p?.currency || getCurrency()
+/** a friend's amount in my main currency (for totals) */
+const inBase = (v: number, p: Person) => toBaseSync(v, curOf(p), getCurrency())
 
 export interface OpenItem {
   debt: Debt
@@ -53,10 +59,11 @@ export function summarize(person: Person, debts: Debt[]): PersonSummary {
 
 export function summarizeAll(people: Person[], debts: Debt[]) {
   const rows = people.filter((p) => !p.archived).map((p) => summarize(p, debts))
-  const get = rows.filter((r) => r.balance > 0).reduce((s, r) => s + r.balance, 0)
-  const give = rows.filter((r) => r.balance < 0).reduce((s, r) => s - r.balance, 0)
-  const overdueGet = rows.filter((r) => r.balance > 0).reduce((s, r) => s + r.overdue, 0)
-  const overdueGive = rows.filter((r) => r.balance < 0).reduce((s, r) => s + r.overdue, 0)
+  // friends can use different currencies → totals in my main currency
+  const get = rows.filter((r) => r.balance > 0).reduce((s, r) => s + inBase(r.balance, r.person), 0)
+  const give = rows.filter((r) => r.balance < 0).reduce((s, r) => s - inBase(r.balance, r.person), 0)
+  const overdueGet = rows.filter((r) => r.balance > 0).reduce((s, r) => s + inBase(r.overdue, r.person), 0)
+  const overdueGive = rows.filter((r) => r.balance < 0).reduce((s, r) => s + inBase(r.overdue, r.person), 0)
   return { rows, get: round(get), give: round(give), net: round(get - give), overdueGet, overdueGive }
 }
 
@@ -66,7 +73,7 @@ export function myDueDebts(people: Person[], debts: Debt[]) {
   for (const p of people) {
     const s = summarize(p, debts)
     if (s.balance >= 0) continue
-    for (const o of s.open) if (o.debt.dueDate) out.push({ name: `Pay back ${p.name}`, amount: round(o.left), date: o.debt.dueDate })
+    for (const o of s.open) if (o.debt.dueDate) out.push({ name: `Pay back ${p.name}`, amount: round(inBase(o.left, p)), date: o.debt.dueDate })
   }
   return out
 }
@@ -83,7 +90,7 @@ export function dueReminders(people: Person[], debts: Debt[]) {
     if (p.archived) continue
     const s = summarize(p, debts)
     if (!s.balance || !s.nextDue || s.nextDue > today) continue
-    const amt = `${getCurrency()} ${num(s.overdue || Math.abs(s.balance))}`
+    const amt = `${curOf(p)} ${num(s.overdue || Math.abs(s.balance))}`
     out.push(s.balance > 0 ? `${p.name} should pay you back ${amt}${s.nextDue < today ? ' (overdue)' : ' today'}` : `Pay back ${p.name} ${amt}${s.nextDue < today ? ' (overdue)' : ' today'}`)
   }
   if (out.length) localStorage.setItem(key, '1')
@@ -91,7 +98,7 @@ export function dueReminders(people: Person[], debts: Debt[]) {
 }
 
 export function reminderText(s: PersonSummary) {
-  const amt = `${getCurrency()} ${num(Math.abs(s.balance))}`
+  const amt = `${curOf(s.person)} ${num(Math.abs(s.balance))}`
   const due = s.nextDue ? ` (due ${new Date(s.nextDue + 'T00:00').toLocaleDateString('en-US', { day: 'numeric', month: 'short' })})` : ''
   return s.balance > 0
     ? `Hi ${s.person.name}, just a friendly reminder about the ${amt}${due} I lent you. No rush if it's difficult — thank you! 😊`
@@ -134,7 +141,7 @@ export async function statementLink(s: PersonSummary, debts: Debt[], myName: str
     v: 1,
     f: (myName || 'Your friend').slice(0, 40),
     t: s.person.name.slice(0, 40),
-    c: getCurrency(),
+    c: curOf(s.person),
     b: s.balance,
     at: Date.now(),
     e: list.map((x) => {
@@ -180,14 +187,18 @@ export async function sendReminder(s: PersonSummary, history?: { debts: Debt[]; 
 }
 
 // ───────── writes (keep the optional wallet transaction in sync) ─────────
-export async function saveDebt(d: Debt, opts: { recordInAccount: boolean; personName: string }) {
+export async function saveDebt(d: Debt, opts: { recordInAccount: boolean; personName: string; currency?: string }) {
+  const base = getCurrency()
+  const cur = opts.currency || base
   return db.transaction('rw', [db.debts, db.transactions], async () => {
     const id = d.id ?? (await db.debts.add({ ...d }))
     let txId = d.txId
     if (opts.recordInAccount && d.accountId != null) {
       const tx = {
         type: d.kind === 'gave' ? ('withdrawal' as const) : ('deposit' as const),
-        amount: d.amount,
+        // the wallet transaction is always in my main currency
+        amount: cur === base ? d.amount : toBaseSync(d.amount, cur, base),
+        ...(cur === base ? {} : { currency: cur, origAmount: d.amount, fxRate: toBaseSync(d.amount, cur, base) / d.amount }),
         date: d.date,
         accountId: d.accountId,
         note: d.kind === 'gave' ? `To ${opts.personName}${d.note ? ' · ' + d.note : ''}` : `From ${opts.personName}${d.note ? ' · ' + d.note : ''}`,
@@ -218,7 +229,7 @@ export async function settleUp(s: PersonSummary, accountId?: number) {
   if (!amount) return
   await saveDebt(
     { personId: s.person.id!, kind: s.balance > 0 ? 'got' : 'gave', amount, date: toLocalISO(new Date()), note: 'Settled up', accountId, createdAt: Date.now() },
-    { recordInAccount: accountId != null, personName: s.person.name },
+    { recordInAccount: accountId != null, personName: s.person.name, currency: s.person.currency },
   )
 }
 

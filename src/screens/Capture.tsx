@@ -247,6 +247,14 @@ export function CaptureSetup({ d }: { d: AppData }) {
               <Icon name="clipboard" size={18} />
             </button>
             <Step n={5}>Done: a banner asks what each payment was for; tap a category and it is added (and synced to your other devices when you are signed in).</Step>
+            <div className="ct-step col" style={{ marginTop: 10 }}>
+              <div className="ct-t">💳 Apple Pay & Wallet payments</div>
+              <div className="ct-s" style={{ lineHeight: 1.55 }}>
+                In Shortcuts → <b>Automation</b> → <b>+</b> → <b>Transaction</b>, pick your cards and choose <b>Run Immediately</b>. Add the same <b>Choose from Menu</b>, and in <b>Open URLs</b> end the link with:
+                <code style={{ display: 'block', marginTop: 6, wordBreak: 'break-all' }}>Paid [Amount] at [Merchant]</code>
+                (insert the <b>Amount</b> and <b>Merchant</b> variables). Every tap-to-pay then asks what it was for.
+              </div>
+            </div>
           </>
         )}
         {p === 'email' && (

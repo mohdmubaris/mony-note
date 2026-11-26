@@ -22,12 +22,14 @@ import { confirmDialog } from './components/ui'
 import { db } from './db'
 import { autoBackupTick, watchChanges } from './lib/vault'
 import { startSync } from './lib/sync'
+import { primeRates } from './lib/fx'
 import { autoSaveTick } from './lib/icloud'
-import { canNativeCapture, captureStatus, drainCaptured, onCaptured, pushCaptureConfig } from './lib/nativeCapture'
+import { canNativeCapture, captureStatus, drainCaptured, onCaptured, pushCaptureConfig, pushWidgetData } from './lib/nativeCapture'
 import { CaptureTutorial } from './components/CaptureTutorial'
 import { DonatePrompt, DonateScreen } from './screens/Donate'
 import { WidgetsScreen } from './screens/Widgets'
-import { widgetSnapshot } from './lib/widgets'
+import { homeSummary, widgetSnapshot } from './lib/widgets'
+import { onIosAction, pushIosWidget, takeIosAction } from './lib/iosWidget'
 import { checkRenewalAlerts, notify, processPlanned } from './lib/data'
 import { Budgets } from './screens/Budgets'
 import { CaptureSetup, Inbox, MonthBalance, Photos, SafeDetail, Subscriptions } from './screens/Capture'
@@ -189,6 +191,7 @@ function Shell({ d }: { d: AppData }) {
     const beat = () => (d.settings.session as Session | null)?.mode === 'account' && heartbeat((d.settings.profile as Profile) ?? {}, !!d.settings.pro)
     beat()
     fetchRemoteConfig().then(setRemote)
+    primeRates((d.settings.currency as string) || 'USD')
     syncParserRules()
     cleanupDemoSpaces()
     watchChanges()
@@ -227,6 +230,7 @@ function Shell({ d }: { d: AppData }) {
       busy = true
       try {
         const r = await drainCaptured()
+        if (r.action === 'add') openTx()
         if (r.open) {
           const it = r.open
           openTx({ inboxId: it.id, type: it.parsed.type ?? 'expense', amount: it.parsed.amount, note: it.parsed.merchant, merchant: it.parsed.merchant, date: new Date(it.receivedAt - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16), source: it.source === 'paste' ? 'share' : it.source })
@@ -252,6 +256,16 @@ function Shell({ d }: { d: AppData }) {
     return () => (off(), document.removeEventListener('visibilitychange', vis), clearTimeout(t), window.removeEventListener('mony-capture-tutorial', open))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  // iPhone widget "+" → new transaction
+  useEffect(() => {
+    const check = () => takeIosAction().then((a) => a === 'add' && openTx())
+    check()
+    const off = onIosAction(check)
+    const vis = () => document.visibilityState === 'visible' && check()
+    document.addEventListener('visibilitychange', vis)
+    return () => (off(), document.removeEventListener('visibilitychange', vis))
+  }, [openTx])
+
   // the pop-up's category buttons follow what I use most
   useEffect(() => {
     if (!canNativeCapture()) return
@@ -343,6 +357,10 @@ function Shell({ d }: { d: AppData }) {
         const snap = JSON.stringify(widgetSnapshot(d.widgets, d))
         localStorage.setItem('widget-snapshot', snap)
         ;(window as unknown as { MonyWidgets?: { update: (s: string) => void } }).MonyWidgets?.update(snap)
+        // phone home-screen widgets (Android + iPhone)
+        const home = JSON.stringify(homeSummary(d, !!d.settings.widgetHide))
+        pushWidgetData(home)
+        pushIosWidget(home)
       } catch {
         /* ignore */
       }

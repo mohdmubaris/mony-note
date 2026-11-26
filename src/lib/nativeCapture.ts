@@ -28,7 +28,8 @@ interface MonyCapture {
   status(): Promise<{ listener: boolean; notifications: boolean }>
   openListenerSettings(): Promise<void>
   setConfig(c: object): Promise<void>
-  drain(): Promise<{ items: NativeItem[]; open: number }>
+  drain(): Promise<{ items: NativeItem[]; open: number; action?: string | null }>
+  setWidget(o: { json: string }): Promise<void>
   test(o: { currency: string; amount: number }): Promise<void>
   addListener(e: 'captured', cb: () => void): Promise<{ remove: () => void }>
 }
@@ -78,9 +79,9 @@ export async function pushCaptureConfig(d: AppData) {
  * Returns how many were recorded (category chosen on the pop-up), how many wait in the Inbox,
  * and the Inbox item to open if the user tapped the pop-up.
  */
-export async function drainCaptured(): Promise<{ saved: number; waiting: number; open?: InboxItem }> {
+export async function drainCaptured(): Promise<{ saved: number; waiting: number; open?: InboxItem; action?: string | null }> {
   if (!canNativeCapture()) return { saved: 0, waiting: 0 }
-  const { items, open } = await MC.drain()
+  const { items, open, action } = await MC.drain()
   const map: Record<string, number> = JSON.parse(localStorage.getItem('cap-map') || '{}')
   let saved = 0
   let waiting = 0
@@ -116,7 +117,13 @@ export async function drainCaptured(): Promise<{ saved: number; waiting: number;
   for (const k of ids.slice(300)) delete map[k]
   localStorage.setItem('cap-map', JSON.stringify(map))
   const openRow = open > 0 && map[open] != null ? await db.inbox.get(map[open]) : undefined
-  return { saved, waiting, open: openRow?.status === 'pending' ? openRow : undefined }
+  return { saved, waiting, open: openRow?.status === 'pending' ? openRow : undefined, action }
+}
+
+/** Android home-screen widgets: send the latest summary */
+export function pushWidgetData(json: string) {
+  if (!canNativeCapture()) return
+  MC.setWidget({ json }).catch(() => {})
 }
 
 /** live: something was captured while the app is open */

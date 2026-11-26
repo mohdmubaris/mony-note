@@ -300,3 +300,48 @@ export function widgetSnapshot(widgets: WidgetDef[], d: AppData) {
     widgets: widgets.map((w) => ({ id: w.id, type: w.type, size: w.size, config: w.config, data: computeWidget(w, d) })),
   }
 }
+
+// ───────── Home-screen widgets (iPhone / Android): one small, ready-to-show summary ─────────
+export interface HomeSummary {
+  v: 1
+  at: number
+  currency: string
+  /** amounts hidden (privacy mode) */
+  hidden: boolean
+  safe: { value: string; sub: string; tone: 'good' | 'warn' | 'bad'; progress: number }
+  balance: string
+  today: string
+  month: string
+  top: { emoji: string; name: string; value: string; share: number }[]
+}
+
+export function homeSummary(d: AppData, hidden = false): HomeSummary {
+  const base: Pick<WidgetDef, 'size' | 'order' | 'pinned'> & { config: WidgetConfig } = { size: 'small', order: 0, pinned: false, config: { bg: 'glass', color: '' } }
+  const safe = computeWidget({ ...base, type: 'safe' }, d)
+  const bal = computeWidget({ ...base, type: 'balance' }, d)
+  const today = computeWidget({ ...base, type: 'today' }, d)
+  const month = dayKey(todayISO()).slice(0, 7)
+  const cats = new Map<number, number>()
+  let spent = 0
+  for (const x of d.txs) {
+    if (x.type !== 'expense' || x.date.slice(0, 7) !== month) continue
+    spent += x.amount
+    if (x.categoryId != null) cats.set(x.categoryId, (cats.get(x.categoryId) ?? 0) + x.amount)
+  }
+  const cur = getCurrency()
+  const money = (v: number) => (hidden ? '••••' : `${cur} ${fmt(v)}`)
+  return {
+    v: 1,
+    at: Date.now(),
+    currency: cur,
+    hidden,
+    safe: { value: money(safe.value ?? 0), sub: hidden ? 'Safe to spend today' : (safe.sub ?? ''), tone: (safe.tone as HomeSummary['safe']['tone']) ?? 'good', progress: Math.max(0, Math.min(1, safe.progress ?? 0)) },
+    balance: money(bal.value ?? 0),
+    today: money(today.value ?? 0),
+    month: money(spent),
+    top: [...cats.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([id, v]) => ({ emoji: d.catMap.get(id)?.emoji ?? '🏷️', name: d.catMap.get(id)?.name ?? 'Other', value: money(v), share: spent ? v / spent : 0 })),
+  }
+}

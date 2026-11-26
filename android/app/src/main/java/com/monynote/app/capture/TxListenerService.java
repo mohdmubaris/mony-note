@@ -43,9 +43,12 @@ public class TxListenerService extends NotificationListenerService {
         String body = big != null ? big.toString() : txt != null ? txt.toString() : "";
         if (body.isEmpty()) return;
 
-        TxDetector.Result r = TxDetector.detect(body);
-        if (r == null && title != null) r = TxDetector.detect(title + " " + body);
+        boolean payApp = isPaymentApp(pkg);
+        TxDetector.Result r = TxDetector.detect(body, payApp);
+        if (r == null && title != null) r = TxDetector.detect(title + " " + body, payApp);
         if (r == null) return;
+        // wallet alerts put the shop in the title: "Carrefour" · "AED 45.00 with Visa ••1234"
+        if (r.merchant.isEmpty() && payApp && title != null && title.length() <= 40 && !title.toString().matches(".*\\d.*")) r.merchant = title.toString().trim();
 
         JSONObject item = new JSONObject();
         item.put("id", CaptureStore.nextId(this));
@@ -62,6 +65,28 @@ public class TxListenerService extends NotificationListenerService {
 
         if (cfg.optBoolean("popup", true)) Prompt.show(this, item);
         MonyCapturePlugin.emit(this);
+    }
+
+    /** wallets & payment apps whose alerts are always payments */
+    private static final String[] PAY_APPS = {
+        "com.google.android.apps.walletnfcrel", // Google Wallet (tap to pay)
+        "com.google.android.apps.nbu.paisa.user", // Google Pay India
+        "com.samsung.android.spay", "com.samsung.android.samsungpay.gear", // Samsung Wallet / Pay
+        "com.phonepe.app", "net.one97.paytm", "in.org.npci.upiapp", "in.amazon.mShop.android.shopping",
+        "com.mobikwik_new", "com.freecharge.android", "com.dreamplug.androidapp", // CRED
+        "com.paypal.android.p2pmobile", "com.venmo", "com.squareup.cash", "com.zellepay.zelle",
+        "com.revolut.revolut", "com.transferwise.android", "com.wise.android",
+        "com.careem.acma", "com.careem.pay", "ae.payby.android", "com.etisalat.wallet", "com.stcpay.android",
+    };
+    private static final String[] PAY_HINTS = {"wallet", "pay", "upi", "bank", "card", "money", "cash", "finance"};
+
+    static boolean isPaymentApp(String pkg) {
+        String p = pkg.toLowerCase(Locale.ROOT);
+        for (String a : PAY_APPS) if (p.equals(a)) return true;
+        // most bank and wallet apps say so in their package name
+        if (p.startsWith("com.google.") || p.startsWith("com.android.") || p.contains("messag") || p.contains("mail")) return false;
+        for (String h : PAY_HINTS) if (p.contains(h)) return true;
+        return false;
     }
 
     static String sourceOf(String pkg) {
