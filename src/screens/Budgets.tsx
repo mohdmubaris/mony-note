@@ -2,7 +2,8 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useState, useMemo } from 'react'
 import { Icon } from '../components/Icon'
 import { AccountPill } from '../components/shared'
-import { Amount, confirmDialog, Empty, Ring, Screen, Segmented, Sheet, spring } from '../components/ui'
+import { Amount, COLORS, confirmDialog, Empty, Ring, Screen, Segmented, Sheet, spring } from '../components/ui'
+import { PieChart } from '../components/PieChart'
 import { CategorySheet } from '../components/CategorySheet'
 import { db } from '../db'
 import { budgetPeriodLabel, budgetRange, budgetSpent, previousRange, recommendedDaily } from '../lib/finance'
@@ -78,10 +79,30 @@ export function Budgets({ d }: { d: AppData }) {
               })}
             </AnimatePresence>
           </div>
-          <div className="hstack muted" style={{ margin: '14px 22px', gap: 12 }}>
-            <Ring value={total ? spentAll / total : 0} size={26} stroke={4} color="var(--green)" />
-            {Math.round((total ? spentAll / total : 0) * 100)}% out of total <Amount value={total} animated={false} />
-          </div>
+          {/* small pie: what each budget has used, and what's left */}
+          <motion.div className="card budget-pie" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
+            <PieChart
+              size={124}
+              max={5}
+              total={Math.max(total, spentAll)}
+              slices={[
+                ...items.map(({ b, spent }, i) => ({ key: b.id!, label: b.name, value: spent, color: COLORS[i % COLORS.length], emoji: b.emoji, onClick: () => setEdit(b) })),
+                ...(total > spentAll ? [{ key: '__left', label: 'Left', value: total - spentAll, color: 'rgba(142,142,147,0.35)', emoji: '✨' }] : []),
+              ]}
+              center={
+                <>
+                  <span className="pie-sub">{Math.round((total ? spentAll / total : 0) * 100)}% used</span>
+                  <b>
+                    <Amount value={spentAll} animated={false} cur={false} />
+                  </b>
+                  <span className="pie-sub">
+                    of <Amount value={total} animated={false} cur={false} />
+                  </span>
+                </>
+              }
+              money={(v) => <Amount value={v} animated={false} />}
+            />
+          </motion.div>
         </>
       )}
 

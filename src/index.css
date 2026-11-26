@@ -5296,3 +5296,10 @@ html.bubble-window body { margin: 0; }
 .qb-water { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 14px; background: color-mix(in srgb, #0a84ff 12%, var(--card-2)); font-size: 13px; }
 .qb-wbtn { border: 0; border-radius: 10px; padding: 5px 8px; background: #0a84ff; color: #fff; font-weight: 700; font-size: 12px; cursor: pointer; }
 .qb-open { font-size: 12.5px; align-self: center; }
+
+/* Budgets: small pie under the list */
+.budget-pie { margin: 14px 0 8px; padding: 14px; }
+.budget-pie .pie { grid-template-columns: auto 1fr; align-items: center; justify-items: stretch; gap: 12px; }
+.budget-pie .pie-center b { font-size: 17px; }
+.budget-pie .pie-sub { font-size: 10.5px; }
+.budget-pie .pie-row { padding: 5px 6px; font-size: 13px; gap: 8px; }
