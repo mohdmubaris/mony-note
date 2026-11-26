@@ -23,6 +23,7 @@ import { db } from './db'
 import { autoBackupTick, watchChanges } from './lib/vault'
 import { startSync } from './lib/sync'
 import { primeRates } from './lib/fx'
+import { kindPref, notifPrefs, scheduleAll } from './lib/notify'
 import { autoSaveTick } from './lib/icloud'
 import { recordQuick } from './lib/nativeCapture'
 import { canNativeCapture, captureStatus, drainCaptured, onCaptured, pushCaptureConfig, pushWidgetData, setSecureScreen } from './lib/nativeCapture'
@@ -43,12 +44,13 @@ import { LegalScreen } from './screens/Legal'
 import { SpaceDetail } from './screens/Spaces'
 import { More } from './screens/More'
 import { Overview } from './screens/Overview'
-import { About, checkPin, DataScreen, General, ImportExport, Notifications, Privacy, Support, type StoredPin } from './screens/Settings'
+import { About, checkPin, DataScreen, General, ImportExport, Privacy, Support, type StoredPin } from './screens/Settings'
 import { Tracking } from './screens/Tracking'
 import { AlertsScreen } from './screens/Alerts'
 import { InvestmentsScreen } from './screens/Investments'
 import { StatementView } from './screens/Statement'
 import { QuickAddGuide } from './screens/QuickAdd'
+import { NotifySettings } from './screens/NotifySettings'
 import { Landing } from './screens/Landing'
 import { runAutoNotices, syncAdminNotices } from './lib/notices'
 import { AppBanner } from './components/AppBanner'
@@ -214,7 +216,7 @@ function Shell({ d }: { d: AppData }) {
     const due = dueReminders(d.people, d.debts)
     if (due.length) {
       setTimeout(() => toast(due.length === 1 ? due[0] : `${due[0]} · +${due.length - 1} more`, '⏰'), 1200)
-      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') notify('Friends ledger', due.join('\n'))
+      notify('Friends ledger', due.join('\n'), 'friends')
     }
     if (d.settings.blurOnStart && !privacy) togglePrivacy()
     const beat = () => (d.settings.session as Session | null)?.mode === 'account' && heartbeat((d.settings.profile as Profile) ?? {}, !!d.settings.pro)
@@ -353,7 +355,7 @@ function Shell({ d }: { d: AppData }) {
       const w = waterSettings(dRef.current.settings)
       if (!w.reminders.on) return
       const logs = await db.water.where('at').above(Date.now() - 864e5).toArray()
-      if (dueWebReminder(w, logs)) notify('💧 Time for water', 'Tap to open Mony Note and log a glass.')
+      if (dueWebReminder(w, logs)) notify('💧 Time for water', 'Tap to open Mony Note and log a glass.', 'water')
     }, 60000)
     return () => clearInterval(t)
   }, [])
@@ -471,20 +473,26 @@ function Shell({ d }: { d: AppData }) {
     return () => clearTimeout(t)
   }, [d, waterToday])
 
-  // daily reminder (while the app is open/installed)
+  // phones: schedule bills, money due, planned payments, daily log & weekly summary ON the phone (arrive when closed)
   useEffect(() => {
-    if (!d.settings.dailyReminder) return
+    const t = setTimeout(() => scheduleAll(d).catch(() => {}), 3000)
+    return () => clearTimeout(t)
+  }, [d])
+  // website / computer: daily log reminder while open
+  useEffect(() => {
+    const p = notifPrefs(d.settings)
+    if (!kindPref(p, 'daily').on) return
     const t = setInterval(() => {
       const now = new Date()
       const hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
       const key = 'reminded-' + now.toDateString()
-      if (hm === ((d.settings.reminderTime as string) || '21:00') && !localStorage.getItem(key)) {
+      if (hm === p.dailyAt && !localStorage.getItem(key)) {
         localStorage.setItem(key, '1')
-        notify('Mony Note', "Don't forget to record today's spending 🪙")
+        notify('Mony Note', "Did you record today's spending? ✍️", 'daily')
       }
     }, 30000)
     return () => clearInterval(t)
-  }, [d.settings.dailyReminder, d.settings.reminderTime])
+  }, [d.settings])
 
   // Ctrl+V a bank message anywhere → capture
   useEffect(() => {
@@ -715,7 +723,7 @@ function RouteView({ r, d }: { r: Route; d: AppData }) {
     goals: <Goals d={d} />,
     planned: <PlannedScreen d={d} />,
     settings: <General d={d} />,
-    notifications: <Notifications d={d} />,
+    notifications: <NotifySettings d={d} />,
     data: <DataScreen d={d} />,
     privacy: <Privacy d={d} />,
     importexport: <ImportExport />,

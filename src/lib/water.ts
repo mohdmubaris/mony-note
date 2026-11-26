@@ -145,7 +145,8 @@ export async function scheduleWaterReminders(w: WaterSettings) {
   const pending = await LN.getPending().catch(() => ({ notifications: [] as { id: number }[] }))
   const mine = pending.notifications.filter((n) => n.id >= BASE_ID && n.id < BASE_ID + 100).map((n) => ({ id: n.id }))
   if (mine.length) await LN.cancel({ notifications: mine }).catch(() => {})
-  if (!w.reminders.on) return
+  const lv = await (await import('./notify')).waterLevel()
+  if (!w.reminders.on || !lv.on) return
   const a = w.sizes[0] ?? 250
   const b = w.sizes[1] ?? 500
   await LN.registerActionTypes({
@@ -158,6 +159,8 @@ export async function scheduleWaterReminders(w: WaterSettings) {
       title: 'Water reminder',
       body: lines[i % lines.length],
       actionTypeId: 'WATER',
+      interruptionLevel: lv.level,
+      channelId: lv.channelId,
       schedule: { on: { hour: s.h, minute: s.m } },
       extra: { water: true },
     })),

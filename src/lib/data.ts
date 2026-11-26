@@ -236,21 +236,15 @@ export async function checkRenewalAlerts() {
   for (const s of subs) {
     const id = `${s.key}:${s.next}`
     if (s.dueInHours > 0 && s.dueInHours <= 24 && !sent.includes(id)) {
-      notify('Renewal tomorrow', `${s.name} will charge about ${s.amount.toFixed(2)} tomorrow`)
+      notify('Renewal tomorrow', `${s.name} will charge about ${s.amount.toFixed(2)} tomorrow`, 'bills')
       sent.push(id)
     }
   }
   await setSetting('renewalAlertsSent', sent.slice(-50))
 }
 
-export async function notify(title: string, body: string) {
-  try {
-    const { isNativeApp, nativeNotify } = await import('./permissions')
-    if (isNativeApp()) return await nativeNotify(title, body)
-    const reg = await navigator.serviceWorker?.getRegistration()
-    if (reg) await reg.showNotification(title, { body, icon: '/icon-192.png', badge: '/icon-192.png' })
-    else new Notification(title, { body, icon: '/icon-192.png' })
-  } catch {
-    /* notifications unavailable */
-  }
+/** Shows a notification through the central settings (on/off per kind, Time Sensitive, quiet hours) */
+export async function notify(title: string, body: string, kind: import('./notify').NotifKind = 'news') {
+  const { send } = await import('./notify')
+  return send(kind, title, body)
 }

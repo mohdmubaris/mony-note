@@ -23,7 +23,12 @@ export async function addNotice(n: NewNotice, opts: { system?: boolean } = {}) {
   } catch {
     return false // unique key race: already added
   }
-  if (opts.system && (localStorage.getItem('notif-ok') === '1' || (typeof Notification !== 'undefined' && Notification.permission === 'granted')) && localStorage.getItem('sys-notify') !== '0') notify(n.title, n.body)
+  if (opts.system) {
+    const kind = ({ budget: 'budgets', bill: 'bills', friend: 'friends', goal: 'goals', summary: 'summary', reminder: 'daily', news: 'news', tip: 'news', welcome: 'news' } as const)[n.kind] ?? 'news'
+    // on phones, bills / friends / daily / weekly are already scheduled to arrive on time (notify.ts) → no double alert
+    const native = typeof window !== 'undefined' && !!(window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
+    if (!(native && ['bills', 'friends', 'daily', 'summary'].includes(kind))) notify(n.title, n.body, kind)
+  }
   // keep the list small
   const n2 = await db.notices.count()
   if (n2 > 120) {

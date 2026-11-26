@@ -5132,3 +5132,76 @@ button.summary-card {
 .qa-card ol b {
   color: var(--text);
 }
+
+/* ───────── Notifications & alerts ───────── */
+.ns-explain {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-2);
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--orange) 10%, var(--card));
+  margin-bottom: 4px;
+}
+.ns-badge {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 12px;
+  color: #fff;
+  background: var(--orange);
+}
+.ns-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--sep);
+  transition: opacity 0.2s var(--ease);
+}
+.ns-row:last-child {
+  border-bottom: 0;
+}
+.ns-row.off {
+  opacity: 0.55;
+}
+.ns-e {
+  font-size: 22px;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  background: var(--card-2);
+  flex-shrink: 0;
+}
+.ns-main {
+  flex: 1;
+  min-width: 0;
+}
+.ns-t {
+  font-weight: 650;
+  font-size: 15px;
+}
+.ns-s {
+  font-size: 12.5px;
+  color: var(--text-2);
+  line-height: 1.4;
+}
+.ns-ts {
+  display: inline-flex;
+  margin-top: 7px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-2);
+  background: var(--card-2);
+  overflow: hidden;
+}
+.ns-ts.on {
+  color: #fff;
+  background: linear-gradient(135deg, #ff9f0a, #ff6b35);
+}
