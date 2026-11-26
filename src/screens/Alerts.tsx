@@ -86,11 +86,17 @@ export function AlertsScreen({ d }: { d: AppData }) {
       back
       pushed
       right={
-        unread > 0 ? (
-          <button className="pill-btn" style={{ padding: '0 14px', color: 'var(--accent)' }} onClick={() => markAllRead()}>
-            Read all
-          </button>
-        ) : undefined
+        <>
+          {unread > 0 && (
+            <button className="pill-btn" style={{ padding: '0 14px', color: 'var(--accent)' }} onClick={() => markAllRead()}>
+              Read all
+            </button>
+          )}
+          {/* alert settings: what to notify, Time Sensitive, quiet hours */}
+          <motion.button whileTap={{ scale: 0.88 }} className="icon-btn" onClick={() => push('notifications')} aria-label="Notification settings">
+            <Icon name="gear" />
+          </motion.button>
+        </>
       }
     >
       {list.length === 0 ? (
