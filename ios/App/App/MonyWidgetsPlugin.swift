@@ -1,5 +1,6 @@
 import Foundation
 import Capacitor
+import UIKit
 import WidgetKit
 
 /// Home-screen widgets: the app saves a small summary in the shared App Group, the widget shows it.
@@ -41,7 +42,37 @@ public class MonyWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         UserDefaults.standard.set(cats, forKey: "mony.quick.categories")
         UserDefaults.standard.set(String((call.getString("currency") ?? "").prefix(6)), forKey: "mony.quick.currency")
+        MonyWidgetsPlugin.setDynamicShortcuts(call.getObject("favorite"), water: call.getInt("water"))
         call.resolve()
+    }
+
+    /// long-press quick actions on the app icon → same paths as the widget links
+    static func handleShortcut(_ item: UIApplicationShortcutItem) {
+        let info = item.userInfo ?? [:]
+        let link: String
+        switch item.type {
+        case "com.monynote.add-income": link = "monynote://add?type=income"
+        case "com.monynote.scan": link = "monynote://add?type=expense&scan=1"
+        case "com.monynote.water": link = "monynote://water?ml=\((info["ml"] as? Int) ?? 250)"
+        case "com.monynote.category": link = "monynote://add?type=expense&cat=\((info["cat"] as? Int) ?? 0)"
+        default: link = "monynote://add?type=expense"
+        }
+        if let u = URL(string: link) { handle(u) }
+    }
+
+    /// the changing quick actions: your #1 favourite category, and water (or Scan receipt)
+    static func setDynamicShortcuts(_ fav: [String: Any]?, water: Int?) {
+        var items: [UIApplicationShortcutItem] = []
+        if let fav = fav, let id = fav["id"] as? Int, let name = fav["name"] as? String {
+            let emoji = (fav["emoji"] as? String) ?? ""
+            items.append(UIApplicationShortcutItem(type: "com.monynote.category", localizedTitle: "\(emoji) \(name)".trimmingCharacters(in: .whitespaces), localizedSubtitle: "Add expense", icon: UIApplicationShortcutIcon(systemImageName: "star"), userInfo: ["cat": id as NSNumber]))
+        }
+        if let ml = water, ml > 0 {
+            items.append(UIApplicationShortcutItem(type: "com.monynote.water", localizedTitle: "+\(ml) ml water", localizedSubtitle: "Water tracker", icon: UIApplicationShortcutIcon(systemImageName: "drop"), userInfo: ["ml": ml as NSNumber]))
+        } else {
+            items.append(UIApplicationShortcutItem(type: "com.monynote.scan", localizedTitle: "Scan receipt", localizedSubtitle: nil, icon: UIApplicationShortcutIcon(systemImageName: "doc.text.viewfinder"), userInfo: nil))
+        }
+        DispatchQueue.main.async { UIApplication.shared.shortcutItems = items }
     }
 
     /// entries saved from Siri / Shortcuts / Back Tap while the app was closed
@@ -68,7 +99,7 @@ public class MonyWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
         switch url.host {
         case "add":
             // monynote://add?type=expense&cat=123&amount=15 (widgets) — only simple, known keys are kept
-            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.filter { ["type", "cat", "amount"].contains($0.name) } ?? []
+            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.filter { ["type", "cat", "amount", "scan"].contains($0.name) } ?? []
             var c = URLComponents()
             c.queryItems = items.isEmpty ? nil : items
             pendingAction = "add" + (c.percentEncodedQuery.map { "?" + $0 } ?? "")

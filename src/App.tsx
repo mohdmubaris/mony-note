@@ -304,8 +304,11 @@ function Shell({ d }: { d: AppData }) {
   }, [])
   useEffect(() => {
     const names = (k: 'expense' | 'income') => d.categories.filter((c) => c.kind === k && !c.archived).sort((a, b) => a.order - b.order).map((c) => c.name)
-    pushIosQuick((d.settings.currency as string) || '', { expense: names('expense'), income: names('income') })
-  }, [d.categories, d.settings.currency])
+    const fav = widgetExtras(d).favorites[0]
+    const w = waterSettings(d.settings)
+    pushIosQuick((d.settings.currency as string) || '', { expense: names('expense'), income: names('income') }, fav ? { id: fav.id, name: fav.name, emoji: fav.emoji } : undefined, w.show ? (w.sizes[0] ?? 250) : undefined)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [d.categories, d.settings.currency, d.settings.water, d.txs.length])
 
   // iPhone widget "+" → new transaction
   useEffect(() => {
@@ -318,7 +321,11 @@ function Shell({ d }: { d: AppData }) {
           const type = q.get('type') === 'income' ? 'income' : 'expense'
           const cat = Number(q.get('cat'))
           const amount = Number(q.get('amount'))
-          openTx({ type, ...(cat > 0 && d.catMap.has(cat) ? { categoryId: cat } : {}), ...(amount > 0 && amount < 1e9 ? { amount } : {}) })
+          if (q.get('scan')) {
+            // quick action "Scan receipt": open the form and the receipt picker
+            openTx({ type, skipPicker: true })
+            setTimeout(() => document.querySelector<HTMLInputElement>('input[type=file][accept*="pdf"]')?.click(), 600)
+          } else openTx({ type, ...(cat > 0 && d.catMap.has(cat) ? { categoryId: cat } : {}), ...(amount > 0 && amount < 1e9 ? { amount } : {}) })
         }
         else if (a === 'water') window.dispatchEvent(new Event('mony-water'))
         else if (a?.startsWith('water:')) {

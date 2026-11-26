@@ -24,6 +24,25 @@
 	<string>Mony Note uses your location once to choose your currency (for example INR in India or AED in the UAE). It stays on your phone.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>Pick a friend from your contacts for the Friends ledger. Only the contact you choose is used and it stays on your phone.</string>
+	<key>UIApplicationShortcutItems</key>
+	<array>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>com.monynote.add-expense</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Add expense</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>minus.circle</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>com.monynote.add-income</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Add income</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>plus.circle</string>
+		</dict>
+	</array>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

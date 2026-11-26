@@ -7,19 +7,20 @@ import { Capacitor, registerPlugin } from '@capacitor/core'
 const W = registerPlugin<{
   update(o: { json: string }): Promise<void>
   takeAction(): Promise<{ action: string | null }>
-  setQuick(o: { currency: string; categories: { expense: string[]; income: string[] } }): Promise<void>
+  setQuick(o: { currency: string; categories: { expense: string[]; income: string[] }; favorite?: { id: number; name: string; emoji: string }; water?: number }): Promise<void>
   takeQuick(): Promise<{ items: { type: 'expense' | 'income'; amount: number; category?: string; note?: string; at: number }[] }>
   addListener(e: 'action', cb: () => void): Promise<{ remove: () => void }>
 }>('MonyWidgetsIOS')
 
 /** iPhone "Add expense" (Siri / Shortcuts / Back Tap / Action Button): your categories for the question */
 let lastQuick = ''
-export function pushIosQuick(currency: string, categories: { expense: string[]; income: string[] }) {
+export function pushIosQuick(currency: string, categories: { expense: string[]; income: string[] }, favorite?: { id: number; name: string; emoji: string }, water?: number) {
   if (Capacitor.getPlatform() !== 'ios') return
-  const k = JSON.stringify([currency, categories])
+  const k = JSON.stringify([currency, categories, favorite, water])
   if (k === lastQuick) return
   lastQuick = k
-  W.setQuick({ currency, categories }).catch(() => {})
+  // also updates the long-press quick actions on the app icon (favourite category, water)
+  W.setQuick({ currency, categories, ...(favorite ? { favorite } : {}), ...(water ? { water } : {}) }).catch(() => {})
 }
 /** entries saved by the iPhone action while the app was closed */
 export async function takeIosQuick() {
