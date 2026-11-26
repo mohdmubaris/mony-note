@@ -5303,3 +5303,10 @@ html.bubble-window body { margin: 0; }
 .budget-pie .pie-center b { font-size: 17px; }
 .budget-pie .pie-sub { font-size: 10.5px; }
 .budget-pie .pie-row { padding: 5px 6px; font-size: 13px; gap: 8px; }
+
+/* iPhone capture: ready-made Siri prompts */
+.siri-card { padding: 14px; margin-bottom: 6px; border-radius: 18px; background: linear-gradient(135deg, color-mix(in srgb, #bf5af2 16%, var(--card-2)), color-mix(in srgb, #0a84ff 14%, var(--card-2))); border: 1px solid color-mix(in srgb, #bf5af2 30%, transparent); }
+.siri-prompt { margin-top: 10px; border-radius: 14px; background: color-mix(in srgb, var(--card) 85%, transparent); overflow: hidden; }
+.siri-head { width: 100%; display: flex; align-items: center; gap: 10px; padding: 11px 12px; border: 0; background: none; color: var(--text); cursor: pointer; text-align: left; font-size: 14.5px; }
+.siri-text { margin: 0 12px 10px; padding: 10px 12px; border-radius: 12px; background: var(--card-2); font-size: 13px; line-height: 1.55; user-select: text; word-break: break-word; }
+.siri-prompt .btn { margin: 0 12px 12px; width: calc(100% - 24px); }

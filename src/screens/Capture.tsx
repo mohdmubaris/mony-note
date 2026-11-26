@@ -169,6 +169,88 @@ function InboxCard({ it, d }: { it: InboxItem; d: AppData }) {
   )
 }
 
+// ───────────────────────── iPhone: let Siri build the automation ─────────────────────────
+/** Newer iOS can build a shortcut from a sentence (Shortcuts → + → "Describe a shortcut"). These prompts are written so it gets it right first time. */
+function SiriPrompts({ d, url }: { d: AppData; url: string }) {
+  const { toast } = useUI()
+  const [open, setOpen] = useState<string | null>('sms')
+  // your most-used expense categories first, then the rest (max 8 keeps the menu short)
+  const cats = useMemo(() => {
+    const uses = new Map<number, number>()
+    for (const t of d.txs) if (t.type === 'expense' && t.categoryId != null) uses.set(t.categoryId, (uses.get(t.categoryId) ?? 0) + 1)
+    return d.categories
+      .filter((c) => c.kind === 'expense' && !c.archived)
+      .sort((a, b) => (uses.get(b.id!) ?? 0) - (uses.get(a.id!) ?? 0) || a.order - b.order)
+      .slice(0, 7)
+      .map((c) => c.name)
+      .concat('Other')
+  }, [d.txs, d.categories])
+  const cur = getCurrency()
+  const list = cats.map((c) => `"${c}"`).join(', ')
+  const link = url.replace(/cat=&capture=$/, '')
+  const prompts = [
+    {
+      key: 'sms',
+      e: '💬',
+      t: 'Bank SMS',
+      text: `Create a personal automation that runs when I receive a message that contains "${cur}" or "debited" or "spent" or "purchase" or "credited". Run it immediately without asking and without notifying me. Then show a "Choose from Menu" with the prompt "What was it for?" and these options: ${list}. For whichever option I choose, open this URL: ${link}cat=[the option I chose]&capture=[the full text of the message that triggered the automation, URL-encoded]. Use the exact URL — do not change it.`,
+    },
+    {
+      key: 'pay',
+      e: '💳',
+      t: 'Apple Pay & Wallet',
+      text: `Create a personal automation that runs when I tap to pay with any of my Wallet cards (Transaction trigger). Run it immediately without asking. Show a "Choose from Menu" with the prompt "What was it for?" and these options: ${list}. For whichever option I choose, open this URL: ${link.replace('source=sms', 'source=notification')}cat=[the option I chose]&capture=Paid [Amount] at [Merchant] (insert the transaction's Amount and Merchant, URL-encoded). Use the exact URL — do not change it.`,
+    },
+    {
+      key: 'mail',
+      e: '✉️',
+      t: 'Bank email',
+      text: `Create a personal automation that runs when I get an email whose subject contains "transaction" or "debited" or "purchase" or "payment". Run it immediately without asking. Show a "Choose from Menu" with the prompt "What was it for?" and these options: ${list}. For whichever option I choose, open this URL: ${link.replace('source=sms', 'source=email')}cat=[the option I chose]&capture=[the subject and body of the email, URL-encoded]. Use the exact URL — do not change it.`,
+    },
+  ]
+  return (
+    <div className="siri-card">
+      <div className="hstack" style={{ gap: 10, alignItems: 'flex-start' }}>
+        <span style={{ fontSize: 28 }}>✨</span>
+        <div>
+          <b>Easiest: let Siri build it for you</b>
+          <div className="muted" style={{ fontSize: 13.5, lineHeight: 1.5, marginTop: 2 }}>
+            On newer iOS, Shortcuts can create the automation from a sentence. Copy a prompt below, then open <b>Shortcuts</b> → <b>+</b> → paste it into <b>“Describe a shortcut”</b>. Check it, tap <b>Done</b>.
+          </div>
+        </div>
+      </div>
+      {prompts.map((p) => (
+        <div key={p.key} className={`siri-prompt${open === p.key ? ' on' : ''}`}>
+          <button className="siri-head" onClick={() => setOpen(open === p.key ? null : p.key)}>
+            <span>{p.e}</span>
+            <b className="grow">{p.t}</b>
+            <span className="muted">{open === p.key ? '−' : '+'}</span>
+          </button>
+          <AnimatePresence initial={false}>
+            {open === p.key && (
+              <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} style={{ overflow: 'hidden' }}>
+                <p className="siri-text">{p.text}</p>
+                <button
+                  className="btn primary block"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(p.text)
+                    toast('Prompt copied — paste it in Shortcuts → “Describe a shortcut”', '✨')
+                  }}
+                >
+                  <Icon name="clipboard" size={18} /> Copy prompt
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      ))}
+      <div className="muted" style={{ fontSize: 12.5, lineHeight: 1.5, marginTop: 8 }}>
+        💡 The prompt has your private capture link inside — don't share it. If Siri asks a question, answer it; if something looks different, use the steps below. Test it: send yourself a message with “{cur} 10 debited”.
+      </div>
+    </div>
+  )
+}
+
 // ───────────────────────── Capture setup guide ─────────────────────────
 export function CaptureSetup({ d }: { d: AppData }) {
   const [p, setP] = useState<'android' | 'iphone' | 'email' | 'desktop'>(/iphone|ipad/i.test(navigator.userAgent) ? 'iphone' : /android/i.test(navigator.userAgent) ? 'android' : 'desktop')
@@ -226,6 +308,10 @@ export function CaptureSetup({ d }: { d: AppData }) {
             <p className="muted" style={{ marginTop: 0, lineHeight: 1.5 }}>
               Apple doesn't let any app read your messages, but the built-in Shortcuts app can ask you “what was it for?” with buttons the moment a bank SMS or email arrives.
             </p>
+            <SiriPrompts d={d} url={url} />
+            <div className="section-title sm" style={{ marginTop: 18 }}>
+              Or build it yourself
+            </div>
             <Step n={1}>
               Open <b>Shortcuts</b> → <b>Automation</b> → <b>+</b> → <b>Message</b> (or <b>Email</b> for bank emails).
             </Step>
