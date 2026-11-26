@@ -1,5 +1,6 @@
 package com.monynote.app.capture;
 
+import android.app.Activity;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -10,7 +11,15 @@ import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import androidx.activity.result.ActivityResult;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.media.AudioAttributes;
+import android.media.Ringtone;
+import android.media.RingtoneManager;
+import android.net.Uri;
 import java.lang.ref.WeakReference;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -140,6 +149,83 @@ public class MonyCapturePlugin extends Plugin {
             if (on) getActivity().getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
             else getActivity().getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
         });
+        call.resolve();
+    }
+
+    // ───────── notification sounds ─────────
+    /** the phone's own sound picker (every ringtone / notification / alarm tone on the device) */
+    @PluginMethod
+    public void pickTone(PluginCall call) {
+        Intent i = new Intent(RingtoneManager.ACTION_RINGTONE_PICKER);
+        i.putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_NOTIFICATION | RingtoneManager.TYPE_RINGTONE | RingtoneManager.TYPE_ALARM);
+        i.putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Sound for Mony Note");
+        i.putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true);
+        i.putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false);
+        String cur = call.getString("current");
+        if (cur != null && !cur.isEmpty()) i.putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(cur));
+        startActivityForResult(call, i, "toneResult");
+    }
+
+    @ActivityCallback
+    private void toneResult(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        JSObject r = new JSObject();
+        Intent data = result.getData();
+        Uri uri = data != null ? data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI) : null;
+        if (result.getResultCode() != Activity.RESULT_OK || uri == null) {
+            r.put("cancelled", true);
+            call.resolve(r);
+            return;
+        }
+        String title = "Phone sound";
+        try {
+            Ringtone t = RingtoneManager.getRingtone(getContext(), uri);
+            if (t != null) title = t.getTitle(getContext());
+        } catch (Exception ignored) {}
+        r.put("uri", uri.toString());
+        r.put("title", title);
+        call.resolve(r);
+    }
+
+    /** a notification channel that plays a chosen sound (a phone tone uri, or one of our tones in res/raw) */
+    @PluginMethod
+    public void createSoundChannel(PluginCall call) {
+        if (android.os.Build.VERSION.SDK_INT < 26) {
+            call.resolve();
+            return;
+        }
+        String id = call.getString("id");
+        String name = call.getString("name", "Reminders");
+        String sound = call.getString("sound", "");
+        boolean high = Boolean.TRUE.equals(call.getBoolean("high", false));
+        if (id == null) {
+            call.reject("id missing");
+            return;
+        }
+        NotificationManager nm = getContext().getSystemService(NotificationManager.class);
+        if (nm.getNotificationChannel(id) != null) {
+            call.resolve();
+            return;
+        }
+        NotificationChannel ch = new NotificationChannel(id, name, high ? NotificationManager.IMPORTANCE_HIGH : NotificationManager.IMPORTANCE_DEFAULT);
+        ch.setLockscreenVisibility(android.app.Notification.VISIBILITY_PRIVATE);
+        ch.enableVibration(true);
+        AudioAttributes aa = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
+        if ("silent".equals(sound)) ch.setSound(null, null);
+        else if (sound.startsWith("content://") || sound.startsWith("android.resource://") || sound.startsWith("file://")) ch.setSound(Uri.parse(sound), aa);
+        else if (!sound.isEmpty() && !"default".equals(sound)) ch.setSound(Uri.parse("android.resource://" + getContext().getPackageName() + "/raw/" + sound), aa);
+        nm.createNotificationChannel(ch);
+        call.resolve();
+    }
+
+    /** plays a phone tone (preview in the app) */
+    @PluginMethod
+    public void previewTone(PluginCall call) {
+        try {
+            String u = call.getString("uri");
+            Ringtone t = RingtoneManager.getRingtone(getContext(), u == null || u.isEmpty() ? RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) : Uri.parse(u));
+            if (t != null) t.play();
+        } catch (Exception ignored) {}
         call.resolve();
     }
 

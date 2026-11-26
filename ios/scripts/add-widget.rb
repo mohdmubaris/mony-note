@@ -20,6 +20,12 @@ app_group = project.main_group.children.find { |g| g.respond_to?(:path) && g.pat
   app.source_build_phase.add_file_reference(ref)
 end
 app_group.new_reference('App.entitlements') unless app_group.files.any? { |f| f.path == 'App.entitlements' }
+
+# notification tones (iOS plays only sounds inside the app bundle)
+tones = app_group.new_group('tones', 'tones')
+Dir.glob(File.expand_path('../App/App/tones/*.wav', __dir__)).sort.each do |path|
+  app.resources_build_phase.add_file_reference(tones.new_reference(File.basename(path)))
+end
 app.build_configurations.each { |c| c.build_settings['CODE_SIGN_ENTITLEMENTS'] = 'App/App.entitlements' }
 
 # 2) the widget extension

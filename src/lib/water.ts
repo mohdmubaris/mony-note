@@ -161,6 +161,7 @@ export async function scheduleWaterReminders(w: WaterSettings) {
       actionTypeId: 'WATER',
       interruptionLevel: lv.level,
       channelId: lv.channelId,
+      sound: lv.sound,
       schedule: { on: { hour: s.h, minute: s.m } },
       extra: { water: true },
     })),

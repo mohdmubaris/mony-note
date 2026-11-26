@@ -25,7 +25,7 @@ describe('notifications', () => {
   })
   it('defaults: important things on + Time Sensitive, daily log off', () => {
     const p = notifPrefs({})
-    expect(kindPref(p, 'bills')).toEqual({ on: true, ts: true })
+    expect(kindPref(p, 'bills')).toMatchObject({ on: true, ts: true, sound: 'mn_cash' })
     expect(kindPref(p, 'daily').on).toBe(false)
     expect(kindPref(notifPrefs({ dailyReminder: true }), 'daily').on).toBe(true) // old switch still works
   })

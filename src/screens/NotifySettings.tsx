@@ -2,9 +2,10 @@ import { Capacitor } from '@capacitor/core'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useState } from 'react'
 import { Icon } from '../components/Icon'
-import { Screen, Toggle } from '../components/ui'
+import { Screen, Sheet, Toggle } from '../components/ui'
 import { setSetting } from '../db'
-import { kindPref, NOTIF_KINDS, notifPrefs, testNotify, type NotifKind, type NotifPrefs } from '../lib/notify'
+import { pickPhoneTone } from '../lib/nativeCapture'
+import { kindPref, NOTIF_KINDS, notifPrefs, playTone, testNotify, toneEmoji, toneName, TONES, type NotifKind, type NotifPrefs } from '../lib/notify'
 import { askNotifications, notificationState, type NotifState } from '../lib/permissions'
 import { disablePush, enablePush, pushAvailable } from '../lib/push'
 import { saveWater, waterSettings } from '../lib/water'
@@ -17,6 +18,7 @@ export function NotifySettings({ d }: { d: AppData }) {
   const plat = Capacitor.getPlatform()
   const tsName = plat === 'android' ? 'Priority' : 'Time Sensitive'
   const [perm, setPerm] = useState<NotifState>('default')
+  const [toneFor, setToneFor] = useState<NotifKind | 'all' | null>(null)
   const [pushOn, setPushOn] = useState(() => !!localStorage.getItem('push-token'))
   useEffect(() => {
     notificationState().then(setPerm)
@@ -26,7 +28,7 @@ export function NotifySettings({ d }: { d: AppData }) {
   }, [])
 
   const save = (patch: Partial<NotifPrefs>) => setSetting('notifPrefs', { ...p, ...patch })
-  const setKind = async (k: NotifKind, v: Partial<{ on: boolean; ts: boolean }>) => {
+  const setKind = async (k: NotifKind, v: Partial<{ on: boolean; ts: boolean; sound: string; soundTitle: string }>) => {
     const cur = kindPref(p, k)
     await save({ kinds: { ...p.kinds, [k]: { ...cur, ...v } } })
     // the water switch is the same as the water tracker's reminders
@@ -36,6 +38,27 @@ export function NotifySettings({ d }: { d: AppData }) {
     }
   }
   const allOn = NOTIF_KINDS.every((x) => kindPref(p, x.kind).on)
+
+  /** sets the sound for one reminder type, or for all of them */
+  const chooseTone = async (sound: string, soundTitle?: string) => {
+    if (toneFor === 'all') await save({ kinds: Object.fromEntries(NOTIF_KINDS.map((x) => [x.kind, { ...kindPref(p, x.kind), sound, soundTitle }])) })
+    else if (toneFor) await setKind(toneFor, { sound, soundTitle })
+    playTone(sound)
+    toast(`Sound: ${toneName(sound, soundTitle)}`, toneEmoji(sound))
+    setToneFor(null)
+  }
+  const fromPhone = async () => {
+    try {
+      const cur = toneFor && toneFor !== 'all' ? kindPref(p, toneFor).sound : undefined
+      const r = await pickPhoneTone(cur?.startsWith('sys:') ? cur.slice(4) : undefined)
+      if (r.cancelled) return
+      if (!r.uri) return chooseTone('silent')
+      await chooseTone('sys:' + r.uri, r.title)
+    } catch (e) {
+      toast((e as Error).message, '⚠️')
+    }
+  }
+  const current = toneFor && toneFor !== 'all' ? kindPref(p, toneFor) : undefined
 
   return (
     <Screen title="Notifications" back pushed>
@@ -91,6 +114,19 @@ export function NotifySettings({ d }: { d: AppData }) {
                       {k.ts ? '⏰' : '🔕'} {k.ts ? tsName : `Normal · tap for ${tsName}`}
                     </motion.button>
                   )}
+                  {k.on && (
+                    <motion.button
+                      type="button"
+                      key="snd"
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                      className="ns-ts ns-snd"
+                      onClick={() => setToneFor(x.kind)}
+                    >
+                      {toneEmoji(k.sound)} {toneName(k.sound, k.soundTitle)} ›
+                    </motion.button>
+                  )}
                 </AnimatePresence>
               </div>
               <Toggle on={k.on} onChange={(on) => setKind(x.kind, { on })} />
@@ -98,6 +134,10 @@ export function NotifySettings({ d }: { d: AppData }) {
           )
         })}
       </div>
+
+      <button className="btn block mt" onClick={() => setToneFor('all')}>
+        🎵 Same sound for everything
+      </button>
 
       <div className="section-title sm">Timing</div>
       <div className="card">
@@ -187,6 +227,39 @@ export function NotifySettings({ d }: { d: AppData }) {
           <Icon name="chev" size={18} />
         </div>
       </div>
+      <Sheet open={!!toneFor} onClose={() => setToneFor(null)} title={toneFor === 'all' ? 'Sound for all reminders' : `Sound · ${NOTIF_KINDS.find((x) => x.kind === toneFor)?.title ?? ''}`}>
+        <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
+          Tap ▶ to listen, tap the name to choose.
+        </p>
+        <div className="list">
+          {plat === 'android' && (
+            <div className={`row${current?.sound.startsWith('sys:') ? ' tone-row sel' : ''}`} role="button" onClick={fromPhone}>
+              <span className="tone-e">📱</span>
+              <div className="main">
+                <div className="title">Choose from phone sounds…</div>
+                <div className="sub">{current?.sound.startsWith('sys:') ? `Now: ${toneName(current.sound, current.soundTitle)}` : 'Ringtones, notification and alarm sounds'}</div>
+              </div>
+              <span className="muted">›</span>
+            </div>
+          )}
+          {TONES.map((t) => (
+            <div key={t.key} className={`row tone-row${current?.sound === t.key ? ' sel' : ''}`}>
+              <span className="tone-e">{t.emoji}</span>
+              <div className="main" role="button" onClick={() => chooseTone(t.key)}>
+                <div className="title">{t.name}</div>
+                {t.key === 'default' && <div className="sub">{plat === 'ios' ? 'The iPhone notification sound' : plat === 'android' ? 'Your phone notification sound' : 'Your device sound'}</div>}
+              </div>
+              {t.key !== 'silent' && (t.key !== 'default' || plat === 'android') && (
+                <button type="button" className="tone-play" aria-label={`Play ${t.name}`} onClick={() => playTone(t.key)}>
+                  ▶
+                </button>
+              )}
+              {current?.sound === t.key && <span className="tone-check">✓</span>}
+            </div>
+          ))}
+        </div>
+        {plat === 'ios' && <p className="note">iPhone only lets apps use sounds that come inside the app, so phone ringtones can't be picked here.</p>}
+      </Sheet>
       {plat === 'ios' && (
         <p className="note">
           If Time Sensitive doesn't show: iPhone Settings → Notifications → Mony Note → turn on <b>Time Sensitive Notifications</b>. In Focus settings you can also allow them.

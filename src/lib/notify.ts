@@ -24,8 +24,44 @@ export const NOTIF_KINDS: { kind: NotifKind; emoji: string; title: string; sub: 
   { kind: 'news', emoji: '📣', title: 'News & tips', sub: 'Updates from Mony Note', ts: false },
 ]
 
+// ───────── sounds ─────────
+/** Mony Note's own tones (bundled in the apps) — iPhone can only play sounds that ship inside the app */
+export const TONES: { key: string; name: string; emoji: string }[] = [
+  { key: 'default', name: 'Phone default', emoji: '📱' },
+  { key: 'mn_coin', name: 'Coin', emoji: '🪙' },
+  { key: 'mn_cash', name: 'Cash register', emoji: '💵' },
+  { key: 'mn_chime', name: 'Chime', emoji: '🎐' },
+  { key: 'mn_bell', name: 'Bell', emoji: '🔔' },
+  { key: 'mn_drop', name: 'Water drop', emoji: '💧' },
+  { key: 'mn_soft', name: 'Soft', emoji: '🌙' },
+  { key: 'mn_alert', name: 'Alert', emoji: '⏰' },
+  { key: 'mn_pop', name: 'Pop', emoji: '🫧' },
+  { key: 'silent', name: 'Silent', emoji: '🔕' },
+]
+/** each reminder starts with a sound that fits it */
+const DEFAULT_TONE: Record<NotifKind, string> = {
+  bills: 'mn_cash',
+  friends: 'mn_coin',
+  planned: 'mn_bell',
+  budgets: 'mn_alert',
+  capture: 'mn_coin',
+  daily: 'mn_soft',
+  water: 'mn_drop',
+  goals: 'mn_chime',
+  summary: 'mn_chime',
+  news: 'default',
+}
+/** "sys:<uri>" = a sound picked from the Android phone */
+export function toneName(sound: string, title?: string) {
+  if (sound.startsWith('sys:')) return title || 'Phone sound'
+  return TONES.find((t) => t.key === sound)?.name ?? 'Phone default'
+}
+export function toneEmoji(sound: string) {
+  return sound.startsWith('sys:') ? '📱' : (TONES.find((t) => t.key === sound)?.emoji ?? '📱')
+}
+
 export interface NotifPrefs {
-  kinds: Partial<Record<NotifKind, { on: boolean; ts: boolean }>>
+  kinds: Partial<Record<NotifKind, { on: boolean; ts: boolean; sound?: string; soundTitle?: string }>>
   quiet: { on: boolean; start: string; end: string }
   dailyAt: string
   summaryDay: number // 0 = Sunday
@@ -43,7 +79,48 @@ export function notifPrefs(s: Record<string, unknown>): NotifPrefs {
 export function kindPref(p: NotifPrefs, k: NotifKind) {
   const meta = NOTIF_KINDS.find((x) => x.kind === k)!
   // the daily log reminder is opt-in; everything else starts on
-  return { on: p.kinds[k]?.on ?? k !== 'daily', ts: p.kinds[k]?.ts ?? meta.ts }
+  return { on: p.kinds[k]?.on ?? k !== 'daily', ts: p.kinds[k]?.ts ?? meta.ts, sound: p.kinds[k]?.sound ?? DEFAULT_TONE[k], soundTitle: p.kinds[k]?.soundTitle }
+}
+
+/** how a notification of this kind should sound on this phone: iOS file name, or an Android channel id */
+const hash = (s: string) => {
+  let h = 0
+  for (let i = 0; i < s.length; i++) h = (Math.imul(31, h) + s.charCodeAt(i)) | 0
+  return (h >>> 0).toString(36)
+}
+export async function soundFor(kind: NotifKind, p?: NotifPrefs) {
+  const prefs = p ?? notifPrefs(Object.fromEntries((await db.settings.toArray()).map((s) => [s.key, s.value])))
+  const k = kindPref(prefs, kind)
+  const sound = k.sound || 'default'
+  if (platform() === 'ios') {
+    const file = sound === 'silent' ? 'mn_silent.wav' : sound.startsWith('mn_') ? `${sound}.wav` : undefined
+    return { sound: file, channelId: undefined as string | undefined }
+  }
+  if (platform() === 'android') {
+    const src = sound.startsWith('sys:') ? sound.slice(4) : sound
+    // Android fixes a channel's sound when it is created → one channel per (importance, sound)
+    const id = `mn_${k.ts ? 'p' : 'g'}_${hash(src)}`
+    const { createSoundChannel } = await import('./nativeCapture')
+    await createSoundChannel({ id, name: `${k.ts ? 'Important' : 'Reminders'} · ${toneName(sound, k.soundTitle)}`, sound: src, high: k.ts })
+    return { sound: undefined as string | undefined, channelId: id }
+  }
+  return { sound: undefined as string | undefined, channelId: undefined as string | undefined }
+}
+
+/** plays a tone inside the app (settings preview, and on the website when a reminder fires) */
+export async function playTone(sound: string) {
+  if (!sound || sound === 'silent' || sound === 'default') {
+    if (sound === 'default' && platform() === 'android') (await import('./nativeCapture')).previewPhoneTone()
+    return
+  }
+  if (sound.startsWith('sys:')) return (await import('./nativeCapture')).previewPhoneTone(sound.slice(4))
+  try {
+    const a = new Audio(`/tones/${sound}.wav`)
+    a.volume = 0.8
+    await a.play()
+  } catch {
+    /* autoplay blocked */
+  }
 }
 
 const mins = (hhmm: string) => {
@@ -92,11 +169,13 @@ export async function send(kind: NotifKind, title: string, body: string, opts: {
   try {
     if (isNative()) {
       const LN = await ln()
+      const snd = await soundFor(kind, p)
       await LN.schedule({
-        notifications: [{ id: Math.floor(Date.now() % 2147483) + 9_000_000, title, body, interruptionLevel: level(k.ts), channelId: k.ts ? 'priority' : 'general', extra: { kind } }],
+        notifications: [{ id: Math.floor(Date.now() % 2147483) + 9_000_000, title, body, interruptionLevel: level(k.ts), channelId: snd.channelId ?? (k.ts ? 'priority' : 'general'), sound: snd.sound, extra: { kind } }],
       })
       return true
     }
+    playTone(k.sound)
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false
     const reg = await navigator.serviceWorker?.getRegistration()
     if (reg) await reg.showNotification(title, { body, icon: '/icon-192.png', badge: '/icon-192.png', tag: kind })
@@ -183,7 +262,7 @@ export async function scheduleAll(d: AppData) {
   if (!isNative()) return
   const p = notifPrefs(d.settings)
   const list = plan(d, p)
-  const key = JSON.stringify(list.map((x) => [x.at.getTime(), x.title, x.repeat, kindPref(p, x.kind).ts]))
+  const key = JSON.stringify(list.map((x) => [x.at.getTime(), x.title, x.repeat, kindPref(p, x.kind).ts, kindPref(p, x.kind).sound]))
   if (key === lastKey) return
   lastKey = key
   const LN = await ln()
@@ -191,15 +270,19 @@ export async function scheduleAll(d: AppData) {
   const mine = pending.notifications.filter((x) => x.id >= BASE && x.id < BASE + 1000).map((x) => ({ id: x.id }))
   if (mine.length) await LN.cancel({ notifications: mine }).catch(() => {})
   if (!list.length) return
+  const sounds = new Map<NotifKind, Awaited<ReturnType<typeof soundFor>>>()
+  for (const x of list) if (!sounds.has(x.kind)) sounds.set(x.kind, await soundFor(x.kind, p))
   await LN.schedule({
     notifications: list.map((x) => {
       const ts = kindPref(p, x.kind).ts
+      const snd = sounds.get(x.kind)!
       return {
         id: x.id,
         title: x.title,
         body: x.body,
         interruptionLevel: level(ts),
-        channelId: ts ? 'priority' : 'general',
+        channelId: snd.channelId ?? (ts ? 'priority' : 'general'),
+        sound: snd.sound,
         extra: { kind: x.kind },
         schedule: x.repeat ? { on: { hour: x.repeat.hour, minute: x.repeat.minute, ...(x.repeat.weekday ? { weekday: x.repeat.weekday } : {}) } } : { at: x.at },
       }
@@ -211,7 +294,8 @@ export async function scheduleAll(d: AppData) {
 export async function waterLevel() {
   const p = notifPrefs(Object.fromEntries((await db.settings.toArray()).map((s) => [s.key, s.value])))
   const k = kindPref(p, 'water')
-  return { on: k.on, ts: k.ts, level: level(k.ts), channelId: k.ts ? 'priority' : 'general' }
+  const snd = await soundFor('water', p)
+  return { on: k.on, ts: k.ts, level: level(k.ts), channelId: snd.channelId ?? (k.ts ? 'priority' : 'general'), sound: snd.sound }
 }
 
 export const testNotify = (ts: boolean) => send(ts ? 'bills' : 'daily', ts ? '⏰ Time Sensitive test' : '🔔 Mony Note test', ts ? 'Important alerts look like this — even in Focus.' : 'Regular reminders look like this.', { force: true })

@@ -5205,3 +5205,15 @@ button.summary-card {
   color: #fff;
   background: linear-gradient(135deg, #ff9f0a, #ff6b35);
 }
+
+/* notification sounds */
+.ns-snd { margin-left: 6px; }
+.tone-e { font-size: 22px; width: 34px; text-align: center; }
+.tone-row.sel .title { color: var(--accent); font-weight: 700; }
+.tone-play {
+  width: 34px; height: 34px; border-radius: 50%; border: 0;
+  background: var(--card-2); color: var(--accent); font-size: 13px; cursor: pointer;
+  transition: transform .15s;
+}
+.tone-play:active { transform: scale(.88); }
+.tone-check { color: var(--accent); font-weight: 800; margin-left: 8px; }
