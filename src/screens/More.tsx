@@ -1,3 +1,4 @@
+import { siteUrl } from '../lib/ledger'
 import { openWater } from '../components/Water'
 import { motion } from 'framer-motion'
 import { Reveal, Row, Screen } from '../components/ui'
@@ -9,7 +10,7 @@ export function More({ d }: { d: AppData }) {
   const profile = (d.settings.profile as Profile) ?? {}
   const session = d.settings.session as Session | undefined
   const share = async () => {
-    const data = { title: 'Mony Note', text: 'Track every coin — Mony Note', url: location.origin }
+    const data = { title: 'Mony Note', text: 'Track every coin — Mony Note', url: siteUrl() }
     if (navigator.share) await navigator.share(data).catch(() => {})
     else {
       await navigator.clipboard.writeText(data.url)

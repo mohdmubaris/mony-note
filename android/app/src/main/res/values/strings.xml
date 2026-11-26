@@ -6,4 +6,5 @@
     <string name="custom_url_scheme">com.monynote.app</string>
     <string name="widget_safe_desc">Safe to spend today</string>
     <string name="widget_summary_desc">Safe to spend, balance and this month</string>
+    <string name="widget_water_desc">Water today, with a one-tap +250 ml</string>
 </resources>

@@ -43,6 +43,11 @@ public class MonyCapturePlugin extends Plugin {
         if (id >= 0 || a != null) notifyListeners("captured", new JSObject());
     }
 
+    /** water was added on the widget → tell the app if it is running */
+    public static void emitWater(Context c) {
+        emit(c);
+    }
+
     /** something new was captured or chosen → tell the app if it is running */
     static void emit(Context c) {
         MonyCapturePlugin p = live.get();
@@ -112,6 +117,11 @@ public class MonyCapturePlugin extends Plugin {
         }
         r.put("open", openId);
         r.put("action", action);
+        try {
+            r.put("water", new JSArray(com.monynote.app.widget.MonyWidgets.pendingWater(getContext(), true).toString()));
+        } catch (Exception e) {
+            r.put("water", new JSArray());
+        }
         openId = -1;
         action = null;
         call.resolve(r);

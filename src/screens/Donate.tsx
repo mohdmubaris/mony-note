@@ -1,3 +1,4 @@
+import { siteUrl } from '../lib/ledger'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../components/Icon'
@@ -55,7 +56,7 @@ export function DonateScreen() {
     toast('Pro unlocked for life. Thank you! 👑', '❤️')
   }
   const share = async () => {
-    const data = { title: 'Mony Note', text: 'A free, private money tracker I use every day', url: location.protocol.startsWith('http') ? location.origin : 'https://mony-note.web.app' }
+    const data = { title: 'Mony Note', text: 'A free, private money tracker I use every day', url: siteUrl() }
     if (navigator.share) await navigator.share(data).catch(() => {})
     else {
       await navigator.clipboard.writeText(data.url)

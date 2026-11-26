@@ -9,7 +9,7 @@ export const DEFAULT_WATER: WaterSettings = {
   goal: 2000,
   unit: 'ml',
   sizes: [250, 500, 350],
-  show: true,
+  show: false,
   activity: 'normal',
   hot: false,
   reminders: { on: false, start: '08:00', end: '22:00', every: 120, smart: true },

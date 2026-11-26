@@ -1,0 +1,7 @@
+# The Firebase *web* config is public by design (served on mony-note.web.app); allow only that file.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "public Firebase web config"
+paths = ['''^\.env\.production$''']

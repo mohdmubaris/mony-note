@@ -9,6 +9,7 @@ import { safeUrl } from '../lib/donate'
 import { getCurrency, num } from '../lib/format'
 import { POPULAR_CURRENCIES, toBaseSync } from '../lib/fx'
 import { PieChart } from '../components/PieChart'
+import { CalculatorCards } from '../components/Calculators'
 import { useUI, type AppData } from '../store'
 import type { Investment, InvestmentKind } from '../types'
 
@@ -139,6 +140,9 @@ export function InvestmentsScreen({ d: _d }: { d: AppData }) {
           </div>
         </>
       )}
+
+      <div className="section-title sm">Calculators</div>
+      <CalculatorCards />
 
       <div className="section-title sm">Ideas & suggestions</div>
       {tips.length === 0 ? (

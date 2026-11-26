@@ -39,8 +39,17 @@ public class MonyWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// monynote://add from the widget
     static func handle(_ url: URL) {
-        guard url.scheme == "monynote", url.host == "add" else { return }
-        pendingAction = "add"
+        guard url.scheme == "monynote" else { return }
+        switch url.host {
+        case "add":
+            pendingAction = "add"
+        case "water":
+            // monynote://water?ml=250 → log water;  monynote://water → open the water tracker
+            let ml = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "ml" })?.value.flatMap { Int($0) }
+            if let ml = ml, ml > 0, ml <= 5000 { pendingAction = "water:\(ml)" } else { pendingAction = "water" }
+        default:
+            return
+        }
         NotificationCenter.default.post(name: actionNote, object: nil)
     }
 }

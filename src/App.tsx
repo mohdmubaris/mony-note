@@ -26,8 +26,9 @@ import { primeRates } from './lib/fx'
 import { autoSaveTick } from './lib/icloud'
 import { canNativeCapture, captureStatus, drainCaptured, onCaptured, pushCaptureConfig, pushWidgetData, setSecureScreen } from './lib/nativeCapture'
 import { CaptureTutorial } from './components/CaptureTutorial'
-import { WaterSheet } from './components/Water'
-import { dueWebReminder, listenWaterActions, scheduleWaterReminders, waterSettings } from './lib/water'
+import { WaterIntro, WaterSheet } from './components/Water'
+import { drink, dueWebReminder, fmtWater, listenWaterActions, scheduleWaterReminders, waterSettings } from './lib/water'
+import { dayKey, todayISO } from './lib/format'
 import { DonatePrompt, DonateScreen } from './screens/Donate'
 import { WidgetsScreen } from './screens/Widgets'
 import { homeSummary, widgetSnapshot } from './lib/widgets'
@@ -120,7 +121,7 @@ function Root() {
     await setSetting('session', { mode: 'account', uid: u.uid, provider: u.provider } satisfies Session)
   }
 
-  const phase = !splashDone || !ready || !d ? 'splash' : !d.settings.onboarded ? 'onboard' : !d.settings.permsDone ? 'perms' : !session ? 'auth' : 'app'
+  const phase = !splashDone || !ready || !d ? 'splash' : !d.settings.onboarded ? 'onboard' : !d.settings.permsDone ? 'perms' : !d.settings.waterAsked ? 'water' : !session ? 'auth' : 'app'
 
   return (
     <MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>
@@ -136,6 +137,7 @@ function Root() {
           {phase === 'splash' && <Splash key="splash" />}
           {phase === 'onboard' && <Onboarding key="onboard" onDone={() => setSetting('onboarded', true)} />}
           {phase === 'perms' && d && <Permissions key="perms" currency={(d.settings.currency as string) || 'USD'} hasData={d.txs.length > 0} onDone={() => setSetting('permsDone', true)} />}
+          {phase === 'water' && <WaterIntro key="water" onDone={() => setSetting('waterAsked', true)} />}
           {phase === 'auth' && <AuthScreen key="auth" onAuthed={onAuthed} onGuest={() => setSetting('session', { mode: 'guest' } satisfies Session)} />}
           {phase === 'app' && d && (
             <motion.div key="app" style={{ height: '100%' }} initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}>
@@ -256,6 +258,8 @@ function Shell({ d }: { d: AppData }) {
       try {
         const r = await drainCaptured()
         if (r.action === 'add') openTx()
+        if (r.action === 'water') window.dispatchEvent(new Event('mony-water'))
+        if (r.water) toast(`+${r.water} ml water from your widget`, '💧')
         if (r.open) {
           const it = r.open
           openTx({ inboxId: it.id, type: it.parsed.type ?? 'expense', amount: it.parsed.amount, note: it.parsed.merchant, merchant: it.parsed.merchant, date: new Date(it.receivedAt - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16), source: it.source === 'paste' ? 'share' : it.source })
@@ -283,7 +287,18 @@ function Shell({ d }: { d: AppData }) {
   }, [])
   // iPhone widget "+" → new transaction
   useEffect(() => {
-    const check = () => takeIosAction().then((a) => a === 'add' && openTx())
+    const check = () =>
+      takeIosAction().then(async (a) => {
+        if (a === 'add') openTx()
+        else if (a === 'water') window.dispatchEvent(new Event('mony-water'))
+        else if (a?.startsWith('water:')) {
+          const ml = Number(a.slice(6))
+          if (ml > 0 && ml <= 5000) {
+            await drink(ml)
+            toast(`+${ml} ml water logged`, '💧')
+          }
+        }
+      })
     check()
     const off = onIosAction(check)
     const vis = () => document.visibilityState === 'visible' && check()
@@ -407,6 +422,12 @@ function Shell({ d }: { d: AppData }) {
     return () => (clearTimeout(first), clearInterval(hourly))
   }, [])
 
+  // today's water (for the home-screen widgets)
+  const waterToday = useLiveQuery(() => {
+    const s = new Date()
+    s.setHours(0, 0, 0, 0)
+    return db.water.where('at').aboveOrEqual(s.getTime()).toArray()
+  }, [])
   // widget snapshot for native home-screen widgets (iOS/Android/desktop read this JSON)
   useEffect(() => {
     const t = setTimeout(() => {
@@ -414,8 +435,13 @@ function Shell({ d }: { d: AppData }) {
         const snap = JSON.stringify(widgetSnapshot(d.widgets, d))
         localStorage.setItem('widget-snapshot', snap)
         ;(window as unknown as { MonyWidgets?: { update: (s: string) => void } }).MonyWidgets?.update(snap)
-        // phone home-screen widgets (Android + iPhone)
-        const home = JSON.stringify(homeSummary(d, !!d.settings.widgetHide))
+        // phone home-screen widgets (Android + iPhone), with today's water
+        const ws = waterSettings(d.settings)
+        const ml = (waterToday ?? []).reduce((s, x) => s + x.ml, 0)
+        const home = JSON.stringify({
+          ...homeSummary(d, !!d.settings.widgetHide),
+          water: ws.show ? { ml, goal: ws.goal, unit: ws.unit, quick: ws.sizes[0] ?? 250, day: dayKey(todayISO()), text: `${fmtWater(ml, ws.unit)} / ${fmtWater(ws.goal, ws.unit)}`, pct: Math.min(1, ml / ws.goal) } : null,
+        })
         pushWidgetData(home)
         pushIosWidget(home)
       } catch {
@@ -423,7 +449,7 @@ function Shell({ d }: { d: AppData }) {
       }
     }, 800)
     return () => clearTimeout(t)
-  }, [d])
+  }, [d, waterToday])
 
   // daily reminder (while the app is open/installed)
   useEffect(() => {

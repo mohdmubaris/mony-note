@@ -6,7 +6,11 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.widget.RemoteViews;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 import com.monynote.app.MainActivity;
 import com.monynote.app.R;
 import org.json.JSONArray;
@@ -37,7 +41,7 @@ public final class MonyWidgets {
 
     public static void refreshAll(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
-        for (Class<?> k : new Class<?>[] {SafeWidget.class, SummaryWidget.class}) {
+        for (Class<?> k : new Class<?>[] {SafeWidget.class, SummaryWidget.class, WaterWidget.class}) {
             int[] ids = m.getAppWidgetIds(new ComponentName(c, k));
             if (ids.length == 0) continue;
             Intent i = new Intent(c, k).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids);
@@ -72,6 +76,89 @@ public final class MonyWidgets {
         v.setTextColor(R.id.w_safe_value, toneColor(safe.optString("tone")));
         v.setTextViewText(R.id.w_safe_sub, safe.optString("sub"));
         v.setProgressBar(R.id.w_safe_bar, 100, (int) Math.round(safe.optDouble("progress", 0) * 100), false);
+    }
+
+    // ───────── 💧 water ─────────
+    public static final String ACTION_WATER = "com.monynote.app.widget.WATER_ADD";
+    private static String today() {
+        return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+    }
+
+    /** water added from the widget, waiting for the app to save it */
+    public static synchronized JSONArray pendingWater(Context c, boolean clear) {
+        SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        JSONArray a;
+        try {
+            a = new JSONArray(p.getString("water_pending", "[]"));
+        } catch (Exception e) {
+            a = new JSONArray();
+        }
+        if (clear) p.edit().putString("water_pending", "[]").apply();
+        return a;
+    }
+
+    static synchronized void addWater(Context c, int ml) {
+        JSONArray a = pendingWater(c, false);
+        try {
+            JSONObject x = new JSONObject();
+            x.put("ml", ml);
+            x.put("at", System.currentTimeMillis());
+            a.put(x);
+        } catch (Exception ignored) {}
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("water_pending", a.toString()).apply();
+        refreshAll(c);
+    }
+
+    /** Water: today's total (+ anything added on the widget not yet seen by the app) and "+250 ml" */
+    public static class WaterWidget extends AppWidgetProvider {
+        @Override
+        public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+            JSONObject w = data(c).optJSONObject("water");
+            for (int id : ids) {
+                RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_water);
+                v.setOnClickPendingIntent(R.id.w_root, open(c, "water", 701));
+                if (w == null) {
+                    v.setTextViewText(R.id.w_water_value, "Turn on in app");
+                    v.setProgressBar(R.id.w_water_bar, 100, 0, false);
+                    v.setTextViewText(R.id.w_water_add, "Open Mony Note");
+                    v.setOnClickPendingIntent(R.id.w_water_add, open(c, "water", 702));
+                    m.updateAppWidget(id, v);
+                    continue;
+                }
+                int ml = today().equals(w.optString("day")) ? w.optInt("ml") : 0;
+                JSONArray pend = pendingWater(c, false);
+                String day = today();
+                for (int i = 0; i < pend.length(); i++) {
+                    JSONObject x = pend.optJSONObject(i);
+                    if (x != null && day.equals(new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(x.optLong("at"))))) ml += x.optInt("ml");
+                }
+                int goal = Math.max(1, w.optInt("goal", 2000));
+                boolean oz = "oz".equals(w.optString("unit"));
+                String amount = oz ? Math.round(ml / 29.5735) + " / " + Math.round(goal / 29.5735) + " oz" : fmt(ml) + " / " + fmt(goal);
+                v.setTextViewText(R.id.w_water_value, (ml >= goal ? "✅ " : "") + amount);
+                v.setProgressBar(R.id.w_water_bar, 100, Math.min(100, ml * 100 / goal), false);
+                int quick = w.optInt("quick", 250);
+                v.setTextViewText(R.id.w_water_add, "+ " + (oz ? Math.round(quick / 29.5735) + " oz" : quick + " ml"));
+                Intent add = new Intent(c, WaterAddReceiver.class).setAction(ACTION_WATER).putExtra("ml", quick);
+                v.setOnClickPendingIntent(R.id.w_water_add, PendingIntent.getBroadcast(c, 703, add, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+                m.updateAppWidget(id, v);
+            }
+        }
+
+        static String fmt(int ml) {
+            return ml >= 1000 ? (Math.round(ml / 10.0) / 100.0 + " L").replace(".0 L", " L") : ml + " ml";
+        }
+    }
+
+    /** the widget's "+250 ml" — saved right away on the phone; the app picks it up next time it opens */
+    public static class WaterAddReceiver extends android.content.BroadcastReceiver {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            if (!ACTION_WATER.equals(i.getAction())) return;
+            int ml = i.getIntExtra("ml", 250);
+            if (ml > 0 && ml <= 5000) addWater(c, ml);
+            com.monynote.app.capture.MonyCapturePlugin.emitWater(c);
+        }
     }
 
     /** Small: safe to spend today */

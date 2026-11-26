@@ -27,7 +27,10 @@ export function AuthScreen({ onAuthed, onGuest }: { onAuthed: (u: AppUser, remem
   useEffect(() => {
     publicConfig().then((c) => setMethods(c.auth ?? null))
   }, [])
-  const show = (p: 'email' | 'google' | 'apple' | 'facebook') => !methods || methods[p] !== false
+  // inside the iPhone / Android apps, web pop-up sign-in (Google, Apple, Facebook) is blocked by the
+  // providers ("disallowed_useragent"), so the apps offer e-mail sign-in; the website shows all of them
+  const nativeApp = !!(window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
+  const show = (p: 'email' | 'google' | 'apple' | 'facebook') => (p === 'email' || (authConfigured && !nativeApp)) && (!methods || methods[p] !== false)
   const anySocial = show('apple') || show('google') || show('facebook')
 
   const fail = (e: unknown) => {

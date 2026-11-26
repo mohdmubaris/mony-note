@@ -33,55 +33,97 @@ function Glass({ pct, size = 56 }: { pct: number; size?: number }) {
   )
 }
 
-/** Tracking page card: today's water, a tip, and one-tap "+ glass" */
-export function WaterCard({ d }: { d: AppData }) {
-  const { toast } = useUI()
+/** Header button next to the 👁 eye: a water drop that fills up through the day */
+export function WaterButton({ d }: { d: AppData }) {
   const logs = useWater()
   const w = waterSettings(d.settings)
-  const today = todayLogs(logs)
-  const drunk = total(today)
-  const tip = waterTip(w, logs)
-  const [splash, setSplash] = useState(0)
   if (!w.show) return null
-  const add = async (ml: number) => {
-    const before = drunk
-    await drink(ml)
-    setSplash((x) => x + 1)
-    if ('vibrate' in navigator) navigator.vibrate?.(12)
-    if (before < w.goal && before + ml >= w.goal) toast('Daily water goal reached! 🎉', '💧')
+  const pct = Math.min(1, total(todayLogs(logs)) / w.goal)
+  const R = 15
+  const C = 2 * Math.PI * R
+  return (
+    <motion.button whileTap={{ scale: 0.88 }} className="icon-btn water-btn" onClick={openWater} aria-label={`Water: ${Math.round(pct * 100)}% of today's goal`} title="Water tracker">
+      <svg viewBox="0 0 36 36" className="water-ring" aria-hidden="true">
+        <circle cx="18" cy="18" r={R} className="track" />
+        <motion.circle cx="18" cy="18" r={R} strokeDasharray={C} initial={{ strokeDashoffset: C }} animate={{ strokeDashoffset: C * (1 - pct) }} transition={{ type: 'spring', stiffness: 70, damping: 16 }} />
+      </svg>
+      <span className="water-drop">{pct >= 1 ? '✅' : '💧'}</span>
+    </motion.button>
+  )
+}
+
+/** Slim "water consumed" bar on Tracking (tap → water tracker) */
+export function WaterBar({ d }: { d: AppData }) {
+  const logs = useWater()
+  const w = waterSettings(d.settings)
+  if (!w.show) return null
+  const drunk = total(todayLogs(logs))
+  const pct = Math.min(1, drunk / w.goal)
+  return (
+    <motion.button type="button" className="wbar" onClick={openWater} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} aria-label="Open water tracker">
+      <span className="wbar-ico">💧</span>
+      <span className="wbar-track">
+        <motion.i initial={{ width: 0 }} animate={{ width: `${pct * 100}%` }} transition={{ type: 'spring', stiffness: 80, damping: 18 }} />
+      </span>
+      <span className="wbar-txt">
+        {fmtWater(drunk, w.unit)} / {fmtWater(w.goal, w.unit)}
+      </span>
+    </motion.button>
+  )
+}
+
+/** Shown once, after the intro: "Track water too?" — a goal in one tap, reminders optional */
+export function WaterIntro({ onDone }: { onDone: () => void }) {
+  const [weight, setWeight] = useState('')
+  const [remind, setRemind] = useState(true)
+  const goal = suggestGoal(Number(weight) || undefined, 'normal', false)
+  const finish = async (yes: boolean) => {
+    if (yes) {
+      if (remind) await askNotifications().catch(() => 'denied')
+      await saveWater({ show: true, goal, weight: Number(weight) || undefined, reminders: { ...waterSettings({}).reminders, on: remind } })
+      await scheduleWaterReminders(waterSettings({ water: { show: true, goal, reminders: { ...waterSettings({}).reminders, on: remind } } }))
+    } else await saveWater({ show: false })
+    onDone()
   }
   return (
-    <motion.div className="card glassy wcard" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} onClick={openWater} role="button" tabIndex={0} aria-label="Water tracker">
-      <Glass pct={drunk / w.goal} />
-      <div className="wcard-main">
-        <div className="wcard-top">
-          <b>Water</b>
-          <span className="muted">
-            {fmtWater(drunk, w.unit)} / {fmtWater(w.goal, w.unit)}
-          </span>
-        </div>
-        <div className="wcard-bar">
-          <motion.i initial={{ width: 0 }} animate={{ width: `${Math.min(100, (drunk / w.goal) * 100)}%` }} transition={{ type: 'spring', stiffness: 90, damping: 18 }} />
-        </div>
-        <div className="wcard-tip">
-          {tip.icon} {tip.text}
-        </div>
-      </div>
-      <div className="wcard-add" onClick={(e) => e.stopPropagation()}>
-        {w.sizes.slice(0, 2).map((ml) => (
-          <motion.button key={ml} whileTap={{ scale: 0.85 }} className="wcard-btn" onClick={() => add(ml)} aria-label={`Add ${fmtWater(ml, w.unit)}`}>
-            +{fmtWater(ml, w.unit, true)}
-            <small>{w.unit === 'oz' ? 'oz' : 'ml'}</small>
-          </motion.button>
+    <motion.div className="wintro" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 0.98 }} transition={{ duration: 0.35 }}>
+      <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.1, type: 'spring', stiffness: 160, damping: 18 }} className="wintro-glass">
+        <Glass pct={0.62} size={110} />
+        {[0, 1, 2].map((i) => (
+          <motion.span key={i} className="wdrop" style={{ left: `${30 + i * 20}%` }} animate={{ y: [-50, 30], opacity: [0, 1, 0] }} transition={{ duration: 1.6, repeat: Infinity, delay: i * 0.5, ease: 'easeIn' }}>
+            💧
+          </motion.span>
         ))}
-        <AnimatePresence>
-          {splash > 0 && (
-            <motion.span key={splash} className="wsplash" initial={{ opacity: 1, y: 0, scale: 0.6 }} animate={{ opacity: 0, y: -40, scale: 1.4 }} exit={{ opacity: 0 }} transition={{ duration: 0.8 }}>
-              💧
-            </motion.span>
-          )}
-        </AnimatePresence>
-      </div>
+      </motion.div>
+      <motion.h1 initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.2 }}>
+        Track water too?
+      </motion.h1>
+      <motion.p initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.3 }} className="muted">
+        A 💧 button next to 👁 and a small bar on Tracking. Log a glass in one tap, with gentle reminders.
+      </motion.p>
+      <motion.div className="wintro-card" initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.4 }}>
+        <div className="field" style={{ marginBottom: 10 }}>
+          <label>Your weight (optional) — for a personal goal</label>
+          <input className="input num" inputMode="decimal" placeholder="kg, e.g. 70" value={weight} onChange={(e) => setWeight(e.target.value.replace(/[^0-9.]/g, ''))} />
+        </div>
+        <div className="wintro-goal">
+          Daily goal <b>{fmtWater(goal, 'ml')}</b>
+        </div>
+        <div className="row" style={{ padding: '6px 0 0' }}>
+          <div className="main">
+            <div className="title">Remind me to drink</div>
+            <div className="sub">Every 2 h, 8 am – 10 pm (change any time)</div>
+          </div>
+          <Toggle on={remind} onChange={setRemind} />
+        </div>
+      </motion.div>
+      <motion.button whileTap={{ scale: 0.97 }} className="btn primary block" style={{ height: 56 }} onClick={() => finish(true)} initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.5 }}>
+        💧 Yes, track water
+      </motion.button>
+      <button className="btn block mt" onClick={() => finish(false)}>
+        No thanks
+      </button>
+      <p className="note center">You can turn it on later in More → Water tracker.</p>
     </motion.div>
   )
 }

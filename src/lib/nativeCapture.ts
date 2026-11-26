@@ -30,7 +30,7 @@ interface MonyCapture {
   openAppInfo(): Promise<void>
   setSecure(o: { on: boolean }): Promise<void>
   setConfig(c: object): Promise<void>
-  drain(): Promise<{ items: NativeItem[]; open: number; action?: string | null }>
+  drain(): Promise<{ items: NativeItem[]; open: number; action?: string | null; water?: { ml: number; at: number }[] }>
   setWidget(o: { json: string }): Promise<void>
   test(o: { currency: string; amount: number }): Promise<void>
   addListener(e: 'captured', cb: () => void): Promise<{ remove: () => void }>
@@ -84,9 +84,16 @@ export async function pushCaptureConfig(d: AppData) {
  * Returns how many were recorded (category chosen on the pop-up), how many wait in the Inbox,
  * and the Inbox item to open if the user tapped the pop-up.
  */
-export async function drainCaptured(): Promise<{ saved: number; waiting: number; open?: InboxItem; action?: string | null }> {
-  if (!canNativeCapture()) return { saved: 0, waiting: 0 }
-  const { items, open, action } = await MC.drain()
+export async function drainCaptured(): Promise<{ saved: number; waiting: number; open?: InboxItem; action?: string | null; water: number }> {
+  if (!canNativeCapture()) return { saved: 0, waiting: 0, water: 0 }
+  const { items, open, action, water = [] } = await MC.drain()
+  // water added with the home-screen widget's "+" button
+  let waterMl = 0
+  for (const w of water) {
+    if (!(w.ml > 0 && w.ml <= 5000)) continue
+    await db.water.add({ ml: Math.round(w.ml), at: Math.min(Date.now(), Number(w.at) || Date.now()) })
+    waterMl += w.ml
+  }
   const map: Record<string, number> = JSON.parse(localStorage.getItem('cap-map') || '{}')
   let saved = 0
   let waiting = 0
@@ -122,7 +129,7 @@ export async function drainCaptured(): Promise<{ saved: number; waiting: number;
   for (const k of ids.slice(300)) delete map[k]
   localStorage.setItem('cap-map', JSON.stringify(map))
   const openRow = open > 0 && map[open] != null ? await db.inbox.get(map[open]) : undefined
-  return { saved, waiting, open: openRow?.status === 'pending' ? openRow : undefined, action }
+  return { saved, waiting, open: openRow?.status === 'pending' ? openRow : undefined, action, water: waterMl }
 }
 
 /** Android home-screen widgets: send the latest summary */

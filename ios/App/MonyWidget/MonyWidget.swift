@@ -18,6 +18,13 @@ struct Summary: Decodable {
         let value: String
         let share: Double
     }
+    struct Water: Decodable {
+        let text: String
+        let pct: Double
+        let quick: Int
+        let unit: String
+    }
+    let water: Water?
     let safe: Safe
     let balance: String
     let today: String
@@ -25,6 +32,7 @@ struct Summary: Decodable {
     let top: [Top]
 
     static let sample = Summary(
+        water: Water(text: "1.25 L / 2 L", pct: 0.62, quick: 250, unit: "ml"),
         safe: Safe(value: "AED 120", sub: "of AED 150/day · 12d left", tone: "good", progress: 0.8),
         balance: "AED 2,483", today: "AED 30", month: "AED 1,240",
         top: [Top(emoji: "🛒", name: "Groceries", value: "AED 540", share: 0.44), Top(emoji: "🍟", name: "Eating Out", value: "AED 310", share: 0.25), Top(emoji: "🚌", name: "Transport", value: "AED 120", share: 0.1)]
@@ -191,6 +199,47 @@ struct SummaryView: View {
     }
 }
 
+// ───────── 💧 Water ─────────
+struct WaterView: View {
+    let e: Entry
+    var body: some View {
+        if let w = e.s?.water {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("💧 Water today").font(.caption).foregroundColor(dim)
+                Text(w.text).font(.system(size: 18, weight: .bold, design: .rounded)).foregroundColor(Color(red: 0.35, green: 0.78, blue: 0.98)).minimumScaleFactor(0.6).lineLimit(1)
+                Bar(value: w.pct, color: Color(red: 0.04, green: 0.52, blue: 1))
+                Spacer(minLength: 2)
+                Link(destination: URL(string: "monynote://water?ml=\(w.quick)")!) {
+                    Text(w.unit == "oz" ? "+ \(Int((Double(w.quick) / 29.5735).rounded())) oz" : "+ \(w.quick) ml")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                        .background(Capsule().fill(Color(red: 0.04, green: 0.52, blue: 1)))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("💧 Water").font(.caption).foregroundColor(dim)
+                Spacer()
+                Text("Turn on water tracking in Mony Note").font(.footnote).foregroundColor(.white)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+struct WaterWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "MonyWater", provider: Provider()) { e in
+            WaterView(e: e).widgetBackground().widgetURL(URL(string: "monynote://water"))
+        }
+        .configurationDisplayName("Water")
+        .description("Today's water, with a quick + button.")
+        .supportedFamilies([.systemSmall])
+    }
+}
+
 // ───────── the widgets ─────────
 struct SafeWidget: Widget {
     var families: [WidgetFamily] {
@@ -223,5 +272,6 @@ struct MonyWidgets: WidgetBundle {
     var body: some Widget {
         SafeWidget()
         SummaryWidget()
+        WaterWidget()
     }
 }

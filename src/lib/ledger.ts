@@ -130,6 +130,8 @@ const b64url = (u: Uint8Array) => {
 }
 const unb64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
 
+/** inside the phone / Windows apps the page runs on "localhost" — shared links always use the real website */
+export const siteUrl = () => (location.protocol.startsWith('http') && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? location.origin : PUBLIC_SITE)
 export const PUBLIC_SITE = (import.meta.env.VITE_PUBLIC_URL as string | undefined)?.replace(/\/$/, '') || 'https://mony-note.web.app'
 
 export async function statementLink(s: PersonSummary, debts: Debt[], myName: string) {

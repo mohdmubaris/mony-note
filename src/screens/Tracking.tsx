@@ -1,5 +1,5 @@
 import { TypeSheet, type CardKind } from '../components/TypeSheet'
-import { WaterCard } from '../components/Water'
+import { WaterBar, WaterButton } from '../components/Water'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../components/Icon'
@@ -84,7 +84,6 @@ export function Tracking({ d }: { d: AppData }) {
     { label: 'Balance', v: t.balance, emoji: '👛', c: 'var(--blue)', kind: 'balance' },
     { label: 'Income', v: t.income, emoji: '💰', c: 'var(--green)', kind: 'income' },
     { label: 'Investments', v: invested, emoji: '📈', c: 'var(--purple)', kind: 'investments' },
-    { label: 'Deposits', v: t.deposit, emoji: '📥', c: 'var(--teal)', kind: 'deposit' },
     { label: 'Withdrawals', v: t.withdrawal, emoji: '🏧', c: 'var(--orange)', kind: 'withdrawal' },
     { label: 'Savings', v: t.saving, emoji: '🐷', c: 'var(--purple)', kind: 'saving' },
   ]
@@ -98,6 +97,7 @@ export function Tracking({ d }: { d: AppData }) {
       left={<AccountPill d={d} />}
       right={
         <>
+          <WaterButton d={d} />
           <PrivacyButton />
           <BellButton />
           <motion.button whileTap={{ scale: 0.88 }} className={`icon-btn${month != null ? ' accent' : ''}`} onClick={() => setCalOpen(true)} aria-label="Filter by month">
@@ -139,7 +139,7 @@ export function Tracking({ d }: { d: AppData }) {
 
       {/* Summary cards – swipe on phone, grid on desktop */}
       <SummaryCards cards={cards} onOpen={openCard} />
-      <WaterCard d={d} />
+      <WaterBar d={d} />
       <TypeSheet d={d} kind={cardOpen} txs={filtered} period={month != null ? `${MONTHS[month]} ${year}` : String(year)} accountId={accId} onClose={() => setCardOpen(null)} />
 
       {d.inbox.length > 0 && (
