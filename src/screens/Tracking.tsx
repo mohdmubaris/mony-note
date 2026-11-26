@@ -1,3 +1,5 @@
+import { TypeSheet, type CardKind } from '../components/TypeSheet'
+import { WaterCard } from '../components/Water'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../components/Icon'
@@ -77,15 +79,18 @@ export function Tracking({ d }: { d: AppData }) {
 
   // investments: what my portfolio is worth now (More → Investments)
   const invested = useLiveQuery(async () => (await db.investments.toArray()).reduce((s, x) => s + toBaseSync(x.value || 0, x.currency, getCurrency()), 0), []) ?? 0
-  const cards = [
-    { label: 'Expenses', v: t.expense, emoji: '💸', c: 'var(--red)' },
-    { label: 'Balance', v: t.balance, emoji: '👛', c: 'var(--blue)' },
-    { label: 'Income', v: t.income, emoji: '💰', c: 'var(--green)' },
-    { label: 'Investments', v: invested, emoji: '📈', c: 'var(--purple)' },
-    { label: 'Deposits', v: t.deposit, emoji: '📥', c: 'var(--teal)' },
-    { label: 'Withdrawals', v: t.withdrawal, emoji: '🏧', c: 'var(--orange)' },
-    { label: 'Savings', v: t.saving, emoji: '🐷', c: 'var(--purple)' },
+  const cards: CardDef[] = [
+    { label: 'Expenses', v: t.expense, emoji: '💸', c: 'var(--red)', kind: 'expense' },
+    { label: 'Balance', v: t.balance, emoji: '👛', c: 'var(--blue)', kind: 'balance' },
+    { label: 'Income', v: t.income, emoji: '💰', c: 'var(--green)', kind: 'income' },
+    { label: 'Investments', v: invested, emoji: '📈', c: 'var(--purple)', kind: 'investments' },
+    { label: 'Deposits', v: t.deposit, emoji: '📥', c: 'var(--teal)', kind: 'deposit' },
+    { label: 'Withdrawals', v: t.withdrawal, emoji: '🏧', c: 'var(--orange)', kind: 'withdrawal' },
+    { label: 'Savings', v: t.saving, emoji: '🐷', c: 'var(--purple)', kind: 'saving' },
   ]
+  // tap a card: "Add …" + "History" (Investments opens the portfolio)
+  const [cardOpen, setCardOpen] = useState<CardKind | null>(null)
+  const openCard = (k: CardDef['kind']) => (k === 'investments' ? push('investments') : setCardOpen(k))
 
   return (
     <Screen
@@ -133,7 +138,9 @@ export function Tracking({ d }: { d: AppData }) {
       )}
 
       {/* Summary cards – swipe on phone, grid on desktop */}
-      <SummaryCards cards={cards} />
+      <SummaryCards cards={cards} onOpen={openCard} />
+      <WaterCard d={d} />
+      <TypeSheet d={d} kind={cardOpen} txs={filtered} period={month != null ? `${MONTHS[month]} ${year}` : String(year)} accountId={accId} onClose={() => setCardOpen(null)} />
 
       {d.inbox.length > 0 && (
         <motion.button
@@ -255,7 +262,15 @@ function Arrow({ up }: { up: boolean }) {
   )
 }
 
-export function SummaryCards({ cards }: { cards: { label: string; v: number; emoji: string; c: string }[] }) {
+export interface CardDef {
+  label: string
+  v: number
+  emoji: string
+  c: string
+  kind: CardKind | 'investments'
+}
+
+export function SummaryCards({ cards, onOpen }: { cards: CardDef[]; onOpen?: (k: CardDef['kind']) => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const [page, setPage] = useState(0)
   return (
@@ -270,22 +285,27 @@ export function SummaryCards({ cards }: { cards: { label: string; v: number; emo
         }}
       >
         {cards.map((c, i) => (
-          <motion.div
+          <motion.button
+            type="button"
             key={c.label}
             className="card glassy summary-card"
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.05, duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            whileTap={{ scale: 0.95 }}
+            onClick={() => onOpen?.(c.kind)}
+            aria-label={`${c.label}: add or see history`}
           >
-            <motion.div whileHover={{ scale: 1.15, rotate: -6 }} style={{ fontSize: 30, lineHeight: 1 }}>
+            <motion.div className="sc-emoji" whileHover={{ scale: 1.15, rotate: -6 }}>
               {c.emoji}
             </motion.div>
-            <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--text-2)', marginTop: 10 }}>{c.label}</div>
-            <div style={{ fontSize: 22, fontWeight: 750, marginTop: 4, color: c.label === 'Balance' ? (c.v < 0 ? 'var(--red)' : 'var(--text)') : 'var(--text)' }}>
+            <div className="sc-label">{c.label}</div>
+            <div className="sc-value" style={{ color: c.kind === 'balance' && c.v < 0 ? 'var(--red)' : 'var(--text)' }}>
               <Amount value={c.v} cur={false} />
             </div>
             <i style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, background: c.c, opacity: 0.8 }} />
-          </motion.div>
+            {onOpen && <span className="summary-plus" style={{ background: c.c }}>+</span>}
+          </motion.button>
         ))}
       </div>
       <div className="dots summary-dots">

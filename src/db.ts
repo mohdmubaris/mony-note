@@ -1,7 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie'
 import { currencyFromDevice } from './lib/locale'
 import { accountId, categoryId, installSyncHooks, migrateIds } from './lib/syncCore'
-import type { Account, Budget, Category, Debt, Goal, InboxItem, Investment, Notice, Person, Planned, Rule, Setting, Space, SpaceItem, Transaction, WidgetDef } from './types'
+import type { Account, Budget, Category, Debt, Goal, InboxItem, Investment, Notice, Person, Planned, Rule, Setting, Space, SpaceItem, Transaction, WaterLog, WidgetDef } from './types'
 
 export class MonyDB extends Dexie {
   accounts!: EntityTable<Account, 'id'>
@@ -20,6 +20,7 @@ export class MonyDB extends Dexie {
   spaceItems!: EntityTable<SpaceItem, 'key'>
   notices!: EntityTable<Notice, 'id'>
   investments!: EntityTable<Investment, 'id'>
+  water!: EntityTable<WaterLog, 'id'>
 
   constructor(name = 'mony-note') {
     super(name)
@@ -42,6 +43,8 @@ export class MonyDB extends Dexie {
     this.version(4).stores({ spaces: '&id', spaceItems: '&key, sid' })
     // v5: notification center + investments
     this.version(5).stores({ notices: '++id, &key, at, read', investments: '++id, kind' })
+    // v6: water tracker
+    this.version(6).stores({ water: '++id, at' })
     // ids, modified times and deletions for multi-device sync
     installSyncHooks(this)
   }
@@ -146,6 +149,56 @@ export async function mergeDuplicateCategories() {
   })
 }
 
+/**
+ * One-time clean-up: an early start-up bug could create the default accounts twice (same name, created
+ * milliseconds apart). Merges each twin into one; its transactions, budgets, plans and friend entries move over.
+ * Accounts a person created themselves (seconds or more apart) are never touched.
+ */
+export async function mergeTwinAccounts(d: MonyDB = db) {
+  if (await d.settings.get('accTwins1')) return 0
+  let merged = 0
+  await d.transaction('rw', [d.accounts, d.transactions, d.budgets, d.planned, d.debts, d.widgets, d.spaces, d.settings], async () => {
+    const all = (await d.accounts.toArray()).filter((a) => !a.archived)
+    const remap = new Map<number, number>()
+    const used = async (id: number) => (await d.transactions.where('accountId').equals(id).count()) + (await d.transactions.filter((x) => x.toAccountId === id).count())
+    const groups = new Map<string, typeof all>()
+    for (const a of all) {
+      const k = a.name.trim().toLowerCase() + '|' + a.kind
+      if (!groups.has(k)) groups.set(k, [])
+      groups.get(k)!.push(a)
+    }
+    for (const list of groups.values()) {
+      if (list.length < 2) continue
+      // keep the one in use (or the name-based id shared by all devices)
+      const scored = await Promise.all(list.map(async (a) => ({ a, n: await used(a.id!) })))
+      scored.sort((x, y) => y.n - x.n || Number(y.a.id! < 2e9) - Number(x.a.id! < 2e9))
+      const keep = scored[0].a
+      for (const { a } of scored.slice(1)) {
+        const twin = Math.abs(a.createdAt - keep.createdAt) < 5000 && !a.mask && (a.openingBalance || 0) === 0
+        if (twin) remap.set(a.id!, keep.id!)
+      }
+    }
+    if (remap.size) {
+      const re = (id?: number) => (id != null && remap.has(id) ? remap.get(id) : id)
+      await d.transactions.toCollection().modify((x) => {
+        if (remap.has(x.accountId)) x.accountId = re(x.accountId)!
+        if (x.toAccountId != null && remap.has(x.toAccountId)) x.toAccountId = re(x.toAccountId)
+      })
+      await d.budgets.toCollection().modify((b) => void (b.accountId = re(b.accountId)))
+      await d.planned.toCollection().modify((p) => void (p.accountId = re(p.accountId)!))
+      await d.debts.toCollection().modify((x) => void (x.accountId = re(x.accountId)))
+      await d.widgets.toCollection().modify((w) => void (w.config = { ...w.config, accountId: re(w.config.accountId) }))
+      await d.spaces.toCollection().modify((s) => void (s.sharing = { ...s.sharing, accounts: s.sharing.accounts.map((x) => re(x)!) }))
+      await d.accounts.bulkDelete([...remap.keys()])
+      merged = remap.size
+      const sel = Number(localStorage.getItem('account'))
+      if (sel && remap.has(sel)) localStorage.setItem('account', String(remap.get(sel)))
+    }
+    await d.settings.put({ key: 'accTwins1', value: true })
+  })
+  return merged
+}
+
 /** One-time upgrade for existing users: adds the new default categories they don't have yet. */
 export async function addMissingDefaultCategories() {
   if (await db.settings.get('catsV2')) return
@@ -173,6 +226,7 @@ export function ensureSeed() {
     .then(mergeDuplicateCategories)
     .then(addMissingDefaultCategories)
     .then(() => migrateIds(db))
+    .then(() => mergeTwinAccounts(db))
     .then(() => undefined)
   return seeding
 }

@@ -106,7 +106,15 @@ public final class Prompt {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setColor(0xFF0A84FF)
             .setAutoCancel(true)
-            .setContentIntent(openPi);
+            .setContentIntent(openPi)
+            // lock screen: no amounts, shops or bank text until the phone is unlocked (MASVS-PLATFORM / privacy)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(new NotificationCompat.Builder(c, CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat_mony)
+                .setContentTitle("Mony Note")
+                .setContentText("New payment to confirm")
+                .setColor(0xFF0A84FF)
+                .build());
 
         int req = 0;
         for (JSONObject cat : suggestions(c, item)) {
@@ -140,6 +148,7 @@ public final class Prompt {
             .setSilent(true)
             .setAutoCancel(true)
             .setTimeoutAfter(4000)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setContentIntent(PendingIntent.getActivity(c, 7, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         try {
             NotificationManagerCompat.from(c).notify(notifId(id), b.build());

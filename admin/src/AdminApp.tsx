@@ -629,7 +629,7 @@ function Users({ src, me }: { src: Source; me: Admin }) {
             </div>
             <p className="note">Financial details are private to the user and not visible to admins.</p>
             {sel.email && (
-              <a className="btn block mt" href={`mailto:${sel.email}`}>
+              <a className="btn block mt" href={`mailto:${encodeURIComponent(sel.email ?? '')}`}>
                 <Icon name="mail" size={18} /> Email user
               </a>
             )}
@@ -709,7 +709,7 @@ function TicketCard({ t, email, onChange }: { t: Ticket; email?: string | null; 
         </select>
         <input className="input grow" style={{ height: 38, minWidth: 180 }} placeholder="Internal note" value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => note !== (t.note ?? '') && onChange({ note })} />
         {email && (
-          <a className="btn sm" href={`mailto:${email}?subject=${encodeURIComponent('Re: your Mony Note feedback')}`}>
+          <a className="btn sm" href={`mailto:${encodeURIComponent(email ?? '')}?subject=${encodeURIComponent('Re: your Mony Note feedback')}`}>
             <Icon name="mail" size={16} /> Reply
           </a>
         )}

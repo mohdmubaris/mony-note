@@ -11,7 +11,7 @@ import { db, getSetting, setSetting } from '../db'
 import { authConfigured, fb, firebaseApp } from './auth'
 import { migrateIds } from './syncCore'
 
-const TABLES = ['accounts', 'categories', 'transactions', 'budgets', 'goals', 'planned', 'rules', 'widgets', 'people', 'debts', 'spaces', 'investments'] as const
+const TABLES = ['accounts', 'categories', 'transactions', 'budgets', 'goals', 'planned', 'rules', 'widgets', 'people', 'debts', 'spaces', 'investments', 'water'] as const
 const SKIP_SETTINGS = new Set(['pin', 'fx', 'session', 'vaultKey', 'vaultSalt', 'vault', 'seeded', 'icloudDir', 'icloudAuto'])
 const CHUNK = 700_000 // base64 chars per Firestore doc (< 1 MiB limit)
 const CHECK = 'mony-note-vault-v1'

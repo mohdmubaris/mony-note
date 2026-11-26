@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useState } from 'react'
 import { setSetting } from '../db'
 import { getCurrency } from '../lib/format'
-import { canNativeCapture, captureStatus, DEFAULT_SOURCES, openNotificationAccess, sendTestPopup, type CaptureSources } from '../lib/nativeCapture'
+import { canNativeCapture, captureStatus, DEFAULT_SOURCES, openAppInfo, openNotificationAccess, sendTestPopup, type CaptureSources } from '../lib/nativeCapture'
 import { askNotifications } from '../lib/permissions'
 import { useUI, type AppData } from '../store'
 import { Icon } from './Icon'
@@ -81,6 +81,14 @@ export function AndroidCaptureSteps({ d, onDone }: { d: AppData; onDone?: () => 
           </button>
         )}
       </div>
+      {!st.listener && (
+        <div className="ct-help">
+          <b>Switch greyed out or “Restricted setting”?</b> Android blocks this for apps installed from a file. Tap <b>App info</b> → <b>⋮</b> (top right) → <b>Allow restricted settings</b>, then come back and tap <b>Open</b> again.
+          <button className="btn sm" onClick={() => openAppInfo()}>
+            App info
+          </button>
+        </div>
+      )}
       <div className="ct-step col">
         <div className="hstack" style={{ gap: 12 }}>
           <Check on={sources.sms || sources.email || sources.apps} />

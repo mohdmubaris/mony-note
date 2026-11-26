@@ -75,7 +75,8 @@ export async function reportError(message: string, stack?: string, screen?: stri
     const uid = await currentUid().catch(() => null)
     if (!uid) return // reports are accepted from signed-in users only (anti-spam)
     const { store, m } = await fs()
-    await m.addDoc(m.collection(store, 'errors'), {
+    // one report per minute per user (the security rules check this id)
+    await m.setDoc(m.doc(store, 'errors', `${uid}_${Math.floor(Date.now() / 60000)}`), {
       message: message.slice(0, 1900),
       stack: (stack ?? '').slice(0, 5900),
       uid,
@@ -93,15 +94,18 @@ export async function sendFeedback(kind: 'bug' | 'idea' | 'question' | 'other', 
   const { store, m } = await fs()
   const uid = await currentUid()
   if (!uid) throw new Error('Sign in to an account to contact support.')
-  await m.addDoc(m.collection(store, 'feedback'), {
+  // one message per minute per user (the security rules check this id)
+  await m.setDoc(m.doc(store, 'feedback', `${uid}_${Math.floor(Date.now() / 60000)}`), {
     uid,
     kind,
     message: message.slice(0, 3900),
-    rating: rating ?? null,
+    rating: rating ? Math.min(5, Math.max(1, Math.round(rating))) : null,
     platform: platform(),
     version: APP_VERSION,
     status: 'open',
     at: m.serverTimestamp(),
+  }).catch((e: { code?: string }) => {
+    throw new Error(e?.code === 'permission-denied' ? 'Please wait a minute before sending another message.' : 'Could not send. Check your connection and try again.')
   })
 }
 

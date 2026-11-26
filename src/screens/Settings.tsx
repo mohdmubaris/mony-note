@@ -5,6 +5,7 @@ import { Logo } from '../components/Logo'
 import { confirmDialog, Row, Screen, Segmented, Sheet, Toggle } from '../components/ui'
 import { setSetting } from '../db'
 import { SyncRow } from './Profile'
+import { canNativeCapture } from '../lib/nativeCapture'
 import { canAutoSave, connectFolder, disconnectFolder, folderState, saveToFolder, saveToICloud, type FolderState } from '../lib/icloud'
 import { cleanTransactions, exportBackup, exportCSV, importCSV, removeAllData, restoreBackup } from '../lib/data'
 import { callFn, logPrivacyRequest, sendFeedback } from '../lib/cloud'
@@ -598,6 +599,28 @@ export function Privacy({ d }: { d: AppData }) {
           </div>
           <Toggle on={!!d.settings.blurOnStart} onChange={(v) => setSetting('blurOnStart', v)} />
         </div>
+        <div className="row">
+          <span className="ico-box" style={{ background: '#5E5CE6' }}>
+            <Icon name="budgets" />
+          </span>
+          <div className="main">
+            <div className="title">Hide amounts on home-screen widgets</div>
+            <div className="sub">Widgets show •••• instead of money</div>
+          </div>
+          <Toggle on={!!d.settings.widgetHide} onChange={(v) => setSetting('widgetHide', v)} />
+        </div>
+        {canNativeCapture() && (
+          <div className="row">
+            <span className="ico-box" style={{ background: '#FF453A' }}>
+              <Icon name="eyeOff" />
+            </span>
+            <div className="main">
+              <div className="title">Block screenshots</div>
+              <div className="sub">Also hides Mony Note in the recent-apps preview</div>
+            </div>
+            <Toggle on={!!d.settings.secureScreen} onChange={(v) => setSetting('secureScreen', v)} />
+          </div>
+        )}
       </div>
 
       <div className="section-title sm">App lock</div>

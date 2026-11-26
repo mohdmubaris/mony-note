@@ -4,7 +4,7 @@ import { Icon } from '../components/Icon'
 import { AppleIcon, FacebookIcon, GoogleIcon } from '../components/Logo'
 import { confirmDialog, Row, Screen, Sheet } from '../components/ui'
 import { setSetting } from '../db'
-import { authConfigured, changePassword, deleteUser, passwordStrength, resendVerification, signOutUser, updateName, watchUser, type AppUser } from '../lib/auth'
+import { authConfigured, MIN_PASSWORD, changePassword, deleteUser, passwordStrength, resendVerification, signOutUser, updateName, watchUser, type AppUser } from '../lib/auth'
 import { compressImage } from '../lib/ocr'
 import { deleteMyCloudData, onSyncStatus, syncNow, syncStatus, type SyncStatus } from '../lib/sync'
 import { useUI, type AppData } from '../store'
@@ -61,19 +61,25 @@ export function SyncRow() {
       ? 'Syncing…'
       : s.state === 'offline'
         ? 'Offline · changes will sync when you are back online'
-        : s.state === 'error'
-          ? 'Could not sync · tap to try again'
+        : s.state === 'verify'
+          ? 'Confirm your e-mail to turn on sync · tap to send the link again'
+          : s.state === 'error'
+            ? 'Could not sync · tap to try again'
           : s.state === 'off'
             ? 'Starting…'
             : `On · all your devices are up to date · ${s.at ? ago(s.at) : ''}`
   return (
     <Row
       icon="repeat"
-      color={s.state === 'error' ? '#FF453A' : s.state === 'offline' ? '#FF9F0A' : '#0A84FF'}
+      color={s.state === 'error' ? '#FF453A' : s.state === 'offline' || s.state === 'verify' ? '#FF9F0A' : '#0A84FF'}
       title="Sync across devices"
       sub={sub}
       end={s.state === 'syncing' ? <Spinner size={16} /> : <span className="muted" style={{ fontSize: 13 }}>Sync now</span>}
       onClick={async () => {
+        if (s.state === 'verify') {
+          await resendVerification().catch(() => {})
+          return toast('Check your e-mail and tap the link, then come back here', '📧')
+        }
         const n = await syncNow()
         const st = syncStatus()
         toast(st.state === 'synced' ? (n ? `Synced · ${n} update${n === 1 ? '' : 's'} from other devices` : 'Everything is up to date') : st.state === 'offline' ? 'You are offline' : 'Could not sync, try again', st.state === 'synced' ? '☁️' : '⚠️')
@@ -275,7 +281,7 @@ function ChangePassword({ open, onClose }: { open: boolean; onClose: () => void 
       {err && <div className="auth-err">{err}</div>}
       <button
         className="btn primary block"
-        disabled={busy || !cur || next.length < 8}
+        disabled={busy || !cur || next.length < MIN_PASSWORD}
         onClick={async () => {
           setBusy(true)
           setErr(null)

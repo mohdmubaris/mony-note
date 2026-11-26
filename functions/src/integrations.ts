@@ -18,7 +18,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 export const INTEGRATIONS_KEY = defineSecret('INTEGRATIONS_KEY')
 const db = () => getFirestore()
 const REQUIRE_MFA = process.env.REQUIRE_ADMIN_MFA !== 'false'
-const opts = { region: 'asia-south1', cors: true, secrets: [INTEGRATIONS_KEY] }
+const opts = { region: 'asia-south1', cors: ['https://mony-note-admin-fra2o.web.app', 'https://mony-note-admin-fra2o.firebaseapp.com'], secrets: [INTEGRATIONS_KEY] }
 
 function owner(req: CallableRequest) {
   if (!req.auth || req.auth.token.role !== 'owner') throw new HttpsError('permission-denied', 'Only the owner can manage integrations.')

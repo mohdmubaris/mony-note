@@ -13,7 +13,7 @@ import { db } from '../db'
 import { authConfigured, fb, firebaseApp } from './auth'
 import { applySnapshot, buildSnapshot, isDirty, migrateIds, onLocalChange, setDirty, type Snapshot } from './syncCore'
 
-export type SyncState = 'off' | 'syncing' | 'synced' | 'offline' | 'error'
+export type SyncState = 'off' | 'syncing' | 'synced' | 'offline' | 'error' | 'verify'
 export interface SyncStatus {
   state: SyncState
   at: number | null
@@ -203,6 +203,28 @@ export async function startSync(onFirst?: (n: number) => void): Promise<() => vo
   if (!uid) return () => {}
   stopSync()
   await migrateIds(db)
+  // e-mail/password accounts confirm their address first (the security rules require it for private data)
+  const u = auth.currentUser!
+  const usesPassword = u.providerData.length > 0 && u.providerData.every((p) => p.providerId === 'password')
+  if (usesPassword && !u.emailVerified) {
+    await u.reload().catch(() => {})
+    if (!auth.currentUser?.emailVerified) {
+      set({ state: 'verify' })
+      // back from the e-mail app → check again
+      const recheck = async () => {
+        if (document.visibilityState !== 'visible') return
+        await auth.currentUser?.reload().catch(() => {})
+        if (auth.currentUser?.emailVerified) {
+          document.removeEventListener('visibilitychange', recheck)
+          await auth.currentUser.getIdToken(true).catch(() => {}) // new token with email_verified = true
+          startSync(onFirst)
+        }
+      }
+      document.addEventListener('visibilitychange', recheck)
+      return () => document.removeEventListener('visibilitychange', recheck)
+    }
+    await auth.currentUser.getIdToken(true).catch(() => {})
+  }
   const store = m.getFirestore(app)
   set({ state: 'syncing' })
   try {

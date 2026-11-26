@@ -10,7 +10,7 @@
 import type Dexie from 'dexie'
 import type { Table } from 'dexie'
 
-export const SYNC_TABLES = ['accounts', 'categories', 'transactions', 'budgets', 'goals', 'planned', 'rules', 'widgets', 'people', 'debts', 'spaces', 'investments', 'settings'] as const
+export const SYNC_TABLES = ['accounts', 'categories', 'transactions', 'budgets', 'goals', 'planned', 'rules', 'widgets', 'people', 'debts', 'spaces', 'investments', 'water', 'settings'] as const
 export type SyncTable = (typeof SYNC_TABLES)[number]
 
 /** settings that belong to one device only (never synced) */
@@ -24,6 +24,7 @@ export const LOCAL_SETTINGS = new Set([
   'seeded',
   'catsV2',
   'catsDedupe1',
+  'accTwins1',
   'permsDone',
   'onboarded',
   'renewalAlertsSent',

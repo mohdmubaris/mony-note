@@ -307,7 +307,8 @@ export function subscribeSpace(space: Space, onChange?: () => void): () => void 
           const x = docu.data()
           if (x.v !== s.keyVersion) continue
           try {
-            rows.push({ key: `${space.id}|${docu.id}`, sid: space.id, iid: docu.id, owner: x.owner, data: await open<SharedPayload>(s.key, { iv: x.iv, ct: x.ct }), updatedAt: x.updatedAt?.toMillis?.() ?? Date.now() })
+            const data = cleanPayload(await open<SharedPayload>(s.key, { iv: x.iv, ct: x.ct }))
+            if (data) rows.push({ key: `${space.id}|${docu.id}`, sid: space.id, iid: docu.id, owner: x.owner, data, updatedAt: x.updatedAt?.toMillis?.() ?? Date.now() })
           } catch {
             /* tampered or old item – ignore */
           }
@@ -346,4 +347,34 @@ export async function cleanupDemoSpaces() {
 
 export async function myDisplayName() {
   return ((await getSetting<{ name?: string }>('profile', {})).name || 'Me').slice(0, 60)
+}
+
+/**
+ * Data from other members is untrusted (a member's app could be modified): keep only the expected
+ * kinds, real numbers, short texts and real colours (colours end up in CSS).
+ */
+const KINDS = new Set(['profile', 'sharing', 'tx', 'account', 'ledger', 'goal', 'sbudget', 'sgoal', 'contrib'])
+const HEX = /^#[0-9a-f]{3,8}$/i
+function cleanValue(v: unknown, key: string, depth = 0): unknown {
+  if (depth > 4) return undefined
+  if (typeof v === 'string') {
+    if (key === 'color') return HEX.test(v) ? v : '#8E8E93'
+    return v.slice(0, key === 'note' ? 300 : 120)
+  }
+  if (typeof v === 'number') return Number.isFinite(v) ? Math.max(-1e12, Math.min(1e12, v)) : 0
+  if (typeof v === 'boolean' || v == null) return v
+  if (Array.isArray(v)) return v.slice(0, 200).map((x) => cleanValue(x, key, depth + 1))
+  if (typeof v === 'object') {
+    const o: Record<string, unknown> = {}
+    for (const [k, x] of Object.entries(v as Record<string, unknown>).slice(0, 40)) {
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue
+      o[k] = cleanValue(x, k, depth + 1)
+    }
+    return o
+  }
+  return undefined
+}
+export function cleanPayload(p: SharedPayload): SharedPayload | null {
+  if (!p || typeof p !== 'object' || !KINDS.has((p as { kind?: string }).kind ?? '')) return null
+  return cleanValue(p, '') as SharedPayload
 }

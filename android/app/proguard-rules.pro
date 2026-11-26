@@ -19,3 +19,24 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# ── Mony Note ──
+# Capacitor finds plugins and their methods by reflection
+-keep class com.getcapacitor.** { *; }
+-keep @com.getcapacitor.annotation.CapacitorPlugin public class * { *; }
+-keepclassmembers class * { @com.getcapacitor.PluginMethod public <methods>; }
+-keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
+# our own native parts (plugin, notification listener, widgets) are referenced from the manifest / JS
+-keep class com.monynote.app.** { *; }
+# Cordova plugin bridge used by Capacitor
+-keep class org.apache.cordova.** { *; }
+# remove debug / verbose logging from release builds
+-assumenosideeffects class android.util.Log {
+    public static *** d(...);
+    public static *** v(...);
+}
+
+# Capacitor plugins (registered by class name from capacitor.plugins.json)
+-keep class com.capacitorjs.plugins.** { *; }
+-keep class getcapacitor.community.** { *; }
+-keep class com.getcapacitor.community.** { *; }

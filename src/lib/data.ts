@@ -5,7 +5,7 @@ import { dayKey, todayISO } from './format'
 import { detectSubscriptions } from './insights'
 import { migrateIds } from './syncCore'
 
-const TABLES = ['accounts', 'categories', 'transactions', 'budgets', 'goals', 'planned', 'inbox', 'rules', 'settings', 'widgets', 'people', 'debts', 'investments'] as const
+const TABLES = ['accounts', 'categories', 'transactions', 'budgets', 'goals', 'planned', 'inbox', 'rules', 'settings', 'widgets', 'people', 'debts', 'investments', 'water'] as const
 
 export function download(name: string, data: string | Blob, type = 'application/json') {
   const blob = typeof data === 'string' ? new Blob([data], { type }) : data
@@ -34,14 +34,36 @@ export async function exportBackup(includePhotos = false) {
   await setSetting('lastBackup', Date.now())
 }
 
+/** settings a backup file may never set (this device's sign-in, lock, keys …) */
+const RESTORE_SKIP = new Set(['pin', 'session', 'fx', 'vaultKey', 'vaultSalt', 'vault', 'icloudDir', 'icloudAuto', 'permsDone', 'seeded'])
+
 export async function restoreBackup(file: File) {
-  const j = JSON.parse(await file.text())
-  if (j?.app !== 'mony-note' || !j.data) throw new Error('This is not a Mony Note backup file')
+  if (file.size > 60 * 1024 * 1024) throw new Error('This file is too large to be a Mony Note backup')
+  let j: { app?: string; data?: Record<string, unknown> }
+  try {
+    j = JSON.parse(await file.text())
+  } catch {
+    throw new Error('This is not a Mony Note backup file')
+  }
+  if (j?.app !== 'mony-note' || !j.data || typeof j.data !== 'object') throw new Error('This is not a Mony Note backup file')
+  const data = j.data
+  // only plain records, and never this device's sign-in / lock / keys
+  const rowsOf = (t: string) => {
+    const rows = (data[t] as unknown[]).filter((r): r is Record<string, unknown> => !!r && typeof r === 'object' && !Array.isArray(r))
+    return t === 'settings' ? rows.filter((r) => typeof r.key === 'string' && !RESTORE_SKIP.has(r.key)) : rows
+  }
   await db.transaction('rw', TABLES.map((t) => db.table(t)), async () => {
     for (const t of TABLES) {
-      if (!Array.isArray(j.data[t])) continue
+      if (!Array.isArray(data[t])) continue
+      if (t === 'settings') {
+        // keep this device's own settings, replace the rest
+        const keep = (await db.settings.toArray()).filter((s) => RESTORE_SKIP.has(s.key))
+        await db.settings.clear()
+        await db.settings.bulkPut([...keep, ...(rowsOf(t) as never[])])
+        continue
+      }
       await db.table(t).clear()
-      await db.table(t).bulkAdd(j.data[t])
+      await db.table(t).bulkAdd(rowsOf(t))
     }
   })
   // backups made before sync have per-device ids → give them global ids

@@ -73,9 +73,11 @@ function friendly(code: string) {
     'not-configured': 'Online accounts are not connected yet. You can continue without an account.',
     'invalid-credential': 'Email or password is incorrect.',
     'wrong-password': 'Email or password is incorrect.',
-    'user-not-found': 'No account found with this email.',
+    // same message as a wrong password, so nobody can find out which e-mails have an account
+    'user-not-found': 'Email or password is incorrect.',
     'email-already-in-use': 'An account with this email already exists. Try signing in.',
-    'weak-password': 'Password should be at least 8 characters.',
+    'weak-password': 'Use at least 12 characters (a short sentence works well).',
+    'password-does-not-meet-requirements': 'Use at least 12 characters (a short sentence works well).',
     'invalid-email': 'That email address looks wrong.',
     'too-many-requests': 'Too many attempts. Please wait a moment and try again.',
     'network-request-failed': 'No internet connection.',
@@ -142,12 +144,21 @@ export function signInWith(p: SocialProvider, remember: boolean) {
   })
 }
 
+/** Always looks the same whether or not the e-mail has an account (no account enumeration). */
 export function sendReset(email: string) {
   return wrap(async () => {
     const { auth, m } = await fb()
-    await m.sendPasswordResetEmail(auth, email.trim())
+    try {
+      await m.sendPasswordResetEmail(auth, email.trim())
+    } catch (e) {
+      if ((e as { code?: string }).code === 'auth/user-not-found') return
+      throw e
+    }
   })
 }
+
+/** Password rule for new / changed passwords (Firebase stores only a salted scrypt hash). */
+export const MIN_PASSWORD = 12
 
 export function changePassword(current: string, next: string) {
   return wrap(async () => {
@@ -205,8 +216,8 @@ export function watchUser(cb: (u: AppUser | null) => void): () => void {
 
 export function passwordStrength(pw: string) {
   let s = 0
-  if (pw.length >= 8) s++
   if (pw.length >= 12) s++
+  if (pw.length >= 16) s++
   if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) s++
   if (/\d/.test(pw)) s++
   if (/[^A-Za-z0-9]/.test(pw)) s++

@@ -6,7 +6,7 @@ import { FieldValue, getFirestore, type DocumentReference } from 'firebase-admin
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https'
 
 const db = () => getFirestore()
-const opts = { region: 'asia-south1', cors: true, enforceAppCheck: process.env.ENFORCE_APP_CHECK === 'true' }
+const opts = { region: 'asia-south1', cors: ['https://mony-note.web.app', 'https://mony-note.firebaseapp.com', 'https://mony-note-admin-fra2o.web.app', 'https://mony-note-admin-fra2o.firebaseapp.com', 'capacitor://localhost', 'https://localhost', 'app://mony'], enforceAppCheck: process.env.ENFORCE_APP_CHECK === 'true' }
 const MAX_MEMBERS = 20
 
 function uidOf(req: CallableRequest) {

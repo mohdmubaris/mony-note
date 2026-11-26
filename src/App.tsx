@@ -24,8 +24,10 @@ import { autoBackupTick, watchChanges } from './lib/vault'
 import { startSync } from './lib/sync'
 import { primeRates } from './lib/fx'
 import { autoSaveTick } from './lib/icloud'
-import { canNativeCapture, captureStatus, drainCaptured, onCaptured, pushCaptureConfig, pushWidgetData } from './lib/nativeCapture'
+import { canNativeCapture, captureStatus, drainCaptured, onCaptured, pushCaptureConfig, pushWidgetData, setSecureScreen } from './lib/nativeCapture'
 import { CaptureTutorial } from './components/CaptureTutorial'
+import { WaterSheet } from './components/Water'
+import { dueWebReminder, listenWaterActions, scheduleWaterReminders, waterSettings } from './lib/water'
 import { DonatePrompt, DonateScreen } from './screens/Donate'
 import { WidgetsScreen } from './screens/Widgets'
 import { homeSummary, widgetSnapshot } from './lib/widgets'
@@ -44,6 +46,7 @@ import { Tracking } from './screens/Tracking'
 import { AlertsScreen } from './screens/Alerts'
 import { InvestmentsScreen } from './screens/Investments'
 import { StatementView } from './screens/Statement'
+import { Landing } from './screens/Landing'
 import { runAutoNotices, syncAdminNotices } from './lib/notices'
 import { AppBanner } from './components/AppBanner'
 import { UIProvider, useAppearance, useData, useTheme, useUI, type AppData, type Route, type Tab } from './store'
@@ -57,9 +60,31 @@ const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'more', label: 'More', icon: 'more' },
 ]
 
+/** the website's home page: first visit on the web (not the phone / Windows apps), or /home */
+function wantsLanding() {
+  if (location.pathname === '/home') return true
+  const w = window as unknown as { Capacitor?: { isNativePlatform?: () => boolean }; electron?: unknown }
+  if (w.Capacitor?.isNativePlatform?.() || w.electron) return false
+  if (new URLSearchParams(location.search).toString()) return false // capture / join / widget links go straight to the app
+  // anyone who already used the app (or chose "use in browser") goes straight in
+  return !localStorage.getItem('landing-seen') && !localStorage.getItem('tab') && !localStorage.getItem('look-cache')
+}
+
 export default function App() {
+  const [landing, setLanding] = useState(wantsLanding)
   // a friend opened a shared money history (mony-note.web.app/#st=…): show just that page
   if (location.hash.startsWith('#st=')) return <StatementView />
+  if (landing)
+    return (
+      <Landing
+        onStart={() => {
+          localStorage.setItem('landing-seen', '1')
+          if (location.pathname === '/home') history.replaceState(null, '', '/')
+          document.title = 'Mony Note — track every coin'
+          setLanding(false)
+        }}
+      />
+    )
   return (
     <UIProvider>
       <Root />
@@ -265,6 +290,38 @@ function Shell({ d }: { d: AppData }) {
     document.addEventListener('visibilitychange', vis)
     return () => (off(), document.removeEventListener('visibilitychange', vis))
   }, [openTx])
+
+  // Privacy: block screenshots / recent-apps preview (Android), chosen in Settings → Privacy
+  useEffect(() => {
+    setSecureScreen(!!d.settings.secureScreen)
+  }, [d.settings.secureScreen])
+
+  // 💧 Water tracker: one sheet for the whole app (card, More menu, reminders open it)
+  const [waterOpen, setWaterOpen] = useState(false)
+  useEffect(() => {
+    const open = () => setWaterOpen(true)
+    window.addEventListener('mony-water', open)
+    let off: (() => void) | undefined
+    listenWaterActions(open, (ml) => toast(`+${ml} ml water logged`, '💧')).then((f) => (off = f))
+    return () => (window.removeEventListener('mony-water', open), off?.())
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  // phones: (re)schedule the daily reminders when the settings change
+  const waterKey = JSON.stringify(d.settings.water ?? null)
+  useEffect(() => {
+    scheduleWaterReminders(waterSettings(d.settings)).catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waterKey])
+  // website / computer: remind while open (smart: skips if you drank recently or reached the goal)
+  useEffect(() => {
+    const t = setInterval(async () => {
+      const w = waterSettings(dRef.current.settings)
+      if (!w.reminders.on) return
+      const logs = await db.water.where('at').above(Date.now() - 864e5).toArray()
+      if (dueWebReminder(w, logs)) notify('💧 Time for water', 'Tap to open Mony Note and log a glass.')
+    }, 60000)
+    return () => clearInterval(t)
+  }, [])
 
   // the pop-up's category buttons follow what I use most
   useEffect(() => {
@@ -523,6 +580,7 @@ function Shell({ d }: { d: AppData }) {
       <TxSheet />
       <DonatePrompt open={askDonate} onClose={() => setAskDonate(false)} />
       <CaptureTutorial d={d} open={capTut} onClose={() => setCapTut(false)} />
+      <WaterSheet d={d} open={waterOpen} onClose={() => setWaterOpen(false)} />
       <ScanBridge />
       <ConfirmHost />
       <AnimatePresence>

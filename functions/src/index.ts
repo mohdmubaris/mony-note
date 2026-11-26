@@ -28,7 +28,9 @@ const REQUIRE_ADMIN_MFA = process.env.REQUIRE_ADMIN_MFA !== 'false'
 export { getIntegrations, setAuthorizedDomains, setAuthProvider, setSecret, setTotpMfa } from './integrations.js'
 export { joinSpace, leaveSpace, removeSpaceMember } from './spaces.js'
 
-const opts = { region: 'asia-south1', cors: true }
+// only our own sites and apps may call these functions (callables also require a Firebase ID token)
+export const ALLOWED_ORIGINS = ['https://mony-note.web.app', 'https://mony-note.firebaseapp.com', 'https://mony-note-admin-fra2o.web.app', 'https://mony-note-admin-fra2o.firebaseapp.com', 'capacitor://localhost', 'https://localhost', 'app://mony']
+const opts = { region: 'asia-south1', cors: ALLOWED_ORIGINS }
 const userOpts = { ...opts, enforceAppCheck: ENFORCE_APP_CHECK }
 
 function mfaOk(req: CallableRequest) {

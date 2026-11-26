@@ -27,6 +27,8 @@ interface NativeItem {
 interface MonyCapture {
   status(): Promise<{ listener: boolean; notifications: boolean }>
   openListenerSettings(): Promise<void>
+  openAppInfo(): Promise<void>
+  setSecure(o: { on: boolean }): Promise<void>
   setConfig(c: object): Promise<void>
   drain(): Promise<{ items: NativeItem[]; open: number; action?: string | null }>
   setWidget(o: { json: string }): Promise<void>
@@ -49,6 +51,9 @@ export async function captureStatus() {
   return MC.status().catch(() => ({ listener: false, notifications: false }))
 }
 export const openNotificationAccess = () => MC.openListenerSettings()
+export const openAppInfo = () => MC.openAppInfo().catch(() => {})
+/** Android: hide the app from screenshots, screen recording and the recent-apps preview */
+export const setSecureScreen = (on: boolean) => (canNativeCapture() ? MC.setSecure({ on }).catch(() => {}) : Promise.resolve())
 export const sendTestPopup = (currency: string) => MC.test({ currency, amount: 45.5 })
 
 /** tells the native side which category buttons to offer (most used first) and the merchants it learned */

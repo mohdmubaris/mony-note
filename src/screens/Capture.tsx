@@ -1,10 +1,10 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { TxRow } from '../components/shared'
 import { Amount, Empty, Reveal, Row, Screen, Segmented } from '../components/ui'
 import { db } from '../db'
-import { ingest, saveFromInbox } from '../lib/capture'
+import { captureKey, ingest, saveFromInbox } from '../lib/capture'
 import { totals } from '../lib/finance'
 import { getCurrency, monthLabel, money, TYPE_META } from '../lib/format'
 import { detectSubscriptions, SAFE_LEVELS, safeToSpend } from '../lib/insights'
@@ -172,7 +172,9 @@ function InboxCard({ it, d }: { it: InboxItem; d: AppData }) {
 export function CaptureSetup({ d }: { d: AppData }) {
   const [p, setP] = useState<'android' | 'iphone' | 'email' | 'desktop'>(/iphone|ipad/i.test(navigator.userAgent) ? 'iphone' : /android/i.test(navigator.userAgent) ? 'android' : 'desktop')
   const { toast } = useUI()
-  const url = `${location.origin}/?source=sms&cat=&capture=`
+  const [key, setKey] = useState('')
+  useEffect(() => void captureKey().then(setKey), [])
+  const url = `${location.origin}/?source=sms&k=${key}&cat=&capture=`
   const Step = ({ n, children }: { n: number; children: React.ReactNode }) => (
     <div className="hstack" style={{ alignItems: 'flex-start', gap: 14, padding: '10px 0' }}>
       <span style={{ width: 28, height: 28, borderRadius: '50%', background: 'var(--accent)', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 700, flexShrink: 0, fontSize: 14 }}>{n}</span>

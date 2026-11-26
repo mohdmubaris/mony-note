@@ -332,6 +332,28 @@ export interface Notice {
   action?: { tab?: 'tracking' | 'overview' | 'budgets' | 'friends' | 'more'; route?: string; params?: Record<string, unknown>; url?: string; safeSetup?: boolean }
 }
 
+// ───────── Water tracker ─────────
+export interface WaterLog {
+  id?: number
+  /** when (ms) */
+  at: number
+  /** millilitres */
+  ml: number
+}
+export interface WaterSettings {
+  /** daily goal in ml */
+  goal: number
+  unit: 'ml' | 'oz'
+  /** quick-add sizes in ml */
+  sizes: number[]
+  show: boolean
+  /** for the suggested goal */
+  weight?: number
+  activity?: 'low' | 'normal' | 'high'
+  hot?: boolean
+  reminders: { on: boolean; start: string; end: string; every: number; smart: boolean }
+}
+
 // ───────── Investments ─────────
 export type InvestmentKind = 'stocks' | 'funds' | 'gold' | 'crypto' | 'deposit' | 'property' | 'retirement' | 'other'
 export interface Investment {

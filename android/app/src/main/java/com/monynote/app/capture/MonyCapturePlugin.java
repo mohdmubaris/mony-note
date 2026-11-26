@@ -80,6 +80,15 @@ public class MonyCapturePlugin extends Plugin {
         call.resolve();
     }
 
+    /** Mony Note's "App info" page (Android 13+: ⋮ → "Allow restricted settings" for apps installed from a file) */
+    @PluginMethod
+    public void openAppInfo(PluginCall call) {
+        Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + getContext().getPackageName()));
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(i);
+        call.resolve();
+    }
+
     /** categories (most used first), learned merchants and which sources to watch */
     @PluginMethod
     public void setConfig(PluginCall call) {
@@ -106,6 +115,17 @@ public class MonyCapturePlugin extends Plugin {
         openId = -1;
         action = null;
         call.resolve(r);
+    }
+
+    /** "Hide from screenshots & recent apps" (FLAG_SECURE), chosen in Privacy settings */
+    @PluginMethod
+    public void setSecure(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        getActivity().runOnUiThread(() -> {
+            if (on) getActivity().getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+            else getActivity().getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        });
+        call.resolve();
     }
 
     /** home-screen widgets: the app sends its latest summary */

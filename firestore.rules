@@ -26,6 +26,19 @@ service cloud.firestore {
     // owner has every permission; staff only what the owner granted
     function can(p) { return isOwner() || (role() == 'staff' && mfa() && p in request.auth.token.get('perms', [])); }
     function str(v, max) { return v is string && v.size() <= max; }
+    // e-mail/password accounts must confirm their address before private data is stored
+    // (Google / Apple sign-ins are already verified by the provider)
+    function verifiedOrSocial() {
+      return request.auth.token.email_verified == true || request.auth.token.firebase.sign_in_provider != 'password';
+    }
+    // rate limit without a server: the document id is "<uid>_<minute>", so each user can create
+    // at most one document per minute (a second one in the same minute already exists → denied).
+    // ±10 minutes of tolerance for phones with a slightly wrong clock.
+    function perMinuteId(id) {
+      let parts = id.split('_');
+      return parts.size() == 2 && parts[0] == request.auth.uid && parts[1].matches('^[0-9]{1,12}$')
+        && math.abs(int(parts[1]) - math.floor(request.time.toMillis() / 60000)) <= 10;
+    }
 
     // ── Users: public profile + usage counters (NO money amounts) ──
     match /users/{uid} {
@@ -40,17 +53,18 @@ service cloud.firestore {
         && (!('country' in request.resource.data) || request.resource.data.country == null || str(request.resource.data.country, 60));
       allow delete: if isSelf(uid);
 
-      // Private financial data (encrypted cloud backup). Staff and owner can NOT read it.
+      // Private financial data (synced copy, encrypted backup). Staff and owner can NOT read it.
       match /{private=**} {
-        allow read, write: if isSelf(uid);
+        allow read, write: if isSelf(uid) && verifiedOrSocial();
       }
     }
 
     // ── Error / crash reports from the apps (signed-in users only, size-limited) ──
     match /errors/{id} {
-      allow create: if signedIn()
+      allow create: if signedIn() && perMinuteId(id)
         && request.resource.data.keys().hasOnly(['message', 'stack', 'uid', 'platform', 'version', 'at', 'screen'])
         && request.resource.data.uid == request.auth.uid
+        && request.resource.data.at == request.time
         && str(request.resource.data.message, 2000)
         && (!('stack' in request.resource.data) || str(request.resource.data.stack, 6000))
         && (!('screen' in request.resource.data) || str(request.resource.data.screen, 200));
@@ -59,9 +73,11 @@ service cloud.firestore {
 
     // ── Feedback & support tickets ──
     match /feedback/{id} {
-      allow create: if signedIn()
+      allow create: if signedIn() && perMinuteId(id)
         && request.resource.data.keys().hasOnly(['uid', 'kind', 'message', 'rating', 'platform', 'version', 'status', 'at'])
         && request.resource.data.uid == request.auth.uid
+        && request.resource.data.at == request.time
+        && (request.resource.data.rating == null || (request.resource.data.rating is int && request.resource.data.rating >= 1 && request.resource.data.rating <= 5))
         && request.resource.data.status == 'open'
         && request.resource.data.kind in ['bug', 'idea', 'question', 'other']
         && str(request.resource.data.message, 4000);
@@ -137,7 +153,8 @@ service cloud.firestore {
     }
     // ── Donate-button taps: anonymous counter (no user id, no amounts) ──
     match /donationClicks/{id} {
-      allow create: if request.resource.data.keys().hasOnly(['at', 'platform', 'source'])
+      // signed-in only: anonymous writes could burn the project's free daily write quota
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['at', 'platform', 'source'])
         && request.resource.data.at == request.time
         && str(request.resource.data.platform, 20)
         && request.resource.data.source in ['prompt', 'menu'];
@@ -241,10 +258,12 @@ service cloud.firestore {
       }
       match /invites/{token} {
         allow create: if spaceMember(sid)
+          && token.matches('^[a-f0-9]{24,80}$')
           && request.resource.data.keys().hasOnly(['by', 'maxUses', 'uses', 'expiresAt'])
           && request.resource.data.by == request.auth.uid
           && request.resource.data.uses == 0
-          && request.resource.data.maxUses <= 20
+          && request.resource.data.maxUses is int && request.resource.data.maxUses >= 1 && request.resource.data.maxUses <= 20
+          && request.resource.data.expiresAt is timestamp
           && request.resource.data.expiresAt < request.time + duration.value(8, 'd');
         allow read: if false; // nobody can list or read invites; only these rules check them
         // using an invite: +1, only in the same write that adds you to the space with this token

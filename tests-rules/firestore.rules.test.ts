@@ -4,6 +4,7 @@
  */
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
 import { readFileSync } from 'node:fs'
+import { serverTimestamp } from 'firebase/firestore'
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest'
 
 let env: RulesTestEnvironment
@@ -101,4 +102,29 @@ describe('abuse protection', () => {
   it('push tokens are unreadable', () => assertFails(as('alice').doc('pushTokens/tokA').get()))
   it('very long SMS-format patterns are rejected', () =>
     assertFails(owner().doc('parserRules/r1').set({ name: 'x', match: 'x', pattern: 'a'.repeat(301), type: 'expense', active: true })))
+})
+
+describe('security audit: verified e-mail, rate limits, anonymous writes', () => {
+  const pw = (verified: boolean) => ({ email: 'a@x.com', email_verified: verified, firebase: { sign_in_provider: 'password' } })
+  it('an e-mail/password account must verify before storing private data', () =>
+    assertFails(as('alice', pw(false)).doc('users/alice/sync/meta').set({ rev: 1 })))
+  it('a verified account can', () => assertSucceeds(as('alice', pw(true)).doc('users/alice/sync/meta').set({ rev: 1 })))
+  it('a Google sign-in counts as verified', () =>
+    assertSucceeds(as('alice', { email_verified: true, firebase: { sign_in_provider: 'google.com' } }).doc('users/alice/sync/meta').set({ rev: 1 })))
+  it("nobody can read someone else's synced data", () => assertFails(as('bob', pw(true)).doc('users/alice/sync/key').get()))
+
+  const minute = () => Math.floor(Date.now() / 60000)
+  const report = { message: 'x', uid: 'alice', platform: 'web', version: '1', at: serverTimestamp() }
+  it('crash reports: one per minute per user (id = uid_minute)', async () => {
+    await assertSucceeds(as('alice').doc(\`errors/alice_\${minute()}\`).set(report))
+    await assertFails(as('alice').doc(\`errors/alice_\${minute()}\`).set(report)) // same minute again
+  })
+  it('crash reports with a random id are refused', () => assertFails(as('alice').doc('errors/random').set(report)))
+  it("crash reports can't use someone else's id", () => assertFails(as('alice').doc(\`errors/bob_\${minute()}\`).set({ ...report, uid: 'alice' })))
+  it('feedback ids far from now are refused', () =>
+    assertFails(as('alice').doc(\`feedback/alice_\${minute() - 100}\`).set({ uid: 'alice', kind: 'idea', message: 'hi', status: 'open', rating: null, platform: 'web', version: '1', at: serverTimestamp() })))
+  it('feedback ratings must be 1–5', () =>
+    assertFails(as('alice').doc(\`feedback/alice_\${minute()}\`).set({ uid: 'alice', kind: 'idea', message: 'hi', status: 'open', rating: 99, platform: 'web', version: '1', at: serverTimestamp() })))
+  it('signed-out visitors cannot write donation clicks (quota abuse)', () =>
+    assertFails(as(null).collection('donationClicks').add({ at: serverTimestamp(), platform: 'web', source: 'menu' })))
 })

@@ -6,7 +6,7 @@ import { AppleIcon, FacebookIcon, GoogleIcon, Logo } from '../components/Logo'
 import { Segmented, Sheet } from '../components/ui'
 import { PRIVACY, TERMS } from '../lib/legal'
 import { LegalBody } from './Legal'
-import { authConfigured, passwordStrength, sendReset, signIn, signInWith, signUp, type AppUser, type SocialProvider } from '../lib/auth'
+import { authConfigured, MIN_PASSWORD, passwordStrength, sendReset, signIn, signInWith, signUp, type AppUser, type SocialProvider } from '../lib/auth'
 
 type Mode = 'signin' | 'signup' | 'forgot'
 
@@ -52,7 +52,7 @@ export function AuthScreen({ onAuthed, onGuest }: { onAuthed: (u: AppUser, remem
       return
     }
     if (!/^\S+@\S+\.\S+$/.test(email)) return fail(new Error('Enter a valid email address.'))
-    if (mode === 'signup' && pw.length < 8) return fail(new Error('Password should be at least 8 characters.'))
+    if (mode === 'signup' && pw.length < MIN_PASSWORD) return fail(new Error(`Use at least ${MIN_PASSWORD} characters for your password (a short sentence works well).`))
     if (!pw) return fail(new Error('Enter your password.'))
     setBusy('form')
     try {

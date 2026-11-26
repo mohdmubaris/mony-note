@@ -62,7 +62,8 @@ function serveApp() {
     // service workers aren't used in the desktop app
     if (pathname === '/registerSW.js' || pathname === '/sw.js') return new Response('', { headers: { 'content-type': 'text/javascript' } })
     let file = path.normalize(path.join(DIST, decodeURIComponent(pathname)))
-    if (!file.startsWith(DIST)) return new Response('Forbidden', { status: 403 }) // path traversal guard
+    // path traversal guard: must stay inside dist/ (with the separator, so "dist-admin" etc. don't match)
+    if (file !== DIST && !file.startsWith(DIST + path.sep)) return new Response('Forbidden', { status: 403 })
     if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, 'index.html')
     const res = await net.fetch(pathToFileURL(file).toString())
     const headers = new Headers(res.headers)
@@ -80,7 +81,7 @@ function harden(w) {
     return { action: 'deny' }
   })
   w.webContents.on('will-navigate', (e, url) => {
-    if (!url.startsWith(ORIGIN)) {
+    if (!url.startsWith(ORIGIN + '/')) {
       e.preventDefault()
       if (url.startsWith('https://')) shell.openExternal(url)
     }
@@ -219,14 +220,25 @@ function buildTray() {
 }
 
 // ───────── renderer → main (validated) ─────────
-ipcMain.on('mony:open-external', (_e, url) => {
-  if (typeof url === 'string' && url.startsWith('https://') && url.length < 2000) shell.openExternal(url)
+// only our own page (app://mony) may use these channels
+const fromApp = (e) => {
+  try {
+    return new URL(e.senderFrame?.url ?? '').origin === new URL(ORIGIN + '/').origin
+  } catch {
+    return false
+  }
+}
+ipcMain.on('mony:open-external', (e, url) => {
+  if (!fromApp(e) || typeof url !== 'string' || url.length >= 2000) return
+  try {
+    if (new URL(url).protocol === 'https:') shell.openExternal(url)
+  } catch {}
 })
-ipcMain.on('mony:widget-action', (_e, href) => {
-  if (typeof href === 'string' && /^\?[a-z=&]+$/i.test(href)) showMain(href)
+ipcMain.on('mony:widget-action', (e, href) => {
+  if (fromApp(e) && typeof href === 'string' && /^\?[a-z=&0-9]+$/i.test(href)) showMain(href)
 })
-ipcMain.on('mony:widget-close', () => toggleWidget(false))
-ipcMain.on('mony:open-main', () => showMain())
+ipcMain.on('mony:widget-close', (e) => fromApp(e) && toggleWidget(false))
+ipcMain.on('mony:open-main', (e) => fromApp(e) && showMain())
 
 app.on('second-instance', () => showMain())
 app.on('before-quit', () => (quitting = true))

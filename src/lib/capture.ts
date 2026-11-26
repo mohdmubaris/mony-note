@@ -102,6 +102,21 @@ export async function suggestCategory(merchant?: string) {
  *  - PWA share target / deep link:  /?capture=<text>   or  /?text=<text>
  *  - iOS Shortcut automation:       mony-note://capture?text=<message>
  */
+/**
+ * A per-device secret for the iPhone Shortcut link. Only links that carry it may record a transaction
+ * straight away (with &cat=); any other link — e.g. one someone sent you — only lands in the Inbox,
+ * so nobody can add transactions to your book by making you open a link.
+ */
+export async function captureKey(): Promise<string> {
+  // kept in settings, so it syncs to every device signed in to the same account
+  let k = await getSetting<string | null>('captureKey', null)
+  if (!k) {
+    k = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('')
+    await db.settings.put({ key: 'captureKey', value: k })
+  }
+  return k
+}
+
 export async function ingestFromUrl(): Promise<boolean> {
   const u = new URL(location.href)
   const text = u.searchParams.get('capture') || u.searchParams.get('text') || u.searchParams.get('body')
@@ -109,11 +124,15 @@ export async function ingestFromUrl(): Promise<boolean> {
   const src = (u.searchParams.get('source') as InboxItem['source']) || 'share'
   // iPhone Shortcut with a "Choose from Menu" step sends the chosen category: &cat=Food
   const cat = u.searchParams.get('cat')?.trim().toLowerCase()
-  // use the link up right away, so it can never be added twice
-  for (const k of ['cat', 'capture', 'text', 'body', 'title', 'source']) u.searchParams.delete(k)
+  const given = u.searchParams.get('k')
+  // use the link up right away (before any await), so it can never be added twice
+  for (const k of ['cat', 'capture', 'text', 'body', 'title', 'source', 'k']) u.searchParams.delete(k)
   history.replaceState(null, '', u.pathname + (u.search || '') + u.hash)
+  const mine = await getSetting<string | null>('captureKey', null)
+  const trusted = !!given && !!mine && given === mine
+  if (text.length > 2000) return false
   const r = await ingest(text, src)
-  if (cat && r.status === 'inbox' && r.id) {
+  if (cat && trusted && r.status === 'inbox' && r.id) {
     const item = await db.inbox.get(r.id)
     const kind = item?.parsed.type === 'income' || item?.parsed.type === 'deposit' ? 'income' : 'expense'
     const c = (await db.categories.toArray()).find((x) => !x.archived && x.kind === kind && x.name.toLowerCase() === cat)
