@@ -1,0 +1,255 @@
+import { motion } from 'framer-motion'
+import { useEffect, useRef, useState } from 'react'
+import { Icon } from '../components/Icon'
+import { AppleIcon, FacebookIcon, GoogleIcon } from '../components/Logo'
+import { confirmDialog, Row, Screen, Sheet } from '../components/ui'
+import { setSetting } from '../db'
+import { authConfigured, changePassword, deleteUser, passwordStrength, resendVerification, signOutUser, updateName, watchUser, type AppUser } from '../lib/auth'
+import { compressImage } from '../lib/ocr'
+import { useUI, type AppData } from '../store'
+import { Spinner } from './Auth'
+
+export interface Profile {
+  name?: string
+  email?: string
+  phone?: string
+  country?: string
+  birthday?: string
+  avatar?: string
+}
+
+export interface Session {
+  mode: 'guest' | 'account'
+  uid?: string
+  provider?: AppUser['provider']
+}
+
+export function Avatar({ profile, size = 64 }: { profile?: Profile; size?: number }) {
+  const initials = (profile?.name || profile?.email || '🙂')
+    .split(/[\s@]/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((s) => s[0]?.toUpperCase())
+    .join('')
+  return profile?.avatar ? (
+    <img className="avatar" src={profile.avatar} alt="Profile" width={size} height={size} style={{ width: size, height: size }} />
+  ) : (
+    <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.38 }}>
+      {initials || '🙂'}
+    </span>
+  )
+}
+
+/** Keeps the signed-in Firebase user available to screens */
+export function useAuthUser() {
+  const [u, setU] = useState<AppUser | null>(null)
+  useEffect(() => watchUser(setU), [])
+  return u
+}
+
+export function ProfileScreen({ d }: { d: AppData }) {
+  const { toast } = useUI()
+  const profile = (d.settings.profile as Profile) ?? {}
+  const session = d.settings.session as Session | undefined
+  const user = useAuthUser()
+  const isAccount = session?.mode === 'account'
+  const [p, setP] = useState<Profile>(profile)
+  const [dirty, setDirty] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [pwOpen, setPwOpen] = useState(false)
+  const file = useRef<HTMLInputElement>(null)
+  const up = (x: Partial<Profile>) => {
+    setP((s) => ({ ...s, ...x }))
+    setDirty(true)
+  }
+
+  const save = async () => {
+    setSaving(true)
+    try {
+      await setSetting('profile', p)
+      if (isAccount && p.name !== profile.name) await updateName(p.name ?? '').catch(() => {})
+      setDirty(false)
+      toast('Profile saved', '✅')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const signOut = async () => {
+    if (!(await confirmDialog({ title: 'Sign out?', text: 'Your data stays on this device. Sign in again any time.', ok: 'Sign out' }))) return
+    await signOutUser().catch(() => {})
+    await setSetting('session', null)
+  }
+
+  const provider = session?.provider ?? 'guest'
+  const ProvIcon = provider === 'google' ? GoogleIcon : provider === 'apple' ? AppleIcon : provider === 'facebook' ? FacebookIcon : null
+
+  return (
+    <Screen
+      title="Profile"
+      back
+      pushed
+      right={
+        dirty && (
+          <motion.button initial={{ scale: 0 }} animate={{ scale: 1 }} whileTap={{ scale: 0.9 }} className="pill-btn" style={{ background: 'var(--accent)', color: '#fff', padding: '0 18px', border: 0 }} onClick={save}>
+            {saving ? <Spinner size={16} /> : 'Save'}
+          </motion.button>
+        )
+      }
+    >
+      <div className="center" style={{ marginBottom: 22 }}>
+        <motion.button whileTap={{ scale: 0.95 }} onClick={() => file.current?.click()} style={{ position: 'relative', display: 'inline-block' }} aria-label="Change profile photo">
+          <motion.div key={p.avatar} initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 18 }}>
+            <Avatar profile={p} size={112} />
+          </motion.div>
+          <span style={{ position: 'absolute', right: 0, bottom: 4, width: 36, height: 36, borderRadius: '50%', background: 'var(--accent)', color: '#fff', display: 'grid', placeItems: 'center', border: '3px solid var(--bg)' }}>
+            <Icon name="camera" size={17} />
+          </span>
+        </motion.button>
+        <input
+          ref={file}
+          hidden
+          type="file"
+          accept="image/*"
+          onChange={async (e) => {
+            const f = e.target.files?.[0]
+            e.target.value = ''
+            if (f) up({ avatar: await compressImage(f, 360) })
+          }}
+        />
+        <div style={{ fontSize: 22, fontWeight: 750, marginTop: 10 }}>{p.name || 'Your name'}</div>
+        <div className="hstack muted" style={{ justifyContent: 'center', gap: 6, fontSize: 14 }}>
+          {ProvIcon && <ProvIcon size={15} />}
+          {isAccount ? user?.email ?? p.email ?? 'Signed in' : 'Guest · data on this device'}
+        </div>
+        {p.avatar && (
+          <button className="muted" style={{ fontSize: 13, marginTop: 6 }} onClick={() => up({ avatar: undefined })}>
+            Remove photo
+          </button>
+        )}
+      </div>
+
+      <div className="section-title sm">Details</div>
+      <div className="card">
+        <div className="field">
+          <label>Full name</label>
+          <input className="input" autoComplete="name" value={p.name ?? ''} onChange={(e) => up({ name: e.target.value })} />
+        </div>
+        <div className="field">
+          <label>Email</label>
+          <input className="input" type="email" autoComplete="email" value={(isAccount ? user?.email : p.email) ?? ''} disabled={isAccount} onChange={(e) => up({ email: e.target.value })} style={{ opacity: isAccount ? 0.7 : 1 }} />
+        </div>
+        <div className="grid-2">
+          <div className="field">
+            <label>Phone</label>
+            <input className="input" type="tel" autoComplete="tel" placeholder="+971 50 000 0000" value={p.phone ?? ''} onChange={(e) => up({ phone: e.target.value })} />
+          </div>
+          <div className="field">
+            <label>Country</label>
+            <input className="input" autoComplete="country-name" placeholder="United Arab Emirates" value={p.country ?? ''} onChange={(e) => up({ country: e.target.value })} />
+          </div>
+        </div>
+        <div className="field" style={{ marginBottom: 0 }}>
+          <label>Birthday</label>
+          <input className="input" type="date" value={p.birthday ?? ''} onChange={(e) => up({ birthday: e.target.value })} />
+        </div>
+      </div>
+      {dirty && (
+        <motion.button initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="btn primary block mt" onClick={save}>
+          {saving ? <Spinner /> : 'Save changes'}
+        </motion.button>
+      )}
+
+      <div className="section-title sm">Account</div>
+      {isAccount ? (
+        <div className="list">
+          {user && !user.verified && provider === 'password' && (
+            <Row icon="mail" color="#FF9F0A" title="Verify your email" sub="Tap to resend the verification link" onClick={async () => (await resendVerification().catch(() => {}), toast('Verification email sent', '📧'))} />
+          )}
+          {provider === 'password' && <Row icon="lock" color="#30D158" title="Change password" chevron onClick={() => setPwOpen(true)} />}
+          <Row icon="back" color="#8E8E93" title="Sign out" onClick={signOut} />
+          <Row
+            icon="trash"
+            color="#FF453A"
+            title="Delete account"
+            danger
+            onClick={async () => {
+              if (!(await confirmDialog({ title: 'Delete your account?', text: 'Your online account will be permanently deleted. Data on this device stays until you remove it in Data settings.', ok: 'Delete', danger: true }))) return
+              try {
+                await deleteUser()
+                await setSetting('session', null)
+              } catch (e) {
+                toast((e as Error).message, '⚠️')
+              }
+            }}
+          />
+        </div>
+      ) : (
+        <>
+          <motion.button
+            whileTap={{ scale: 0.98 }}
+            className="card"
+            onClick={() => setSetting('session', null)}
+            style={{ width: '100%', textAlign: 'left', display: 'flex', gap: 14, alignItems: 'center', background: 'linear-gradient(135deg, color-mix(in srgb, var(--brand-1) 26%, var(--card)), color-mix(in srgb, var(--brand-2) 22%, var(--card)))' }}
+          >
+            <span style={{ fontSize: 34 }}>☁️</span>
+            <div className="grow">
+              <div style={{ fontWeight: 700 }}>Sign in or create an account</div>
+              <div className="muted" style={{ fontSize: 14 }}>
+                Use Apple, Google, Facebook or email. Your data on this device is kept.
+              </div>
+            </div>
+            <Icon name="chev" style={{ color: 'var(--text-3)' }} />
+          </motion.button>
+          {!authConfigured && <p className="note">Online accounts will be available once the cloud service is connected.</p>}
+        </>
+      )}
+
+      <ChangePassword open={pwOpen} onClose={() => setPwOpen(false)} />
+    </Screen>
+  )
+}
+
+function ChangePassword({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { toast } = useUI()
+  const [cur, setCur] = useState('')
+  const [next, setNext] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const s = passwordStrength(next)
+  return (
+    <Sheet open={open} onClose={onClose} title="Change password">
+      <div className="field">
+        <label>Current password</label>
+        <input className="input" type="password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} />
+      </div>
+      <div className="field">
+        <label>New password</label>
+        <input className="input" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
+        {next && <div style={{ fontSize: 12, fontWeight: 600, color: s >= 3 ? 'var(--green)' : s >= 2 ? 'var(--orange)' : 'var(--red)' }}>{['Too weak', 'Weak', 'Okay', 'Strong', 'Very strong'][s]}</div>}
+      </div>
+      {err && <div className="auth-err">{err}</div>}
+      <button
+        className="btn primary block"
+        disabled={busy || !cur || next.length < 8}
+        onClick={async () => {
+          setBusy(true)
+          setErr(null)
+          try {
+            await changePassword(cur, next)
+            toast('Password changed', '🔒')
+            setCur('')
+            setNext('')
+            onClose()
+          } catch (e) {
+            setErr((e as Error).message)
+          } finally {
+            setBusy(false)
+          }
+        }}
+      >
+        {busy ? <Spinner /> : 'Update password'}
+      </button>
+    </Sheet>
+  )
+}

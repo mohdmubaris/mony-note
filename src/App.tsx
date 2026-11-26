@@ -1,0 +1,687 @@
+import { AnimatePresence, motion, MotionConfig } from 'framer-motion'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
+import { ErrorBoundary } from './components/ErrorBoundary'
+import { Icon, type IconName } from './components/Icon'
+import { Logo } from './components/Logo'
+import { Overlays } from './components/Overlays'
+import { TxSheet } from './components/TxSheet'
+import { ConfirmHost, spring, useIsDesktop } from './components/ui'
+import { ensureSeed, setSetting } from './db'
+import { authConfigured, watchUser, type AppUser } from './lib/auth'
+import { AuthScreen } from './screens/Auth'
+import { Onboarding, Permissions, Splash } from './screens/Onboarding'
+import { Avatar, ProfileScreen, type Profile, type Session } from './screens/Profile'
+import { ingest, ingestFromUrl } from './lib/capture'
+import { APP_VERSION, fetchRemoteConfig, heartbeat, reportError, syncParserRules, versionLess, type RemoteConfig } from './lib/cloud'
+import { donationAnswer, shouldAskForDonation } from './lib/donate'
+import { dueReminders } from './lib/ledger'
+import { cleanupDemoSpaces, joinSpace, myDisplayName, publish, subscribeSpace } from './lib/spaces'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { confirmDialog } from './components/ui'
+import { db } from './db'
+import { autoBackupTick, watchChanges } from './lib/vault'
+import { DonatePrompt, DonateScreen } from './screens/Donate'
+import { WidgetsScreen } from './screens/Widgets'
+import { widgetSnapshot } from './lib/widgets'
+import { checkRenewalAlerts, notify, processPlanned } from './lib/data'
+import { Budgets } from './screens/Budgets'
+import { CaptureSetup, Inbox, MonthBalance, Photos, SafeDetail, Subscriptions } from './screens/Capture'
+import { AccountDetail, Accounts, Categories, CategoryDetail, Goals, PlannedScreen } from './screens/Manage'
+import { Friends, PersonDetail } from './screens/Friends'
+import { LegalScreen } from './screens/Legal'
+import { SpaceDetail } from './screens/Spaces'
+import { More } from './screens/More'
+import { Overview } from './screens/Overview'
+import { About, checkPin, DataScreen, General, ImportExport, Notifications, Privacy, Support, type StoredPin } from './screens/Settings'
+import { Tracking } from './screens/Tracking'
+import { AlertsScreen } from './screens/Alerts'
+import { InvestmentsScreen } from './screens/Investments'
+import { runAutoNotices, syncAdminNotices } from './lib/notices'
+import { AppBanner } from './components/AppBanner'
+import { UIProvider, useAppearance, useData, useTheme, useUI, type AppData, type Route, type Tab } from './store'
+import type { ThemeMode } from './types'
+
+const TABS: { id: Tab; label: string; icon: IconName }[] = [
+  { id: 'tracking', label: 'Tracking', icon: 'tracking' },
+  { id: 'overview', label: 'Overview', icon: 'overview' },
+  { id: 'budgets', label: 'Budgets', icon: 'budgets' },
+  { id: 'friends', label: 'Friends', icon: 'people' },
+  { id: 'more', label: 'More', icon: 'more' },
+]
+
+export default function App() {
+  return (
+    <UIProvider>
+      <Root />
+    </UIProvider>
+  )
+}
+
+function Root() {
+  const [ready, setReady] = useState(false)
+  const [splashDone, setSplashDone] = useState(false)
+  useEffect(() => {
+    ensureSeed().then(() => setReady(true))
+    const reduce = localStorage.getItem('look-cache')?.includes('"motion":"reduce"')
+    const t = setTimeout(() => setSplashDone(true), reduce ? 500 : 1900)
+    return () => clearTimeout(t)
+  }, [])
+  const d = useData()
+  useTheme(d?.settings.theme as ThemeMode | undefined)
+  const reduceMotion = useAppearance(d?.settings)
+  const session = d?.settings.session as Session | null | undefined
+
+  // An account session ends when Firebase says the user is signed out (e.g. "remember me" was off)
+  useEffect(() => {
+    if (session?.mode !== 'account' || !authConfigured) return
+    return watchUser((u) => {
+      if (!u) setSetting('session', null)
+    })
+  }, [session?.mode])
+
+  const onAuthed = async (u: AppUser) => {
+    const prev = ((d?.settings.profile as Profile) ?? {}) as Profile
+    await setSetting('profile', { ...prev, name: prev.name || u.name || undefined, email: u.email ?? prev.email, avatar: prev.avatar || u.photo || undefined })
+    await setSetting('session', { mode: 'account', uid: u.uid, provider: u.provider } satisfies Session)
+  }
+
+  const phase = !splashDone || !ready || !d ? 'splash' : !d.settings.onboarded ? 'onboard' : !d.settings.permsDone ? 'perms' : !session ? 'auth' : 'app'
+
+  return (
+    <MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>
+      <div className="ambient" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+        <i />
+        <i />
+      </div>
+      <ErrorBoundary>
+        <AnimatePresence mode="wait">
+          {phase === 'splash' && <Splash key="splash" />}
+          {phase === 'onboard' && <Onboarding key="onboard" onDone={() => setSetting('onboarded', true)} />}
+          {phase === 'perms' && d && <Permissions key="perms" currency={(d.settings.currency as string) || 'USD'} hasData={d.txs.length > 0} onDone={() => setSetting('permsDone', true)} />}
+          {phase === 'auth' && <AuthScreen key="auth" onAuthed={onAuthed} onGuest={() => setSetting('session', { mode: 'guest' } satisfies Session)} />}
+          {phase === 'app' && d && (
+            <motion.div key="app" style={{ height: '100%' }} initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}>
+              <Shell d={d} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </ErrorBoundary>
+      <Overlays />
+    </MotionConfig>
+  )
+}
+
+function Shell({ d }: { d: AppData }) {
+  const ui = useUI()
+  const { tab, setTab, stack, openTx, toast, togglePrivacy, privacy } = ui
+  const desktop = useIsDesktop()
+  const [locked, setLocked] = useState(!!d.settings.pin)
+  const [dragging, setDragging] = useState(false)
+  const [remote, setRemote] = useState<RemoteConfig | null>(null)
+  const [askDonate, setAskDonate] = useState(false)
+  // latest values for use inside timers (avoid stale closures)
+  const live = useRef({ txOpen: false, locked: false })
+  live.current = { txOpen: !!ui.txDraft, locked }
+
+  // once in a while, right after a happy moment (a saved transaction), politely ask for a donation
+  const donateTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => {
+    if (!ui.burst) return // the burst clearing itself must NOT cancel the pending check
+    if (donateTimer.current) clearTimeout(donateTimer.current)
+    donateTimer.current = setTimeout(async () => {
+      if (live.current.txOpen || live.current.locked) return
+      if (await shouldAskForDonation()) {
+        await donationAnswer('asked')
+        setAskDonate(true)
+      }
+    }, 1900)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ui.burst?.id])
+  useEffect(() => () => void (donateTimer.current && clearTimeout(donateTimer.current)), [])
+  const [hiddenAnn, setHiddenAnn] = useState(() => localStorage.getItem('ann-dismissed'))
+
+  // crash reports (throttled)
+  useEffect(() => {
+    let last = 0
+    const send = (msg: string, stack?: string) => {
+      if (Date.now() - last < 30000) return
+      last = Date.now()
+      reportError(msg, stack)
+    }
+    const onErr = (e: ErrorEvent) => send(e.message, e.error?.stack)
+    const onRej = (e: PromiseRejectionEvent) => send(String(e.reason?.message ?? e.reason), e.reason?.stack)
+    window.addEventListener('error', onErr)
+    window.addEventListener('unhandledrejection', onRej)
+    return () => (window.removeEventListener('error', onErr), window.removeEventListener('unhandledrejection', onRej))
+  }, [])
+
+  // start-up tasks: deep-link capture, planned items, renewal alerts
+  useEffect(() => {
+    ingestFromUrl().then((got) => got && toast('Bank message captured', '⚡'))
+    const q = new URLSearchParams(location.search)
+    const nt = q.get('new')
+    if (nt) {
+      openTx({ ...(['expense', 'income', 'deposit', 'withdrawal', 'saving', 'transfer'].includes(nt) ? { type: nt as never } : {}), skipPicker: !!q.get('scan') })
+      if (q.get('scan')) setTimeout(() => document.querySelector<HTMLInputElement>('input[type=file][accept*="pdf"]')?.click(), 600)
+    }
+    if (q.get('open') === 'inbox') ui.push('inbox')
+    if (q.has('new') || q.has('open')) history.replaceState(null, '', location.pathname)
+    processPlanned().then((r) => r.length && toast(`Reminder: ${r[0]}${r.length > 1 ? ` +${r.length - 1}` : ''}`, '🗓️'))
+    checkRenewalAlerts()
+    // friends ledger: due today / overdue
+    const due = dueReminders(d.people, d.debts)
+    if (due.length) {
+      setTimeout(() => toast(due.length === 1 ? due[0] : `${due[0]} · +${due.length - 1} more`, '⏰'), 1200)
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') notify('Friends ledger', due.join('\n'))
+    }
+    if (d.settings.blurOnStart && !privacy) togglePrivacy()
+    const beat = () => (d.settings.session as Session | null)?.mode === 'account' && heartbeat((d.settings.profile as Profile) ?? {}, !!d.settings.pro)
+    beat()
+    fetchRemoteConfig().then(setRemote)
+    syncParserRules()
+    cleanupDemoSpaces()
+    watchChanges()
+    const id = setInterval(checkRenewalAlerts, 60 * 60 * 1000)
+    const hb = setInterval(beat, 3 * 60 * 60 * 1000)
+    const ab = setInterval(autoBackupTick, 15 * 60 * 1000)
+    const onHide = () => document.visibilityState === 'hidden' && autoBackupTick()
+    document.addEventListener('visibilitychange', onHide)
+    return () => (clearInterval(id), clearInterval(hb), clearInterval(ab), document.removeEventListener('visibilitychange', onHide))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Shared spaces: live subscription + publish my shared items when my data changes
+  const spaceList = useLiveQuery(() => db.spaces.toArray(), []) ?? []
+  const spaceSig = spaceList.map((s) => `${s.id}:${s.keyVersion}:${!!s.key}`).join(',')
+  useEffect(() => {
+    const subs = spaceList.filter((s) => !s.demo && s.key !== undefined).map((s) => subscribeSpace(s))
+    return () => subs.forEach((u) => u())
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spaceSig])
+  useEffect(() => {
+    if (!spaceList.length) return
+    const t = setTimeout(async () => {
+      for (const s of await db.spaces.toArray()) await publish(s, d).catch(() => {})
+    }, 3000)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [d, spaceList.map((s) => JSON.stringify([s.sharing, s.mine, s.keyVersion, !!s.key])).join('|')])
+  // brand-new members wait for the key: subscribe even before they have one
+  useEffect(() => {
+    const waiting = spaceList.filter((s) => !s.demo && !s.key).map((s) => subscribeSpace(s))
+    return () => waiting.forEach((u) => u())
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spaceSig])
+
+  // joining a space from an invite link (?join=SPACE.TOKEN) or the "Join with link" sheet
+  const [joinReq, setJoinReq] = useState<string | null>(() => new URLSearchParams(location.search).get('join'))
+  useEffect(() => {
+    if (new URLSearchParams(location.search).has('join')) history.replaceState(null, '', location.pathname)
+    const h = (e: Event) => setJoinReq((e as CustomEvent<string>).detail)
+    window.addEventListener('mony-join', h)
+    return () => window.removeEventListener('mony-join', h)
+  }, [])
+  useEffect(() => {
+    if (!joinReq) return
+    const [sid, token] = joinReq.split('.')
+    setJoinReq(null)
+    if (!sid || !token) return toast('This invite link is not valid', '⚠️')
+    if ((d.settings.session as { mode?: string } | null)?.mode !== 'account') return toast('Sign in to an account (More → Profile), then open the invite again', '🔐')
+    confirmDialog({ title: 'Join shared space?', text: 'You will choose what you share before anything is sent. Shared data is end-to-end encrypted.', ok: 'Join' }).then(async (ok) => {
+      if (!ok) return
+      try {
+        const s = await joinSpace(sid, token, await myDisplayName())
+        toast(`Joined ${s.name}`, '✅')
+        ui.push('space', { id: s.id })
+      } catch (e) {
+        toast((e as Error).message, '⚠️')
+      }
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [joinReq])
+
+  // Windows app: tray menu / desktop widget actions (Add expense, Add income, Scan receipt)
+  useEffect(() => {
+    const el = (window as unknown as { electron?: { onAction: (cb: (h: string) => void) => () => void } }).electron
+    if (!el) return
+    return el.onAction((href) => {
+      const q = new URLSearchParams(href.replace(/^\?/, ''))
+      const t = q.get('new')
+      if (t && ['expense', 'income', 'deposit', 'withdrawal', 'saving', 'transfer'].includes(t)) {
+        openTx({ type: t as never, skipPicker: !!q.get('scan') })
+        if (q.get('scan')) setTimeout(() => document.querySelector<HTMLInputElement>('input[type=file][accept*="pdf"]')?.click(), 600)
+      }
+    })
+  }, [openTx])
+
+  // notification center: automatic reminders from my own data (debounced), news from the admin
+  const dRef = useRef(d)
+  dRef.current = d
+  useEffect(() => {
+    const t = setTimeout(() => runAutoNotices(dRef.current), 2500)
+    return () => clearTimeout(t)
+  }, [d])
+  useEffect(() => {
+    const first = setTimeout(syncAdminNotices, 4000)
+    const hourly = setInterval(() => (runAutoNotices(dRef.current), syncAdminNotices()), 60 * 60 * 1000)
+    return () => (clearTimeout(first), clearInterval(hourly))
+  }, [])
+
+  // widget snapshot for native home-screen widgets (iOS/Android/desktop read this JSON)
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try {
+        const snap = JSON.stringify(widgetSnapshot(d.widgets, d))
+        localStorage.setItem('widget-snapshot', snap)
+        ;(window as unknown as { MonyWidgets?: { update: (s: string) => void } }).MonyWidgets?.update(snap)
+      } catch {
+        /* ignore */
+      }
+    }, 800)
+    return () => clearTimeout(t)
+  }, [d])
+
+  // daily reminder (while the app is open/installed)
+  useEffect(() => {
+    if (!d.settings.dailyReminder) return
+    const t = setInterval(() => {
+      const now = new Date()
+      const hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+      const key = 'reminded-' + now.toDateString()
+      if (hm === ((d.settings.reminderTime as string) || '21:00') && !localStorage.getItem(key)) {
+        localStorage.setItem(key, '1')
+        notify('Mony Note', "Don't forget to record today's spending 🪙")
+      }
+    }, 30000)
+    return () => clearInterval(t)
+  }, [d.settings.dailyReminder, d.settings.reminderTime])
+
+  // Ctrl+V a bank message anywhere → capture
+  useEffect(() => {
+    const onPaste = async (e: ClipboardEvent) => {
+      const t = e.target as HTMLElement
+      if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') return
+      const text = e.clipboardData?.getData('text')
+      if (!text) return
+      const r = await ingest(text, 'paste')
+      if (r.status === 'inbox') {
+        toast('Transaction detected — check your Inbox', '⚡')
+        ui.push('inbox')
+      } else if (r.status === 'saved') toast('Recorded automatically', '⚡')
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  }, [toast, ui])
+
+  // Keyboard shortcuts on desktop: N = new, 1-4 = tabs, B = blur
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement
+      if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || ui.txDraft || e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.key === 'n' || e.key === 'N') (e.preventDefault(), openTx())
+      if (e.key === 'b' || e.key === 'B') togglePrivacy()
+      const i = ['1', '2', '3', '4', '5'].indexOf(e.key)
+      if (i >= 0) setTab(TABS[i].id)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [openTx, setTab, togglePrivacy, ui.txDraft])
+
+  // Shake phone → privacy blur
+  useEffect(() => {
+    if (d.settings.shakeBlur === false) return
+    let last = 0
+    let lx = 0,
+      ly = 0,
+      lz = 0
+    const onMotion = (e: DeviceMotionEvent) => {
+      const a = e.accelerationIncludingGravity
+      if (!a || a.x == null || a.y == null || a.z == null) return
+      const delta = Math.abs(a.x - lx) + Math.abs(a.y - ly) + Math.abs(a.z - lz)
+      lx = a.x
+      ly = a.y
+      lz = a.z
+      if (delta > 38 && Date.now() - last > 1200) {
+        last = Date.now()
+        togglePrivacy()
+      }
+    }
+    window.addEventListener('devicemotion', onMotion)
+    return () => window.removeEventListener('devicemotion', onMotion)
+  }, [d.settings.shakeBlur, togglePrivacy])
+
+  // Drag & drop a receipt onto the window → open new transaction and scan
+  useEffect(() => {
+    const over = (e: DragEvent) => {
+      if (e.dataTransfer?.types.includes('Files')) {
+        e.preventDefault()
+        setDragging(true)
+      }
+    }
+    const leave = (e: DragEvent) => {
+      if (!e.relatedTarget) setDragging(false)
+    }
+    const drop = (e: DragEvent) => {
+      e.preventDefault()
+      setDragging(false)
+      const f = e.dataTransfer?.files?.[0]
+      if (f) {
+        openTx({ skipPicker: true })
+        setTimeout(() => window.dispatchEvent(new CustomEvent('mony-scan', { detail: f })), 450)
+      }
+    }
+    window.addEventListener('dragover', over)
+    window.addEventListener('dragleave', leave)
+    window.addEventListener('drop', drop)
+    return () => {
+      window.removeEventListener('dragover', over)
+      window.removeEventListener('dragleave', leave)
+      window.removeEventListener('drop', drop)
+    }
+  }, [openTx])
+
+  const top = stack[stack.length - 1]
+  const tabScreen = tab === 'tracking' ? <Tracking d={d} /> : tab === 'overview' ? <Overview d={d} /> : tab === 'budgets' ? <Budgets d={d} /> : tab === 'friends' ? <Friends d={d} /> : <More d={d} />
+
+  return (
+    <div className="shell">
+      {desktop && <Sidebar d={d} />}
+      <main className="stage">
+        {/* Tabs swap instantly (no cross-fade overlap); the new screen eases in */}
+        <motion.div
+          key={'tab-' + tab}
+          className="tab-layer"
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: top ? 0.55 : 1, scale: top ? 0.97 : 1, y: 0, x: top ? (desktop ? 0 : '-22%') : 0 }}
+          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        >
+          {tabScreen}
+        </motion.div>
+        {/* keyed by tab: switching tabs drops pushed screens at once instead of sliding them over the new tab */}
+        <AnimatePresence key={'stack-' + tab} initial={false}>
+          {stack.map((r) => (
+            <motion.div
+              key={r.key}
+              style={{ position: 'absolute', inset: 0, zIndex: 5, boxShadow: '-20px 0 50px rgba(0,0,0,.25)' }}
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ type: 'spring', stiffness: 380, damping: 40 }}
+              drag={desktop ? false : 'x'}
+              dragConstraints={{ left: 0, right: 0 }}
+              dragElastic={{ left: 0, right: 0.8 }}
+              dragDirectionLock
+              onDragEnd={(_, i) => {
+                if (i.offset.x > 110 || i.velocity.x > 600) ui.pop()
+              }}
+            >
+              <RouteView r={r} d={d} />
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </main>
+      {!desktop && <TabBar d={d} />}
+      <AppBanner stores={remote?.stores} />
+      <TxSheet />
+      <DonatePrompt open={askDonate} onClose={() => setAskDonate(false)} />
+      <ScanBridge />
+      <ConfirmHost />
+      <AnimatePresence>
+        {dragging && (
+          <motion.div
+            className="backdrop"
+            style={{ zIndex: 400, display: 'grid', placeItems: 'center' }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+          >
+            <div className="card glassy center" style={{ padding: 40, border: '2px dashed var(--accent)' }}>
+              <div style={{ fontSize: 50 }}>🧾</div>
+              <div style={{ fontWeight: 700, fontSize: 20 }}>Drop receipt or PDF to scan</div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <AnimatePresence>{locked && <LockScreen hash={d.settings.pin as StoredPin | string}onUnlock={() => setLocked(false)} />}</AnimatePresence>
+      <AnimatePresence>
+        {remote?.announcement?.text && hiddenAnn !== remote.announcement.id && (
+          <motion.div
+            className="announce glass"
+            initial={{ y: -80, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: -80, opacity: 0 }}
+            transition={spring}
+            style={{ '--c': remote.announcement.tone === 'warning' ? 'var(--orange)' : remote.announcement.tone === 'success' ? 'var(--green)' : 'var(--accent)' } as React.CSSProperties}
+          >
+            <span style={{ fontSize: 20 }}>{remote.announcement.tone === 'warning' ? '⚠️' : remote.announcement.tone === 'success' ? '🎉' : '📣'}</span>
+            <span className="grow">{remote.announcement.text}</span>
+            <button
+              aria-label="Dismiss"
+              onClick={() => {
+                localStorage.setItem('ann-dismissed', remote.announcement!.id)
+                setHiddenAnn(remote.announcement!.id)
+              }}
+            >
+              <Icon name="close" size={18} />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {(remote?.maintenance?.on || (remote?.minVersion && versionLess(APP_VERSION, remote.minVersion))) && (
+        <div className="lock" style={{ zIndex: 790 }}>
+          <div className="card center" style={{ maxWidth: 380, padding: 28 }}>
+            <Logo size={64} />
+            <h3 style={{ margin: '14px 0 8px' }}>{remote.maintenance?.on ? 'Quick maintenance' : 'Update required'}</h3>
+            <p className="muted" style={{ lineHeight: 1.5, margin: 0 }}>
+              {remote.maintenance?.on
+                ? remote.maintenance.message || "We're improving Mony Note. Your data is safe on this device. Please check back in a few minutes."
+                : 'A new version of Mony Note is available with important fixes. Please update to continue.'}
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Bridges drag-and-drop files into the open transaction sheet's scanner */
+function ScanBridge() {
+  useEffect(() => {
+    const h = (e: Event) => {
+      const f = (e as CustomEvent<File>).detail
+      const input = document.querySelector<HTMLInputElement>('input[type=file][accept*="pdf"]')
+      if (!input) return
+      const dt = new DataTransfer()
+      dt.items.add(f)
+      input.files = dt.files
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    }
+    window.addEventListener('mony-scan', h)
+    return () => window.removeEventListener('mony-scan', h)
+  }, [])
+  return null
+}
+
+function RouteView({ r, d }: { r: Route; d: AppData }) {
+  const id = r.params?.id as number
+  const map: Record<Route['name'], ReactNode> = {
+    accounts: <Accounts d={d} />,
+    account: <AccountDetail d={d} id={id} />,
+    categories: <Categories d={d} />,
+    category: <CategoryDetail d={d} id={id} />,
+    goals: <Goals d={d} />,
+    planned: <PlannedScreen d={d} />,
+    settings: <General d={d} />,
+    notifications: <Notifications d={d} />,
+    data: <DataScreen d={d} />,
+    privacy: <Privacy d={d} />,
+    importexport: <ImportExport />,
+    about: <About />,
+    inbox: <Inbox d={d} />,
+    'capture-setup': <CaptureSetup />,
+    subscriptions: <Subscriptions d={d} />,
+    month: <MonthBalance d={d} />,
+    safe: <SafeDetail d={d} />,
+    photos: <Photos d={d} />,
+    profile: <ProfileScreen d={d} />,
+    support: <Support d={d} />,
+    donate: <DonateScreen />,
+    widgets: <WidgetsScreen d={d} />,
+    person: <PersonDetail d={d} id={id} />,
+    space: <SpaceDetail d={d} id={String(r.params?.id ?? '')} />,
+    legal: <LegalScreen doc={r.params?.doc === 'terms' ? 'terms' : 'privacy'} />,
+    alerts: <AlertsScreen d={d} />,
+    investments: <InvestmentsScreen d={d} />,
+  }
+  return <>{map[r.name]}</>
+}
+
+function TabBar({ d }: { d: AppData }) {
+  const { tab, setTab } = useUI()
+  const idx = Math.max(0, TABS.findIndex((t) => t.id === tab))
+  // the highlight moves at once (its own tiny render); the new screen renders right after, in the background
+  const [sel, setSel] = useState(idx)
+  useEffect(() => setSel(idx), [idx])
+  return (
+    <nav className="tabbar glass" aria-label="Main">
+      {/* one indicator, moved with a CSS transform transition: it runs on the compositor,
+          so it stays smooth even while the next screen is being drawn */}
+      <span className="tab-ind" aria-hidden="true" style={{ transform: `translateX(${sel * 100}%)` }} />
+      {TABS.map((t, i) => (
+        <button
+          key={t.id}
+          className={`tab${sel === i ? ' active' : ''}`}
+          onClick={() => {
+            if (sel === i && tab === t.id) return
+            flushSync(() => setSel(i))
+            setTab(t.id)
+          }}
+          aria-current={tab === t.id ? 'page' : undefined}
+        >
+          <motion.span animate={{ y: sel === i ? -1 : 0, scale: sel === i ? 1.08 : 1 }} whileTap={{ scale: 0.86 }} transition={spring} style={{ display: 'grid' }}>
+            <Icon name={t.icon} />
+          </motion.span>
+          {t.label}
+          {t.id === 'more' && d.inbox.length > 0 && <span className="badge">{d.inbox.length}</span>}
+        </button>
+      ))}
+    </nav>
+  )
+}
+
+function Sidebar({ d }: { d: AppData }) {
+  const { tab, setTab, openTx, push, privacy, togglePrivacy } = useUI()
+  return (
+    <aside className="sidebar glass">
+      <div className="brand">
+        <Logo size={38} /> Mony Note
+      </div>
+      {TABS.map((t, i) => (
+        <button key={t.id} className={`side-item${tab === t.id ? ' active' : ''}`} onClick={() => setTab(t.id)} title={`${t.label} (${i + 1})`}>
+          {tab === t.id && <motion.span layoutId="sidehl" className="tab-hl" transition={spring} />}
+          <Icon name={t.icon} /> {t.label}
+        </button>
+      ))}
+      <button className="side-item" onClick={() => push('inbox')}>
+        <Icon name="inbox" /> Capture Inbox {d.inbox.length > 0 && <span className="badge">{d.inbox.length}</span>}
+      </button>
+      <button className="side-item" onClick={() => push('subscriptions')}>
+        <Icon name="repeat" /> Subscriptions
+      </button>
+      <button className="side-item" onClick={() => push('goals')}>
+        <Icon name="flag" /> Saving Goals
+      </button>
+      <button className="side-item" onClick={() => push('investments')}>
+        <Icon name="trend" /> Investments
+      </button>
+      <button className="side-item" onClick={() => push('alerts')}>
+        <Icon name="bell" /> Notifications
+      </button>
+      <button className="side-item" onClick={() => push('widgets')}>
+        <Icon name="budgets" /> Widgets
+      </button>
+      <div className="side-foot">
+        <button className="side-item" onClick={() => push('profile')} style={{ height: 58, gap: 12 }}>
+          <Avatar profile={(d.settings.profile as Profile) ?? {}} size={34} />
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text)' }}>{((d.settings.profile as Profile)?.name) || 'Profile'}</span>
+        </button>
+        <button className="side-item" onClick={togglePrivacy}>
+          <Icon name={privacy ? 'eyeOff' : 'eye'} /> {privacy ? 'Show amounts' : 'Hide amounts'}
+        </button>
+        <motion.button whileTap={{ scale: 0.96 }} whileHover={{ y: -2 }} className="side-add" onClick={() => openTx()} title="New transaction (N)">
+          <Icon name="plus" stroke={2.6} /> New transaction
+        </motion.button>
+      </div>
+    </aside>
+  )
+}
+
+function LockScreen({ hash, onUnlock }: { hash: StoredPin | string; onUnlock: () => void }) {
+  const [pin, setPin] = useState('')
+  const [err, setErr] = useState(0)
+  // lockout after repeated wrong PINs: 5 → 30 s, 8 → 5 min, 10+ → 30 min (survives reloads)
+  const [lockedUntil, setLockedUntil] = useState(() => Number(localStorage.getItem('pin-lock-until') ?? 0))
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    if (lockedUntil <= Date.now()) return
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [lockedUntil])
+  const wait = Math.max(0, Math.ceil((lockedUntil - now) / 1000))
+  useEffect(() => {
+    if (pin.length !== 4 || wait > 0) return
+    checkPin(pin, hash).then((ok) => {
+      if (ok) {
+        localStorage.removeItem('pin-fails')
+        localStorage.removeItem('pin-lock-until')
+        onUnlock()
+        return
+      }
+      const fails = Number(localStorage.getItem('pin-fails') ?? 0) + 1
+      localStorage.setItem('pin-fails', String(fails))
+      const secs = fails >= 10 ? 1800 : fails >= 8 ? 300 : fails >= 5 ? 30 : 0
+      if (secs) {
+        const until = Date.now() + secs * 1000
+        localStorage.setItem('pin-lock-until', String(until))
+        setLockedUntil(until)
+        setNow(Date.now())
+      }
+      setErr((e) => e + 1)
+      setPin('')
+    })
+  }, [pin, hash, onUnlock, wait])
+  return (
+    <motion.div className="lock" initial={{ opacity: 1 }} exit={{ opacity: 0, scale: 1.05 }} transition={{ duration: 0.35 }}>
+      <div className="center" style={{ width: 300 }}>
+        <div style={{ fontSize: 44 }}>🔒</div>
+        <div style={{ fontSize: 22, fontWeight: 700, margin: '8px 0 20px' }}>{wait > 0 ? `Too many tries · wait ${wait}s` : 'Enter PIN'}</div>
+        <motion.div key={err} animate={err ? { x: [0, -14, 14, -10, 10, 0] } : {}} className="hstack" style={{ justifyContent: 'center', gap: 16, marginBottom: 30 }}>
+          {[0, 1, 2, 3].map((i) => (
+            <motion.i key={i} animate={{ scale: pin.length > i ? 1.2 : 1 }} style={{ width: 14, height: 14, borderRadius: '50%', background: pin.length > i ? 'var(--text)' : 'var(--card-3)' }} />
+          ))}
+        </motion.div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 }}>
+          {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((k, i) =>
+            k ? (
+              <motion.button
+                key={i}
+                whileTap={{ scale: 0.88 }}
+                disabled={wait > 0}
+                onClick={() => setPin((p) => (k === '⌫' ? p.slice(0, -1) : (p + k).slice(0, 4)))}
+                style={{ height: 72, borderRadius: '50%', background: 'var(--card-2)', fontSize: 28, fontWeight: 500 }}
+              >
+                {k}
+              </motion.button>
+            ) : (
+              <span key={i} />
+            ),
+          )}
+        </div>
+      </div>
+    </motion.div>
+  )
+}

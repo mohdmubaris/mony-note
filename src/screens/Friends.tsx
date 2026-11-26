@@ -1,0 +1,677 @@
+import { AnimatePresence, motion } from 'framer-motion'
+import { useMemo, useRef, useState } from 'react'
+import { Icon } from '../components/Icon'
+import { canPickContact, parseVCard, pickContact } from '../lib/contacts'
+import { Amount, ColorPick, confirmDialog, Empty, Reveal, Screen, Segmented, Sheet, spring, Toggle } from '../components/ui'
+import { SpacesHome } from './Spaces'
+import { db } from '../db'
+import { dayKey, num, prettyDay, todayISO, toLocalISO } from '../lib/format'
+import { deleteDebt, initials, PERSON_COLORS, saveDebt, sendReminder, settleUp, summarize, summarizeAll, type PersonSummary } from '../lib/ledger'
+import { useUI, type AppData } from '../store'
+import type { Debt, Person } from '../types'
+
+// ───────── avatar ─────────
+export function PersonAvatar({ p, size = 44 }: { p: Pick<Person, 'name' | 'color' | 'emoji'>; size?: number }) {
+  return (
+    <span style={{ width: size, height: size, borderRadius: '50%', flexShrink: 0, display: 'grid', placeItems: 'center', background: `linear-gradient(145deg, ${p.color}, color-mix(in srgb, ${p.color} 60%, #000))`, color: '#fff', fontWeight: 800, fontSize: p.emoji ? size * 0.5 : size * 0.38 }}>
+      {p.emoji || initials(p.name) || '?'}
+    </span>
+  )
+}
+
+function dueLabel(due: string) {
+  const today = dayKey(todayISO())
+  const days = Math.round((new Date(due + 'T00:00').getTime() - new Date(today + 'T00:00').getTime()) / 86400000)
+  if (days < 0) return { text: `${-days}d overdue`, color: 'var(--red)' }
+  if (days === 0) return { text: 'due today', color: 'var(--orange)' }
+  if (days <= 3) return { text: `due in ${days}d`, color: 'var(--orange)' }
+  return { text: `due ${new Date(due + 'T00:00').toLocaleDateString('en-US', { day: 'numeric', month: 'short' })}`, color: 'var(--text-2)' }
+}
+
+type Filter = 'all' | 'get' | 'give' | 'overdue' | 'settled'
+
+// ───────────────────────── Friends tab ─────────────────────────
+export function Friends({ d }: { d: AppData }) {
+  const { push } = useUI()
+  const [filter, setFilter] = useState<Filter>('all')
+  const [q, setQ] = useState('')
+  const [entry, setEntry] = useState<Partial<Debt> | null>(null)
+  const [personEdit, setPersonEdit] = useState<Partial<Person> | null>(null)
+  const sum = useMemo(() => summarizeAll(d.people, d.debts), [d.people, d.debts])
+  const [view, setView] = useState<'ledger' | 'shared'>(() => (localStorage.getItem('friends-view') as 'shared') || 'ledger')
+  const switchView = (v: 'ledger' | 'shared') => {
+    setView(v)
+    localStorage.setItem('friends-view', v)
+  }
+  if (view === 'shared')
+    return (
+      <Screen title="Shared">
+        <div className="mb">
+          <Segmented value={view} onChange={switchView} options={[{ value: 'ledger', label: 'Friends ledger' }, { value: 'shared', label: 'Shared spaces' }]} />
+        </div>
+        <SpacesHome d={d} />
+      </Screen>
+    )
+
+  const rows = sum.rows
+    .filter((r) => (filter === 'get' ? r.balance > 0 : filter === 'give' ? r.balance < 0 : filter === 'settled' ? r.balance === 0 : filter === 'overdue' ? r.overdue > 0 : true))
+    .filter((r) => !q || r.person.name.toLowerCase().includes(q.toLowerCase()))
+    .sort((a, b) => b.overdue - a.overdue || Math.abs(b.balance) - Math.abs(a.balance) || (b.lastActivity ?? '').localeCompare(a.lastActivity ?? ''))
+
+  return (
+    <Screen
+      title="Friends"
+      right={
+        <motion.button whileTap={{ scale: 0.88 }} className="icon-btn" onClick={() => setPersonEdit({})} aria-label="Add friend">
+          <Icon name="plus" />
+        </motion.button>
+      }
+    >
+      <div className="mb">
+        <Segmented value={view} onChange={switchView} options={[{ value: 'ledger', label: 'Friends ledger' }, { value: 'shared', label: 'Shared spaces' }]} />
+      </div>
+      {/* summary */}
+      <Reveal>
+        <div className="card glassy" style={{ padding: 18 }}>
+          <div className="grid-2" style={{ gap: 14 }}>
+            <button className="led-tot" onClick={() => setFilter(filter === 'get' ? 'all' : 'get')} style={{ outline: filter === 'get' ? '2px solid var(--green)' : 'none' }}>
+              <span className="muted">You'll get</span>
+              <b style={{ color: 'var(--green)' }}>
+                <Amount value={sum.get} />
+              </b>
+              {sum.overdueGet > 0 && <small style={{ color: 'var(--red)' }}>⏰ {num(sum.overdueGet)} overdue</small>}
+            </button>
+            <button className="led-tot" onClick={() => setFilter(filter === 'give' ? 'all' : 'give')} style={{ outline: filter === 'give' ? '2px solid var(--red)' : 'none' }}>
+              <span className="muted">You'll give</span>
+              <b style={{ color: 'var(--red)' }}>
+                <Amount value={sum.give} />
+              </b>
+              {sum.overdueGive > 0 && <small style={{ color: 'var(--red)' }}>⏰ {num(sum.overdueGive)} overdue</small>}
+            </button>
+          </div>
+          {sum.get + sum.give > 0 && (
+            <>
+              <div className="led-bar">
+                <motion.i initial={{ width: 0 }} animate={{ width: `${(sum.get / (sum.get + sum.give)) * 100}%` }} transition={{ duration: 0.8 }} style={{ background: 'var(--green)' }} />
+                <motion.i initial={{ width: 0 }} animate={{ width: `${(sum.give / (sum.get + sum.give)) * 100}%` }} transition={{ duration: 0.8 }} style={{ background: 'var(--red)' }} />
+              </div>
+              <div className="muted center" style={{ fontSize: 13.5, marginTop: 8 }}>
+                Net: <b style={{ color: sum.net >= 0 ? 'var(--green)' : 'var(--red)' }}><Amount value={sum.net} sign animated={false} /></b> {sum.net >= 0 ? 'in your favour' : 'you owe overall'}
+              </div>
+            </>
+          )}
+        </div>
+      </Reveal>
+
+      {d.people.filter((p) => !p.archived).length === 0 ? (
+        <Empty
+          emoji="🤝"
+          title="Lend & borrow, without awkwardness"
+          text="Keep track of money you give to friends and money you borrow. Add a friend, then tap “I gave” or “I got”."
+          action={
+            <button className="btn primary" onClick={() => setPersonEdit({})}>
+              <Icon name="plus" /> Add a friend
+            </button>
+          }
+        />
+      ) : (
+        <>
+          <div className="hstack mt" style={{ gap: 10, flexWrap: 'wrap' }}>
+            <div style={{ position: 'relative', flex: '1 1 200px' }}>
+              <Icon name="search" size={17} style={{ position: 'absolute', left: 13, top: 16, color: 'var(--text-2)' }} />
+              <input className="input" style={{ paddingLeft: 38, height: 48 }} placeholder="Search friends" value={q} onChange={(e) => setQ(e.target.value)} />
+            </div>
+          </div>
+          <div className="chips" style={{ margin: '10px 0 4px' }}>
+            {(
+              [
+                ['all', 'All'],
+                ['get', '🟢 Owes me'],
+                ['give', '🔴 I owe'],
+                ['overdue', '⏰ Overdue'],
+                ['settled', '✓ Settled'],
+              ] as [Filter, string][]
+            ).map(([f, l]) => (
+              <button key={f} className={`chip${filter === f ? ' on' : ''}`} onClick={() => setFilter(f)}>
+                {l}
+              </button>
+            ))}
+          </div>
+          <div className="list mt">
+            <AnimatePresence initial={false}>
+              {rows.map((r) => (
+                <PersonRow key={r.person.id} r={r} onClick={() => push('person', { id: r.person.id })} />
+              ))}
+            </AnimatePresence>
+            {!rows.length && <div className="muted center" style={{ padding: 24 }}>No friends match.</div>}
+          </div>
+        </>
+      )}
+
+      <div className="card mt" style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+        <span style={{ fontSize: 22 }}>🔒</span>
+        <p className="muted" style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5 }}>
+          Your friends list and amounts are private and stay on your device. Nothing is shared with your friends unless you send a reminder.
+        </p>
+      </div>
+
+      <motion.button className="fab" onClick={() => setEntry({})} aria-label="New entry" initial={{ scale: 0 }} animate={{ scale: 1 }} whileTap={{ scale: 0.88 }} transition={spring}>
+        <Icon name="swap" stroke={2.4} />
+      </motion.button>
+
+      <EntrySheet d={d} entry={entry} onClose={() => setEntry(null)} />
+      <PersonSheet person={personEdit} onClose={() => setPersonEdit(null)} onCreated={(id) => push('person', { id })} />
+    </Screen>
+  )
+}
+
+function PersonRow({ r, onClick }: { r: PersonSummary; onClick: () => void }) {
+  const due = r.nextDue ? dueLabel(r.nextDue) : null
+  return (
+    <motion.button layout className="row" onClick={onClick} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }} style={{ minHeight: 68 }}>
+      <PersonAvatar p={r.person} />
+      <div className="main">
+        <div className="title" style={{ fontWeight: 600 }}>
+          {r.person.name}
+        </div>
+        <div className="sub">
+          {r.balance === 0 ? (
+            <span style={{ color: 'var(--green)' }}>✓ All settled</span>
+          ) : due ? (
+            <span style={{ color: due.color, fontWeight: due.color !== 'var(--text-2)' ? 600 : 400 }}>{due.text}</span>
+          ) : r.lastActivity ? (
+            `Last: ${prettyDay(dayKey(r.lastActivity))}`
+          ) : (
+            'No entries yet'
+          )}
+        </div>
+      </div>
+      <div style={{ textAlign: 'right' }}>
+        {r.balance !== 0 && (
+          <>
+            <div style={{ fontWeight: 750, color: r.balance > 0 ? 'var(--green)' : 'var(--red)' }}>
+              <Amount value={Math.abs(r.balance)} animated={false} />
+            </div>
+            <div className="muted" style={{ fontSize: 12 }}>
+              {r.balance > 0 ? 'owes you' : 'you owe'}
+            </div>
+          </>
+        )}
+      </div>
+    </motion.button>
+  )
+}
+
+// ───────────────────────── One friend ─────────────────────────
+export function PersonDetail({ d, id }: { d: AppData; id: number }) {
+  const { toast, pop } = useUI()
+  const person = d.people.find((p) => p.id === id)
+  const [entry, setEntry] = useState<Partial<Debt> | null>(null)
+  const [edit, setEdit] = useState<Partial<Person> | null>(null)
+  const s = useMemo(() => (person ? summarize(person, d.debts) : null), [person, d.debts])
+  const history = useMemo(() => {
+    const list = d.debts.filter((x) => x.personId === id).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt)
+    let run = 0
+    return list.map((x) => ((run += x.kind === 'gave' ? x.amount : -x.amount), { x, run: Math.round(run * 100) / 100 })).reverse()
+  }, [d.debts, id])
+  if (!person || !s)
+    return (
+      <Screen title="Friend" back pushed>
+        <Empty emoji="🤷" title="Not found" />
+      </Screen>
+    )
+  const color = s.balance > 0 ? 'var(--green)' : s.balance < 0 ? 'var(--red)' : 'var(--text-2)'
+  return (
+    <Screen
+      title={person.name}
+      back
+      pushed
+      right={
+        <motion.button whileTap={{ scale: 0.88 }} className="icon-btn" onClick={() => setEdit(person)} aria-label="Edit friend">
+          <Icon name="edit" />
+        </motion.button>
+      }
+    >
+      <motion.div className="card glassy center" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} style={{ padding: 24 }}>
+        <div style={{ display: 'inline-block' }}>
+          <PersonAvatar p={person} size={72} />
+        </div>
+        <div className="muted" style={{ marginTop: 12, fontSize: 15 }}>
+          {s.balance > 0 ? `${person.name} owes you` : s.balance < 0 ? `You owe ${person.name}` : 'All settled up'}
+        </div>
+        <div style={{ fontSize: 40, fontWeight: 800, color, letterSpacing: '-0.03em', fontFamily: 'var(--font-display)' }}>
+          {s.balance === 0 ? '✓' : <Amount value={Math.abs(s.balance)} />}
+        </div>
+        {s.overdue > 0 && (
+          <div className="tag" style={{ '--c': 'var(--red)', marginTop: 6 } as React.CSSProperties}>
+            ⏰ <Amount value={s.overdue} animated={false} /> overdue
+          </div>
+        )}
+        {s.nextDue && !s.overdue && <div className="muted" style={{ fontSize: 13.5, marginTop: 4 }}>{dueLabel(s.nextDue).text}</div>}
+
+        <div className="grid-2" style={{ marginTop: 18 }}>
+          <motion.button whileTap={{ scale: 0.96 }} className="btn led-gave" onClick={() => setEntry({ personId: id, kind: 'gave' })}>
+            <Icon name="arrowUp" stroke={2.6} size={20} /> I gave
+          </motion.button>
+          <motion.button whileTap={{ scale: 0.96 }} className="btn led-got" onClick={() => setEntry({ personId: id, kind: 'got' })}>
+            <Icon name="arrowDown" stroke={2.6} size={20} /> I got
+          </motion.button>
+        </div>
+        {s.balance !== 0 && (
+          <div className="grid-2 mt">
+            <button
+              className="btn sm"
+              onClick={async () => {
+                if (!(await confirmDialog({ title: 'Settle up?', text: s.balance > 0 ? `Mark that ${person.name} paid you back ${num(s.balance)}.` : `Mark that you paid ${person.name} back ${num(-s.balance)}.`, ok: 'Settle up' }))) return
+                await settleUp(s)
+                toast('All settled! 🎉', '🤝')
+              }}
+            >
+              <Icon name="check" size={17} /> Settle up
+            </button>
+            <button
+              className="btn sm"
+              onClick={async () => {
+                const how = await sendReminder(s)
+                if (how === 'copied') toast('Reminder copied — paste it in any chat', '📋')
+              }}
+            >
+              <Icon name="message" size={17} /> {s.balance > 0 ? 'Remind' : 'Message'}
+            </button>
+          </div>
+        )}
+      </motion.div>
+
+      {person.phone && (
+        <div className="hstack mt" style={{ justifyContent: 'center', gap: 8 }}>
+          <a className="chip" href={`tel:${person.phone.replace(/[^\d+]/g, '')}`}>
+            📞 {person.phone}
+          </a>
+        </div>
+      )}
+
+      <div className="section-title">History</div>
+      {history.length === 0 ? (
+        <div className="card muted center">No entries yet. Tap “I gave” or “I got”.</div>
+      ) : (
+        <div className="list">
+          {history.map(({ x, run }) => {
+            const due = x.dueDate ? dueLabel(x.dueDate) : null
+            const open = s.open.find((o) => o.debt.id === x.id)
+            return (
+              <button key={x.id} className="row" onClick={() => setEntry(x)} style={{ minHeight: 64 }}>
+                <span className="ico-box" style={{ background: x.kind === 'gave' ? 'var(--red)' : 'var(--green)' }}>
+                  <Icon name={x.kind === 'gave' ? 'arrowUp' : 'arrowDown'} stroke={2.6} />
+                </span>
+                <div className="main">
+                  <div className="title">
+                    {x.kind === 'gave' ? 'You gave' : 'You got'}
+                    {x.note ? <span className="muted"> · {x.note}</span> : null}
+                  </div>
+                  <div className="sub">
+                    {prettyDay(dayKey(x.date))}
+                    {x.txId ? ' · 👛 in account' : ''}
+                    {due && open && <span style={{ color: due.color }}> · {due.text}</span>}
+                    {open && open.left < x.amount && <span> · {num(open.left)} left</span>}
+                  </div>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <div style={{ fontWeight: 700, color: x.kind === 'gave' ? 'var(--red)' : 'var(--green)' }}>
+                    <Amount value={x.amount} animated={false} cur={false} />
+                  </div>
+                  <div className="muted" style={{ fontSize: 11.5 }}>
+                    bal {run > 0 ? '+' : ''}
+                    {num(run)}
+                  </div>
+                </div>
+              </button>
+            )
+          })}
+        </div>
+      )}
+      <p className="note">Red = money you gave · Green = money you got. “bal” shows the running balance (+ they owe you, − you owe them).</p>
+
+      <EntrySheet d={d} entry={entry} onClose={() => setEntry(null)} />
+      <PersonSheet person={edit} onClose={() => setEdit(null)} onDeleted={pop} />
+    </Screen>
+  )
+}
+
+// ───────────────────────── Add / edit an entry ─────────────────────────
+export function EntrySheet({ d, entry, onClose }: { d: AppData; entry: Partial<Debt> | null; onClose: () => void }) {
+  return (
+    <Sheet open={!!entry} onClose={onClose} title={entry?.id ? 'Edit entry' : 'New entry'} full>
+      {entry && <EntryForm key={entry.id ?? 'n' + entry.personId + entry.kind} d={d} entry={entry} onClose={onClose} />}
+    </Sheet>
+  )
+}
+
+function EntryForm({ d, entry, onClose }: { d: AppData; entry: Partial<Debt>; onClose: () => void }) {
+  const { toast, celebrate } = useUI()
+  const people = d.people.filter((p) => !p.archived)
+  const [personId, setPersonId] = useState<number | undefined>(entry.personId)
+  const [newName, setNewName] = useState('')
+  const [kind, setKind] = useState<Debt['kind']>(entry.kind ?? 'gave')
+  const [amount, setAmount] = useState(entry.amount ? String(entry.amount) : '')
+  const [date, setDate] = useState(entry.date ?? toLocalISO(new Date()))
+  const [due, setDue] = useState(entry.dueDate ?? '')
+  const [note, setNote] = useState(entry.note ?? '')
+  const [inAccount, setInAccount] = useState(entry.id ? !!entry.txId : !!d.settings.ledgerAccountDefault)
+  const [accountId, setAccountId] = useState<number | undefined>(entry.accountId ?? d.accounts.find((a) => !a.archived)?.id)
+  const [shake, setShake] = useState(0)
+
+  const person = people.find((p) => p.id === personId)
+  const s = person ? summarize(person, d.debts.filter((x) => x.id !== entry.id)) : null
+  const plusDays = (n: number) => {
+    const t = new Date()
+    t.setDate(t.getDate() + n)
+    return toLocalISO(t).slice(0, 10)
+  }
+  // what this entry means, in plain words
+  const name = person?.name ?? (newName || 'your friend')
+  const meaning =
+    kind === 'gave'
+      ? s && s.balance < 0
+        ? `You're paying ${name} back`
+        : `You're lending to ${name}`
+      : s && s.balance > 0
+        ? `${name} is paying you back`
+        : `You're borrowing from ${name}`
+
+  const save = async () => {
+    const amt = parseFloat(amount)
+    let pid = personId
+    if (!pid && newName.trim()) pid = await db.people.add({ name: newName.trim(), color: PERSON_COLORS[d.people.length % PERSON_COLORS.length], createdAt: Date.now() })
+    if (!pid || !amt) {
+      setShake((x) => x + 1)
+      return
+    }
+    const pname = person?.name ?? newName.trim()
+    await saveDebt(
+      { ...(entry as Debt), personId: pid, kind, amount: amt, date, dueDate: due || undefined, note: note.trim() || undefined, accountId: inAccount ? accountId : undefined, createdAt: entry.createdAt ?? Date.now() },
+      { recordInAccount: inAccount, personName: pname },
+    )
+    onClose()
+    setTimeout(() => celebrate(kind === 'gave' ? 'withdrawal' : 'deposit', amt), 360)
+    // the toast waits until the money animation is done, so they never overlap
+    setTimeout(() => toast(kind === 'gave' ? `Recorded: you gave ${pname} ${num(amt)}` : `Recorded: you got ${num(amt)} from ${pname}`, '🤝'), 1450)
+  }
+
+  return (
+    <>
+      {/* who */}
+      {!entry.id && (
+        <div className="field">
+          <label>Friend</label>
+          <div className="chips">
+            <button className={`chip${!personId ? ' on' : ''}`} onClick={() => setPersonId(undefined)}>
+              <Icon name="plus" size={16} /> New friend
+            </button>
+            {people.map((p) => (
+              <button key={p.id} className={`chip${personId === p.id ? ' on' : ''}`} style={{ '--c': p.color, paddingLeft: 6 } as React.CSSProperties} onClick={() => (setPersonId(personId === p.id ? undefined : p.id), setNewName(''))}>
+                <PersonAvatar p={p} size={26} /> {p.name}
+              </button>
+            ))}
+          </div>
+          {!personId && <input autoFocus className="input mt" placeholder="New friend's name" value={newName} onChange={(e) => setNewName(e.target.value)} />}
+        </div>
+      )}
+
+      {/* direction */}
+      <div className="grid-2" style={{ marginBottom: 6 }}>
+        <motion.button whileTap={{ scale: 0.96 }} className={`btn led-gave${kind === 'gave' ? '' : ' off'}`} onClick={() => setKind('gave')}>
+          <Icon name="arrowUp" stroke={2.6} size={20} /> I gave
+        </motion.button>
+        <motion.button whileTap={{ scale: 0.96 }} className={`btn led-got${kind === 'got' ? '' : ' off'}`} onClick={() => setKind('got')}>
+          <Icon name="arrowDown" stroke={2.6} size={20} /> I got
+        </motion.button>
+      </div>
+      <AnimatePresence mode="wait">
+        <motion.p key={meaning} className="center" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} style={{ margin: '8px 0 14px', fontWeight: 600, color: kind === 'gave' ? 'var(--red)' : 'var(--green)' }}>
+          {meaning}
+        </motion.p>
+      </AnimatePresence>
+
+      <motion.div key={shake} animate={shake ? { x: [0, -10, 10, -6, 6, 0] } : {}} className="field">
+        <label>Amount ({d.settings.currency as string})</label>
+        <input autoFocus={!!entry.personId} className="input num" inputMode="decimal" placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} style={{ fontSize: 30, fontWeight: 800, height: 66, color: kind === 'gave' ? 'var(--red)' : 'var(--green)' }} />
+        {s && s.balance !== 0 && (
+          <button className="chip" style={{ alignSelf: 'flex-start', marginTop: 4 }} onClick={() => setAmount(String(Math.abs(s.balance)))}>
+            Use full balance · {num(Math.abs(s.balance))}
+          </button>
+        )}
+      </motion.div>
+
+      <div className="grid-2">
+        <div className="field">
+          <label>Date</label>
+          <input className="input" type="datetime-local" value={date} onChange={(e) => setDate(e.target.value)} />
+        </div>
+        <div className="field">
+          <label>{kind === 'gave' ? 'Expected back by' : 'Pay back by'} (optional)</label>
+          <input className="input" type="date" value={due} min={date.slice(0, 10)} onChange={(e) => setDue(e.target.value)} />
+        </div>
+      </div>
+      <div className="chips" style={{ marginTop: -4, marginBottom: 12 }}>
+        {[
+          ['1 week', 7],
+          ['2 weeks', 14],
+          ['1 month', 30],
+          ['3 months', 90],
+        ].map(([l, n]) => (
+          <button key={l} className={`chip${due === plusDays(n as number) ? ' on' : ''}`} style={{ height: 32, fontSize: 13 }} onClick={() => setDue(plusDays(n as number))}>
+            {l}
+          </button>
+        ))}
+        {due && (
+          <button className="chip" style={{ height: 32, fontSize: 13 }} onClick={() => setDue('')}>
+            No due date
+          </button>
+        )}
+      </div>
+
+      <div className="field">
+        <label>Note (optional)</label>
+        <input className="input" placeholder={kind === 'gave' ? 'e.g. Rent share, dinner, emergency' : 'e.g. Borrowed for car repair'} value={note} onChange={(e) => setNote(e.target.value)} />
+      </div>
+
+      <div className="list mb">
+        <div className="row">
+          <div className="main">
+            <div className="title">Also update my account</div>
+            <div className="sub">{kind === 'gave' ? 'Takes the money out of your wallet / bank' : 'Adds the money to your wallet / bank'}</div>
+          </div>
+          <Toggle on={inAccount} onChange={setInAccount} />
+        </div>
+        {inAccount && (
+          <div className="row">
+            <div className="chips" style={{ padding: 0 }}>
+              {d.accounts
+                .filter((a) => !a.archived)
+                .map((a) => (
+                  <button key={a.id} className={`chip${accountId === a.id ? ' on' : ''}`} onClick={() => setAccountId(a.id)}>
+                    {a.emoji} {a.name}
+                  </button>
+                ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <button className="btn block" style={{ color: '#fff', background: kind === 'gave' ? 'var(--red)' : 'var(--green)' }} onClick={save}>
+        <Icon name="check" /> Save
+      </button>
+      {entry.id && (
+        <button
+          className="btn danger block mt"
+          onClick={async () => {
+            if (!(await confirmDialog({ title: 'Delete this entry?', text: entry.txId ? 'The linked account transaction is removed too.' : undefined, ok: 'Delete', danger: true }))) return
+            await deleteDebt(entry as Debt)
+            onClose()
+          }}
+        >
+          <Icon name="trash" size={18} /> Delete entry
+        </button>
+      )}
+    </>
+  )
+}
+
+// ───────────────────────── Add / edit a friend ─────────────────────────
+export function PersonSheet({ person, onClose, onCreated, onDeleted }: { person: Partial<Person> | null; onClose: () => void; onCreated?: (id: number) => void; onDeleted?: () => void }) {
+  const { toast } = useUI()
+  const [p, setP] = useState<Partial<Person>>({})
+  const [key, setKey] = useState<unknown>(null)
+  if (person !== key) {
+    setKey(person)
+    setP({ color: PERSON_COLORS[Math.floor(Math.random() * PERSON_COLORS.length)], ...person })
+  }
+  const vcf = useRef<HTMLInputElement>(null)
+  const fromContacts = async () => {
+    try {
+      if (!canPickContact()) return vcf.current?.click()
+      const c = await pickContact()
+      if (c) setP((x) => ({ ...x, name: c.name ?? x.name, phone: c.phone ?? x.phone }))
+    } catch {
+      toast('Allow access to contacts to pick a friend', '📇')
+    }
+  }
+  const save = async () => {
+    if (!p.name?.trim()) return toast('Type a name', '✏️')
+    const row = { name: p.name.trim().slice(0, 60), color: p.color!, emoji: p.emoji || undefined, phone: p.phone?.trim() || undefined, note: p.note?.trim() || undefined }
+    if (p.id) {
+      await db.people.update(p.id, row)
+      onClose()
+    } else {
+      const id = await db.people.add({ ...row, createdAt: Date.now() })
+      onClose()
+      if (id != null) onCreated?.(id)
+    }
+  }
+  return (
+    <Sheet open={!!person} onClose={onClose} title={p.id ? 'Edit friend' : 'Add a friend'}>
+      <div className="center" style={{ marginBottom: 14 }}>
+        <div style={{ display: 'inline-block' }}>
+          <PersonAvatar p={{ name: p.name || '?', color: p.color ?? '#888', emoji: p.emoji }} size={68} />
+        </div>
+      </div>
+      {!p.id && (
+        <div className="grid-2 mb">
+          <motion.button whileTap={{ scale: 0.96 }} className="friend-src" onClick={fromContacts}>
+            <span className="ic" style={{ background: 'var(--green)' }}>
+              <Icon name="contact" size={20} />
+            </span>
+            <b>From contacts</b>
+            <small>{canPickContact() ? 'Pick name & number' : 'Import a contact card'}</small>
+          </motion.button>
+          <motion.button whileTap={{ scale: 0.96 }} className="friend-src" onClick={() => document.getElementById('friend-name')?.focus()}>
+            <span className="ic" style={{ background: 'var(--accent)' }}>
+              <Icon name="edit" size={20} />
+            </span>
+            <b>Custom friend</b>
+            <small>Type any name</small>
+          </motion.button>
+          <input
+            ref={vcf}
+            type="file"
+            accept=".vcf,text/vcard,text/x-vcard"
+            hidden
+            onChange={async (e) => {
+              const f = e.target.files?.[0]
+              e.target.value = ''
+              if (!f) return
+              const c = parseVCard(await f.text())
+              if (c) setP((x) => ({ ...x, name: c.name ?? x.name, phone: c.phone ?? x.phone }))
+              else toast("Couldn't read that contact card", '🤔')
+            }}
+          />
+        </div>
+      )}
+      <div className="field">
+        <label>Name</label>
+        <input id="friend-name" className="input" placeholder="e.g. Ali, Sara, Roommate" value={p.name ?? ''} onChange={(e) => setP({ ...p, name: e.target.value })} />
+      </div>
+      <div className="field">
+        <label>Avatar (optional)</label>
+        <div className="chips" style={{ paddingBottom: 2 }}>
+          <button className={`chip${!p.emoji ? ' on' : ''}`} onClick={() => setP({ ...p, emoji: undefined })}>
+            Initials
+          </button>
+          {['🙂', '😎', '👩', '👨', '🧑‍💼', '👵', '👴', '🧒', '❤️', '🏠', '💼', '⚽'].map((e) => (
+            <button key={e} className={`chip${p.emoji === e ? ' on' : ''}`} style={{ fontSize: 19, padding: '0 10px' }} onClick={() => setP({ ...p, emoji: e })}>
+              {e}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="field">
+        <label>Phone / WhatsApp (optional, for reminders)</label>
+        <input className="input" type="tel" placeholder="+971 50 123 4567" value={p.phone ?? ''} onChange={(e) => setP({ ...p, phone: e.target.value })} />
+      </div>
+      <div className="field">
+        <label>Color</label>
+        <ColorPick value={p.color ?? ''} onPick={(color) => setP({ ...p, color })} />
+      </div>
+      <div className="field">
+        <label>Note (optional)</label>
+        <input className="input" placeholder="e.g. Colleague, cousin" value={p.note ?? ''} onChange={(e) => setP({ ...p, note: e.target.value })} />
+      </div>
+      <button className="btn primary block" onClick={save}>
+        <Icon name="check" /> {p.id ? 'Save' : 'Add friend'}
+      </button>
+      {p.id && (
+        <button
+          className="btn danger block mt"
+          onClick={async () => {
+            const n = await db.debts.where('personId').equals(p.id!).count()
+            if (!(await confirmDialog({ title: `Delete ${p.name}?`, text: n ? `${n} entries with ${p.name} will be deleted too (linked account transactions are kept).` : undefined, ok: 'Delete', danger: true }))) return
+            await db.transaction('rw', [db.people, db.debts], async () => {
+              await db.debts.where('personId').equals(p.id!).delete()
+              await db.people.delete(p.id!)
+            })
+            onClose()
+            onDeleted?.()
+          }}
+        >
+          <Icon name="trash" size={18} /> Delete friend
+        </button>
+      )}
+    </Sheet>
+  )
+}
+
+/** Small summary card for the Overview tab */
+export function LedgerCard({ d }: { d: AppData }) {
+  const { setTab } = useUI()
+  const sum = useMemo(() => summarizeAll(d.people, d.debts), [d.people, d.debts])
+  if (!d.people.length) return null
+  return (
+    <motion.button whileTap={{ scale: 0.985 }} className="card" onClick={() => setTab('friends')} style={{ width: '100%', textAlign: 'left' }}>
+      <div className="grid-2">
+        <div>
+          <div className="muted" style={{ fontSize: 13.5 }}>You'll get</div>
+          <div style={{ fontSize: 22, fontWeight: 750, color: 'var(--green)' }}>
+            <Amount value={sum.get} />
+          </div>
+        </div>
+        <div>
+          <div className="muted" style={{ fontSize: 13.5 }}>You'll give</div>
+          <div style={{ fontSize: 22, fontWeight: 750, color: 'var(--red)' }}>
+            <Amount value={sum.give} />
+          </div>
+        </div>
+      </div>
+      {sum.overdueGet + sum.overdueGive > 0 && <div style={{ marginTop: 10, color: 'var(--red)', fontSize: 13.5, fontWeight: 600 }}>⏰ Overdue: {num(sum.overdueGet + sum.overdueGive)}</div>}
+      <div className="hstack" style={{ marginTop: 12, gap: -6 }}>
+        {sum.rows
+          .filter((r) => r.balance !== 0)
+          .slice(0, 6)
+          .map((r, i) => (
+            <span key={r.person.id} style={{ marginLeft: i ? -8 : 0, border: '2px solid var(--card)', borderRadius: '50%' }}>
+              <PersonAvatar p={r.person} size={30} />
+            </span>
+          ))}
+      </div>
+    </motion.button>
+  )
+}

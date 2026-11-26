@@ -1,0 +1,122 @@
+import { motion } from 'framer-motion'
+import { Reveal, Row, Screen } from '../components/ui'
+import { useUI, type AppData } from '../store'
+import { Avatar, type Profile, type Session } from './Profile'
+
+export function More({ d }: { d: AppData }) {
+  const { push, toast } = useUI()
+  const profile = (d.settings.profile as Profile) ?? {}
+  const session = d.settings.session as Session | undefined
+  const share = async () => {
+    const data = { title: 'Mony Note', text: 'Track every coin — Mony Note', url: location.origin }
+    if (navigator.share) await navigator.share(data).catch(() => {})
+    else {
+      await navigator.clipboard.writeText(data.url)
+      toast('Link copied', '🔗')
+    }
+  }
+  return (
+    <Screen title="More">
+      <Reveal>
+        <motion.button whileTap={{ scale: 0.98 }} className="card hstack" onClick={() => push('profile')} style={{ width: '100%', textAlign: 'left', gap: 14, marginBottom: 14 }}>
+          <Avatar profile={profile} size={58} />
+          <div className="grow" style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 19, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{profile.name || 'Set up your profile'}</span>
+              {!!d.settings.pro && <span className="pro-badge">👑 PRO</span>}
+            </div>
+            <div className="muted" style={{ fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {session?.mode === 'account' ? profile.email ?? 'Signed in' : 'Guest · tap to sign in or edit'}
+            </div>
+          </div>
+          <span style={{ color: 'var(--text-3)' }}>›</span>
+        </motion.button>
+      </Reveal>
+      <Reveal>
+        <motion.button
+          whileTap={{ scale: 0.98 }}
+          onClick={() => push(d.inbox.length ? 'inbox' : 'capture-setup')}
+          className="card"
+          style={{
+            width: '100%',
+            textAlign: 'left',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 16,
+            padding: 22,
+            background: 'linear-gradient(135deg, color-mix(in srgb, var(--blue) 32%, var(--card)), color-mix(in srgb, var(--green) 22%, var(--card)))',
+          }}
+        >
+          <div className="grow">
+            <div style={{ fontSize: 22, fontWeight: 750, color: 'var(--text)' }}>⚡ Smart Capture</div>
+            <div className="muted" style={{ fontSize: 14.5, marginTop: 6, lineHeight: 1.4 }}>
+              {d.inbox.length
+                ? `${d.inbox.length} bank message${d.inbox.length > 1 ? 's' : ''} waiting for a category.`
+                : 'Record bank SMS, notifications & emails automatically. Set it up in 1 minute.'}
+            </div>
+          </div>
+          <motion.div animate={{ y: [0, -5, 0] }} transition={{ duration: 2.4, repeat: Infinity }} style={{ fontSize: 50 }}>
+            📲
+          </motion.div>
+        </motion.button>
+      </Reveal>
+
+      <Reveal>
+        <motion.button
+          whileTap={{ scale: 0.98 }}
+          onClick={() => push('donate')}
+          className="card hstack mt"
+          style={{ width: '100%', textAlign: 'left', gap: 14, background: 'linear-gradient(135deg, color-mix(in srgb, var(--brand-1) 30%, var(--card)), color-mix(in srgb, var(--brand-2) 26%, var(--card)))' }}
+        >
+          <motion.span animate={{ scale: [1, 1.15, 1] }} transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }} style={{ fontSize: 34 }}>
+            ❤️
+          </motion.span>
+          <div className="grow">
+            <div style={{ fontSize: 19, fontWeight: 750 }}>{d.settings.pro ? 'Thank you, Pro supporter' : 'Get Pro, free for life'}</div>
+            <div className="muted" style={{ fontSize: 14 }}>
+              {d.settings.pro ? 'Your donation keeps Mony Note free for everyone.' : 'Donate any amount from $1 to unlock Pro forever.'}
+            </div>
+          </div>
+          <span style={{ color: 'var(--text-3)' }}>›</span>
+        </motion.button>
+      </Reveal>
+
+      <div className="section-title sm">Tools</div>
+      <div className="list">
+        <Row icon="trend" color="#30D158" title={<>Investments <span className="new-tag">NEW</span></>} sub="Stocks, gold, funds, deposits & ideas" chevron onClick={() => push('investments')} />
+        <Row icon="bell" color="#FF9F0A" title="Notification center" sub="Reminders, bills, weekly summary" chevron onClick={() => push('alerts')} />
+        <Row icon="budgets" color="#FF2D55" title="Widgets" sub={d.widgets.length ? `${d.widgets.length} widgets · create & customize` : 'Create & customize home widgets'} chevron onClick={() => push('widgets')} />
+        <Row icon="bank" color="#5E5CE6" title="Accounts" sub={`${d.accounts.filter((a) => !a.archived).length} wallets, banks & savings`} chevron onClick={() => push('accounts')} />
+        <Row icon="tag" color="#FF375F" title="Categories" chevron onClick={() => push('categories')} />
+        <Row icon="flag" color="#30B0C7" title="Saving Goals" chevron onClick={() => push('goals')} />
+        <Row icon="calendar" color="#BF5AF2" title="Planned Tracking" sub="Recurring bills & salary" chevron onClick={() => push('planned')} />
+        <Row icon="repeat" color="#FF9F0A" title="Subscriptions & Leaks" chevron onClick={() => push('subscriptions')} />
+        <Row icon="inbox" color="#0A84FF" title="Capture Inbox" end={d.inbox.length ? <span className="badge">{d.inbox.length}</span> : undefined} chevron onClick={() => push('inbox')} />
+        <Row icon="receipt" color="#30D158" title="Attached Photos" chevron onClick={() => push('photos')} />
+      </div>
+
+      <div className="section-title sm">Settings</div>
+      <div className="list">
+        <Row icon="sparkle" color="#FF2D55" title="Appearance" sub="Light/dark, color theme, style, icons" chevron onClick={() => push('settings')} />
+        <Row icon="gear" color="#8E8E93" title="General" sub="Currency, week start, capture mode" chevron onClick={() => push('settings')} />
+        <Row icon="bell" color="#FFCC00" title="Notifications" chevron onClick={() => push('notifications')} />
+        <Row icon="database" color="#8E8E93" title="Data" sub="Backup, restore, reset" chevron onClick={() => push('data')} />
+        <Row icon="shield" color="#FF9500" title="Privacy" sub="Blur amounts, app lock" chevron onClick={() => push('privacy')} />
+        <Row icon="file" color="#32ADE6" title="Import & Export" sub="CSV, Excel, bank statements" chevron onClick={() => push('importexport')} />
+      </div>
+
+      <div className="section-title sm">Misc.</div>
+      <div className="list">
+        <Row emoji="❤️" title="Donate" sub="Help keep Mony Note free" chevron onClick={() => push('donate')} />
+        <Row icon="message" color="#30D158" title="Support & Feedback" chevron onClick={() => push('support')} />
+        <Row icon="info" color="#0A84FF" title="About" chevron onClick={() => push('about')} />
+        <Row icon="shield" color="#8E8E93" title="Privacy Policy" chevron onClick={() => push('legal', { doc: 'privacy' })} />
+        <Row icon="file" color="#8E8E93" title="Terms of Use" chevron onClick={() => push('legal', { doc: 'terms' })} />
+        <Row icon="share" color="#0A84FF" title="Share App" onClick={share} />
+      </div>
+      <div className="list mt">
+        <Row title="Version" end="1.0.0" />
+      </div>
+    </Screen>
+  )
+}

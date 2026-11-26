@@ -1,0 +1,83 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { db } from '../src/db'
+import { deleteDebt, myDueDebts, reminderText, saveDebt, settleUp, summarize, summarizeAll } from '../src/lib/ledger'
+import type { Debt, Person } from '../src/types'
+
+const ali: Person = { id: 1, name: 'Ali', color: '#0A84FF', createdAt: 0 }
+const sara: Person = { id: 2, name: 'Sara', color: '#30D158', createdAt: 0 }
+let n = 0
+const d = (personId: number, kind: Debt['kind'], amount: number, date: string, dueDate?: string): Debt => ({ id: ++n, personId, kind, amount, date, dueDate, createdAt: n })
+
+describe('friends ledger math', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-25T12:00:00'))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('lend, partial repayments → correct balance', () => {
+    const s = summarize(ali, [d(1, 'gave', 500, '2026-10-01T10:00'), d(1, 'got', 200, '2026-10-05T10:00')])
+    expect(s.balance).toBe(300)
+  })
+
+  it('repayments clear the OLDEST debt first (FIFO), so overdue is correct', () => {
+    const s = summarize(ali, [
+      d(1, 'gave', 500, '2026-10-01T10:00', '2026-11-01'), // overdue if unpaid
+      d(1, 'gave', 300, '2026-11-10T10:00', '2026-12-20'),
+      d(1, 'got', 400, '2026-11-15T10:00'),
+      d(1, 'got', 100, '2026-11-20T10:00'),
+    ])
+    expect(s.balance).toBe(300)
+    expect(s.overdue).toBe(0) // the overdue 500 is fully repaid
+    expect(s.nextDue).toBe('2026-12-20')
+    expect(s.open).toHaveLength(1)
+  })
+
+  it('borrowing → negative balance and overdue when past due', () => {
+    const s = summarize(sara, [d(2, 'got', 250, '2026-11-01T10:00', '2026-11-20')])
+    expect(s.balance).toBe(-250)
+    expect(s.overdue).toBe(250)
+  })
+
+  it('balance can flip direction (paid back more than owed)', () => {
+    const s = summarize(ali, [d(1, 'got', 100, '2026-11-01T10:00'), d(1, 'gave', 150, '2026-11-02T10:00')])
+    expect(s.balance).toBe(50)
+  })
+
+  it('totals: you get / you give / net', () => {
+    const debts = [d(1, 'gave', 300, '2026-11-01T10:00'), d(2, 'got', 250, '2026-11-01T10:00')]
+    expect(summarizeAll([ali, sara], debts)).toMatchObject({ get: 300, give: 250, net: 50 })
+  })
+
+  it('money I owe with a due date becomes an upcoming bill', () => {
+    const bills = myDueDebts([sara], [d(2, 'got', 250, '2026-11-01T10:00', '2026-11-30')])
+    expect(bills).toEqual([{ name: 'Pay back Sara', amount: 250, date: '2026-11-30' }])
+  })
+
+  it('polite reminder text', () => {
+    const s = summarize(ali, [d(1, 'gave', 300, '2026-11-01T10:00', '2026-12-20')])
+    expect(reminderText(s)).toContain('300')
+    expect(reminderText(s)).toContain('lent you')
+  })
+})
+
+describe('ledger ↔ wallet sync (real database)', () => {
+  it('"also update my account" creates and removes the linked transaction', async () => {
+    const pid = await db.people.add({ name: 'Omar', color: '#000', createdAt: 0 })
+    const acc = await db.accounts.add({ name: 'Wallet', emoji: '👛', color: '#000', kind: 'cash', openingBalance: 0, order: 0, createdAt: 0 })
+    const id = await saveDebt({ personId: pid!, kind: 'gave', amount: 100, date: '2026-11-25T12:00', accountId: acc!, createdAt: 1 }, { recordInAccount: true, personName: 'Omar' })
+    const debt = (await db.debts.get(id))!
+    const tx = (await db.transactions.get(debt.txId!))!
+    expect(tx).toMatchObject({ type: 'withdrawal', amount: 100, note: 'To Omar', debtId: id })
+    await deleteDebt(debt)
+    expect(await db.transactions.get(debt.txId!)).toBeUndefined()
+  })
+
+  it('settle up brings the balance to zero', async () => {
+    const pid = (await db.people.add({ name: 'Zara', color: '#000', createdAt: 0 }))!
+    await saveDebt({ personId: pid, kind: 'got', amount: 75, date: '2026-11-20T12:00', createdAt: 1 }, { recordInAccount: false, personName: 'Zara' })
+    const p = (await db.people.get(pid))!
+    await settleUp(summarize(p, await db.debts.toArray()))
+    expect(summarize(p, await db.debts.toArray()).balance).toBe(0)
+  })
+})

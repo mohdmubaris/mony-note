@@ -1,0 +1,28 @@
+# Runs on every push: type-check, tests and builds, so problems are caught before release.
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm run build:admin
+      - name: Server functions compile
+        working-directory: functions
+        run: npm ci && npx tsc --noEmit

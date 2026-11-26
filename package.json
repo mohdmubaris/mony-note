@@ -1,0 +1,108 @@
+{
+    "name": "mony-note",
+    "private": true,
+    "version": "1.0.0",
+    "type": "module",
+    "scripts": {
+        "dev": "node scripts/copy-ocr.mjs && vite",
+        "build": "node scripts/copy-ocr.mjs && tsc -b && vite build",
+        "lint": "oxlint",
+        "preview": "vite preview",
+        "dev:admin": "vite --config vite.admin.config.ts",
+        "build:admin": "tsc -b && vite build --config vite.admin.config.ts",
+        "desktop": "npm run build && electron .",
+        "desktop:build": "npm run build && electron-builder --win",
+        "test": "vitest run",
+        "test:watch": "vitest",
+        "test:rules": "firebase emulators:exec --only firestore \"vitest run --config vitest.rules.config.ts\""
+    },
+    "dependencies": {
+        "@capacitor-community/contacts": "^8.0.0",
+        "@capacitor/android": "^8.6.2",
+        "@capacitor/core": "^8.6.2",
+        "@capacitor/ios": "^8.6.2",
+        "@capacitor/local-notifications": "^8.3.1",
+        "dexie": "^4.4.7",
+        "dexie-react-hooks": "^4.4.0",
+        "firebase": "^13.4.0",
+        "framer-motion": "^14.14.0",
+        "pdfjs-dist": "^6.5.438",
+        "qrcode": "^1.5.4",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+        "tesseract.js": "^7.0.0"
+    },
+    "devDependencies": {
+        "@capacitor/cli": "^8.6.2",
+        "@firebase/rules-unit-testing": "^6.0.0",
+        "@tesseract.js-data/eng": "^1.0.0",
+        "@types/node": "^24.19.2",
+        "@types/qrcode": "^1.5.6",
+        "@types/react": "^19.3.0",
+        "@types/react-dom": "^19.3.0",
+        "@vitejs/plugin-react": "^6.1.2",
+        "electron": "^45.5.0",
+        "electron-builder": "^26.18.0",
+        "fake-indexeddb": "^6.2.8",
+        "oxlint": "^1.90.0",
+        "sharp": "^0.35.5",
+        "typescript": "~7.0.2",
+        "vite": "^8.3.6",
+        "vite-plugin-pwa": "^2.0.0",
+        "vitest": "^5.1.2"
+    },
+    "overrides": {
+        "@grpc/grpc-js": "^1.14.7"
+    },
+    "description": "Track every moment of your money. Free, private, no ads.",
+    "author": "Mony Note",
+    "main": "electron/main.cjs",
+    "build": {
+        "appId": "com.monynote.app",
+        "productName": "Mony Note",
+        "copyright": "Mony Note",
+        "directories": {
+            "output": "release",
+            "buildResources": "build"
+        },
+        "files": [
+            "dist/**/*",
+            "electron/**/*",
+            "package.json",
+            "!node_modules/**/*"
+        ],
+        "asar": true,
+        "win": {
+            "target": [
+                {
+                    "target": "nsis",
+                    "arch": [
+                        "x64"
+                    ]
+                },
+                {
+                    "target": "portable",
+                    "arch": [
+                        "x64"
+                    ]
+                }
+            ],
+            "icon": "build/icon.png",
+            "artifactName": "${productName}-Setup-${version}.${ext}"
+        },
+        "portable": {
+            "artifactName": "${productName}-Portable-${version}.${ext}"
+        },
+        "nsis": {
+            "oneClick": false,
+            "perMachine": false,
+            "allowToChangeInstallationDirectory": true,
+            "createDesktopShortcut": true,
+            "createStartMenuShortcut": true,
+            "shortcutName": "Mony Note",
+            "deleteAppDataOnUninstall": false,
+            "installerIcon": "build/icon.ico",
+            "uninstallerIcon": "build/icon.ico"
+        }
+    }
+}

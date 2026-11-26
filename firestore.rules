@@ -1,0 +1,281 @@
+rules_version = '2';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Mony Note security rules (deny by default — anything not listed is blocked)
+//
+// Roles live in Firebase Auth *custom claims* (request.auth.token.role).
+// Custom claims can ONLY be set with the Firebase Admin SDK (server / your PC),
+// never from the iOS, Android or web apps. So nobody can make themselves admin.
+//
+//   owner – exactly one person (you). Created once with functions/scripts/create-owner.mjs
+//   staff – added by the owner from the admin dashboard, with a list of permissions
+//   (none) – normal app users: they can only touch their own data
+//
+// Admin data additionally requires a sign-in completed WITH 2-step verification.
+// ─────────────────────────────────────────────────────────────────────────────
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isSelf(uid) { return signedIn() && request.auth.uid == uid; }
+    function role() { return signedIn() ? request.auth.token.get('role', '') : ''; }
+    // 2-step verification: the sign-in must have used a second factor
+    function mfa() { return signedIn() && request.auth.token.firebase.get('sign_in_second_factor', null) != null; }
+    function isOwner() { return role() == 'owner' && mfa(); }
+    function isStaff() { return (role() == 'staff' || role() == 'owner') && mfa(); }
+    // owner has every permission; staff only what the owner granted
+    function can(p) { return isOwner() || (role() == 'staff' && mfa() && p in request.auth.token.get('perms', [])); }
+    function str(v, max) { return v is string && v.size() <= max; }
+
+    // ── Users: public profile + usage counters (NO money amounts) ──
+    match /users/{uid} {
+      allow read: if isSelf(uid) || can('users.view');
+      // only these fields, only on your own doc; role/plan/disabled are server-only
+      allow create, update: if isSelf(uid)
+        && request.resource.data.keys().hasOnly(['name', 'email', 'country', 'platform', 'version', 'lastActiveAt', 'createdAt', 'stats', 'disabled', 'pro'])
+        && (!('pro' in request.resource.data) || request.resource.data.pro is bool)
+        && !request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys().hasAny(['disabled'])
+        && (!('name' in request.resource.data) || request.resource.data.name == null || str(request.resource.data.name, 80))
+        && (!('email' in request.resource.data) || request.resource.data.email == null || str(request.resource.data.email, 120))
+        && (!('country' in request.resource.data) || request.resource.data.country == null || str(request.resource.data.country, 60));
+      allow delete: if isSelf(uid);
+
+      // Private financial data (encrypted cloud backup). Staff and owner can NOT read it.
+      match /{private=**} {
+        allow read, write: if isSelf(uid);
+      }
+    }
+
+    // ── Error / crash reports from the apps (signed-in users only, size-limited) ──
+    match /errors/{id} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['message', 'stack', 'uid', 'platform', 'version', 'at', 'screen'])
+        && request.resource.data.uid == request.auth.uid
+        && str(request.resource.data.message, 2000)
+        && (!('stack' in request.resource.data) || str(request.resource.data.stack, 6000))
+        && (!('screen' in request.resource.data) || str(request.resource.data.screen, 200));
+      allow read, delete: if can('errors');
+    }
+
+    // ── Feedback & support tickets ──
+    match /feedback/{id} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'kind', 'message', 'rating', 'platform', 'version', 'status', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'open'
+        && request.resource.data.kind in ['bug', 'idea', 'question', 'other']
+        && str(request.resource.data.message, 4000);
+      allow read: if (signedIn() && resource.data.uid == request.auth.uid) || can('support');
+      // support staff may only change status + internal note
+      allow update: if can('support') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'note'])
+        && request.resource.data.status in ['open', 'progress', 'resolved'];
+      allow delete: if isOwner();
+    }
+
+    // ── Public app config (everyone can read; nothing secret in here) ──
+    //   config/app     announcement, maintenance, min version, Plus
+    //   config/public  enabled sign-in methods, public client IDs/keys
+    //   config/fx      exchange rates (refreshed by the server)
+    match /config/app {
+      allow read: if true;
+      // the donation link (if any) must be a secure https:// URL — apps never open anything else
+      allow write: if can('content')
+        && (!('donation' in request.resource.data)
+            || !('url' in request.resource.data.donation)
+            || request.resource.data.donation.url == ''
+            || (request.resource.data.donation.url is string
+                && request.resource.data.donation.url.size() <= 500
+                && request.resource.data.donation.url.matches('^https://[^\\s]+$')))
+        // App Store / Google Play links for the "Get the app" banner: https only
+        && (!('stores' in request.resource.data)
+            || (httpsOrEmpty(request.resource.data.stores.get('ios', '')) && httpsOrEmpty(request.resource.data.stores.get('android', ''))))
+        // investment suggestions (shown on the Investments screen); links are checked again by the app
+        && (!('invest' in request.resource.data) || (request.resource.data.invest is list && request.resource.data.invest.size() <= 12));
+    }
+    function httpsOrEmpty(v) { return v == null || v == '' || (v is string && v.size() <= 500 && v.matches('^https://[^\\s]+$')); }
+    match /config/public { allow read: if true; allow write: if isOwner(); }
+    match /config/fx { allow read: if true; allow write: if false; }
+    // Private owner settings (e.g. report recipient) — owner only
+    match /config/reports { allow read, write: if isOwner(); }
+
+    // ── Staff list & audit log: written only by Cloud Functions (Admin SDK) ──
+    match /staff/{uid} {
+      allow read: if isStaff();
+      allow write: if false;
+    }
+    match /audit/{id} {
+      allow read: if isOwner();
+      allow write: if false;
+    }
+
+    // ── Bank SMS / email formats, managed from the admin panel ──
+    match /parserRules/{id} {
+      allow read: if true;
+      allow write: if can('content')
+        && request.resource.data.keys().hasOnly(['name', 'match', 'pattern', 'type', 'currency', 'active', 'updatedAt'])
+        && str(request.resource.data.name, 60)
+        && str(request.resource.data.match, 40)
+        && str(request.resource.data.pattern, 300)      // short patterns only (protects phones from slow regex)
+        && request.resource.data.type in ['expense', 'income', 'withdrawal', 'deposit'];
+      allow delete: if can('content');
+    }
+
+    // ── Push tokens: a device registers/removes only its own token; nobody can read them ──
+    match /pushTokens/{token} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'platform', 'version', 'updatedAt']);
+      allow update: if signedIn() && resource.data.uid == request.auth.uid && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'platform', 'version', 'updatedAt']);
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+      allow read: if false;
+    }
+
+    // ── Push campaigns history, revenue events (server writes) ──
+    match /campaigns/{id} {
+      allow read: if can('content');
+      allow write: if false;
+    }
+    // ── Donate-button taps: anonymous counter (no user id, no amounts) ──
+    match /donationClicks/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['at', 'platform', 'source'])
+        && request.resource.data.at == request.time
+        && str(request.resource.data.platform, 20)
+        && request.resource.data.source in ['prompt', 'menu'];
+      allow read: if isOwner();
+      allow update, delete: if false;
+    }
+
+    // ── Privacy requests (export log; deletions are logged by the server) ──
+    match /privacyRequests/{id} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'type', 'status', 'at'])
+        && request.resource.data.type == 'export' && request.resource.data.status == 'done';
+      allow read: if (signedIn() && resource.data.uid == request.auth.uid) || isOwner() || can('users.manage');
+      allow update, delete: if false;
+    }
+
+    // ── Shared spaces (couples / groups) ──
+    // Members only. Membership can change in exactly three ways, all checked here (no server needed):
+    //   join   – you add ONLY yourself, with a valid, unexpired, unused invite (its use count goes up in the same write)
+    //   leave  – you remove ONLY yourself (the owner hands ownership to another member)
+    //   remove – the owner removes someone else
+    // Shared money data in /items is end-to-end encrypted by the apps; each member writes only their own items.
+    function spaceMember(sid) { return signedIn() && request.auth.uid in get(/databases/$(database)/documents/spaces/$(sid)).data.memberIds; }
+    function invitePath(sid, token) { return /databases/$(database)/documents/spaces/$(sid)/invites/$(token); }
+    function onlyMemberChange(removed) {
+      return request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().difference([removed].toSet())
+        && request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1
+        && !(removed in request.resource.data.members)
+        && request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([removed, request.resource.data.ownerId])
+        && (!('wrapped' in request.resource.data) || !(removed in request.resource.data.wrapped));
+    }
+    function joining(sid) {
+      let me = request.auth.uid;
+      let token = request.resource.data.joinToken;
+      let inv = invitePath(sid, token);
+      return signedIn() && !(me in resource.data.memberIds)
+        && token is string && token.matches('^[a-f0-9]{24,80}$')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'members', 'joinToken'])
+        && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().union([me].toSet())
+        && request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1
+        && resource.data.memberIds.size() < 20
+        && request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([me])
+        && request.resource.data.members[me].keys().hasOnly(['name', 'role'])
+        && request.resource.data.members[me].role == 'member'
+        && str(request.resource.data.members[me].name, 60)
+        && exists(inv)
+        && get(inv).data.expiresAt > request.time
+        && get(inv).data.uses < get(inv).data.maxUses
+        && getAfter(inv).data.uses == get(inv).data.uses + 1;
+    }
+    function leaving() {
+      let me = request.auth.uid;
+      return signedIn() && me in resource.data.memberIds
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'members', 'wrapped', 'ownerId'])
+        && onlyMemberChange(me)
+        && (request.resource.data.ownerId == resource.data.ownerId
+            || (resource.data.ownerId == me && request.resource.data.ownerId in request.resource.data.memberIds));
+    }
+    function removingSomeone() {
+      return signedIn() && resource.data.ownerId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'members', 'wrapped', 'keyVersion'])
+        && request.resource.data.ownerId == resource.data.ownerId
+        && resource.data.memberIds.toSet().difference(request.resource.data.memberIds.toSet()).size() == 1
+        && !(request.auth.uid in resource.data.memberIds.toSet().difference(request.resource.data.memberIds.toSet()));
+    }
+    match /spaces/{sid} {
+      allow read: if signedIn() && request.auth.uid in resource.data.memberIds;
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.memberIds == [request.auth.uid]
+        && request.resource.data.keys().hasOnly(['name', 'emoji', 'kind', 'ownerId', 'memberIds', 'members', 'keyVersion', 'wrapped', 'createdAt'])
+        && str(request.resource.data.name, 60)
+        && request.resource.data.kind in ['couple', 'family', 'roommates', 'trip', 'group'];
+      // members may deliver keys / rename; membership itself only changes through join / leave / remove
+      allow update: if (signedIn() && request.auth.uid in resource.data.memberIds
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'emoji', 'wrapped', 'keyVersion'])
+          && request.resource.data.memberIds == resource.data.memberIds
+          && request.resource.data.ownerId == resource.data.ownerId)
+        || joining(sid) || leaving() || removingSomeone();
+      // the last member leaving deletes the space
+      allow delete: if signedIn() && resource.data.memberIds == [request.auth.uid];
+
+      match /members/{uid} {
+        allow read: if spaceMember(sid);
+        allow create, update: if request.auth != null && request.auth.uid == uid && spaceMember(sid)
+          && request.resource.data.keys().hasOnly(['pub', 'updatedAt']);
+        // yourself (leaving) or the space owner (removing you)
+        allow delete: if signedIn() && (request.auth.uid == uid || get(/databases/$(database)/documents/spaces/$(sid)).data.ownerId == request.auth.uid);
+      }
+      match /items/{iid} {
+        allow read: if spaceMember(sid);
+        allow create, update: if spaceMember(sid)
+          && request.resource.data.owner == request.auth.uid
+          && (resource == null || resource.data.owner == request.auth.uid)
+          && request.resource.data.keys().hasOnly(['owner', 'v', 'iv', 'ct', 'updatedAt'])
+          && str(request.resource.data.ct, 20000);
+        // your own items, or (as owner) the items of someone you removed
+        allow delete: if signedIn() && (resource.data.owner == request.auth.uid
+          || (get(/databases/$(database)/documents/spaces/$(sid)).data.ownerId == request.auth.uid
+              && !(resource.data.owner in get(/databases/$(database)/documents/spaces/$(sid)).data.memberIds)));
+      }
+      match /invites/{token} {
+        allow create: if spaceMember(sid)
+          && request.resource.data.keys().hasOnly(['by', 'maxUses', 'uses', 'expiresAt'])
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.uses == 0
+          && request.resource.data.maxUses <= 20
+          && request.resource.data.expiresAt < request.time + duration.value(8, 'd');
+        allow read: if false; // nobody can list or read invites; only these rules check them
+        // using an invite: +1, only in the same write that adds you to the space with this token
+        allow update: if signedIn()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uses'])
+          && request.resource.data.uses == resource.data.uses + 1
+          && !(request.auth.uid in get(/databases/$(database)/documents/spaces/$(sid)).data.memberIds)
+          && request.auth.uid in getAfter(/databases/$(database)/documents/spaces/$(sid)).data.memberIds
+          && getAfter(/databases/$(database)/documents/spaces/$(sid)).data.joinToken == token;
+        allow delete: if spaceMember(sid);
+      }
+    }
+
+    // ── In-app notifications written from the admin dashboard (no personal data) ──
+    match /notices/{id} {
+      allow read: if true;
+      allow create, update: if can('content')
+        && request.resource.data.keys().hasOnly(['title', 'body', 'icon', 'url', 'at', 'active'])
+        && str(request.resource.data.title, 80)
+        && str(request.resource.data.body, 400)
+        && (!('url' in request.resource.data) || request.resource.data.url == '' || (request.resource.data.url is string && request.resource.data.url.size() <= 500 && request.resource.data.url.matches('^https://[^\\s]+$')));
+      allow delete: if can('content');
+    }
+
+    // ── System: owner lock, encrypted integration secrets — never accessible from any app ──
+    match /system/{doc} {
+      allow read, write: if false;
+    }
+    // ── Outgoing e-mail queue (Trigger Email extension) — server only ──
+    match /mail/{id} {
+      allow read, write: if false;
+    }
+  }
+}

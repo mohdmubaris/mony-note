@@ -1,0 +1,18 @@
+{
+  "projects": {
+    "default": "mony-note"
+  },
+  "targets": {
+    "mony-note": {
+      "hosting": {
+        "app": [
+          "mony-note"
+        ],
+        "admin": [
+          "mony-note-admin-fra2o"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}

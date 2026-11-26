@@ -1,0 +1,341 @@
+/* Admin dashboard layout (design tokens come from the app's index.css) */
+html,
+body,
+#root {
+  overflow: auto;
+}
+.ambient-wrap {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.admin-login {
+  position: relative;
+  z-index: 1;
+  width: min(420px, 100%);
+  border-radius: 28px;
+  padding: 28px;
+}
+.admin-login h1 {
+  margin: 12px 0 4px;
+  font-size: 26px;
+  letter-spacing: -0.02em;
+}
+.admin-login p {
+  margin: 0 0 20px;
+}
+.admin {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+}
+.admin-side {
+  position: sticky;
+  top: 14px;
+  z-index: 10;
+  height: calc(100vh - 28px);
+  width: 250px;
+  flex-shrink: 0;
+  margin: 14px 0 14px 14px;
+  border-radius: 24px;
+  padding: 18px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.brand-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 8px 18px;
+}
+.admin .side-item {
+  position: relative;
+  height: 44px;
+  border-radius: 13px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  z-index: 0;
+  width: 100%;
+}
+.admin .side-item:hover,
+.admin .side-item.active {
+  color: var(--text);
+}
+.admin .side-item .tab-hl {
+  position: absolute;
+  inset: 0;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  z-index: -1;
+}
+.admin .side-item.active svg {
+  color: var(--accent);
+}
+.admin .side-foot {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.me-card {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--card-2);
+}
+.admin-main {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+  padding: 22px 28px 60px;
+}
+.admin-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.admin-top h1 {
+  margin: 0;
+  font-size: 30px;
+  letter-spacing: -0.025em;
+}
+.menu-btn {
+  display: none !important;
+}
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+}
+.kpi .kpi-v {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin: 8px 0 2px;
+}
+.kpi-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+}
+.status-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  font-size: 14.5px;
+}
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.dot.ok {
+  background: var(--green);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--green) 25%, transparent);
+}
+.dot.warn {
+  background: var(--orange);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--orange) 25%, transparent);
+}
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.admin .grid-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.lg {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+}
+.bars {
+  display: grid;
+  grid-template-columns: repeat(30, 1fr);
+  gap: 4px;
+  height: 180px;
+  align-items: end;
+}
+.bar-col {
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  transition: opacity 0.2s;
+}
+.bar-col i {
+  width: 45%;
+  min-height: 2px;
+  border-radius: 4px 4px 2px 2px;
+}
+.link-btn {
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 14px;
+}
+.mini-ticket {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 14px;
+  min-width: 0;
+}
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  justify-content: space-between;
+}
+.toolbar .chips {
+  padding: 0;
+}
+.search {
+  position: relative;
+  flex: 1;
+  min-width: 220px;
+  max-width: 420px;
+}
+.search svg {
+  position: absolute;
+  left: 14px;
+  top: 16px;
+  color: var(--text-2);
+}
+.search .input {
+  padding-left: 42px;
+}
+.table-wrap {
+  overflow-x: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14.5px;
+}
+.table th {
+  text-align: left;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-2);
+  font-weight: 650;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--sep);
+  white-space: nowrap;
+}
+.table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--sep);
+  white-space: nowrap;
+}
+.table tbody tr {
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.table tbody tr:hover {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+.err-count {
+  min-width: 40px;
+  height: 32px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  background: color-mix(in srgb, var(--red) 16%, transparent);
+  color: var(--red);
+}
+.stack {
+  white-space: pre-wrap;
+  font-size: 12.5px;
+  background: var(--card-2);
+  border-radius: 12px;
+  padding: 12px;
+  margin: 12px 0;
+  color: var(--text-2);
+}
+.prov {
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--card-2);
+}
+.prov .input {
+  background: var(--card);
+  border-color: var(--sep);
+}
+.prov-ico {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--card);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.copy-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--card-2);
+  color: var(--text);
+  vertical-align: middle;
+}
+.copy-chip code {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 1100px) {
+  .grid-3 {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 860px) {
+  .admin-side {
+    position: fixed;
+    left: 0;
+    top: 0;
+    margin: 10px;
+    height: calc(100vh - 20px);
+    transform: translateX(-110%);
+    transition: transform 0.3s var(--ease);
+  }
+  .admin-side.open {
+    transform: none;
+  }
+  .menu-btn {
+    display: grid !important;
+  }
+  .admin-main {
+    padding: 16px;
+  }
+  .grid-3,
+  .admin .grid-2 {
+    grid-template-columns: 1fr;
+  }
+}

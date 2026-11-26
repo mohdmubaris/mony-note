@@ -1,0 +1,181 @@
+/**
+ * Privacy Policy & Terms of Use — single source for the in-app screens and the public
+ * pages (privacy.html / terms.html, generated at build time for the App Store / Play Store).
+ *
+ * ⚠️ Before publishing: fill in OWNER, CONTACT_EMAIL and COUNTRY, and have a lawyer review the text.
+ */
+export const OWNER = 'Mony Note'
+export const CONTACT_EMAIL = 'support@your-domain.com'
+export const COUNTRY = 'the United Arab Emirates'
+export const UPDATED = '25 November 2026'
+
+export interface LegalSection {
+  h: string
+  p: string[]
+}
+export interface LegalDocDef {
+  title: string
+  intro: string
+  sections: LegalSection[]
+}
+
+export const PRIVACY: LegalDocDef = {
+  title: 'Privacy Policy',
+  intro: `Mony Note is a free money tracker. Your financial data belongs to you. This policy explains, in plain words, what stays on your device, what is stored online if you choose to create an account, and the choices you have.`,
+  sections: [
+    {
+      h: 'The short version',
+      p: [
+        'Your transactions, balances, budgets, goals, friends ledger, receipts and bank messages stay on your device.',
+        'We show no ads, we never sell your data, and we do not track you for advertising.',
+        'If you turn on cloud backup, it is encrypted on your device with a passphrase only you know — we cannot read it.',
+        'You can download or delete your data at any time from inside the app.',
+      ],
+    },
+    {
+      h: 'Data that stays on your device',
+      p: [
+        'Transactions, amounts, notes, merchants, categories, accounts and balances, budgets, saving goals, planned payments, widgets, your friends ledger (names, phone numbers and amounts you enter) and receipt photos are stored only in the app on your device.',
+        'Receipt and PDF scanning runs on your device. Images and documents are not uploaded.',
+        'Bank SMS, notifications and e-mails you capture or paste are read on your device only, to suggest a transaction. They are never uploaded.',
+        'The optional app lock PIN is stored only as a salted, slow hash on your device.',
+      ],
+    },
+    {
+      h: 'If you create an account (optional)',
+      p: [
+        'You can use Mony Note without an account. If you sign in, we store: your name, e-mail address and profile details you choose to add (e.g. country), and how you signed in (e-mail, Google, Apple or Facebook).',
+        'To keep the app reliable we also store: the platform and app version you use, when you were last active, and simple usage counts (for example the number of transactions or budgets you have — never the amounts, notes or merchants).',
+        'When you sign in with Google, Apple or Facebook, that provider shares your name, e-mail and profile picture with us, according to your settings with them.',
+      ],
+    },
+    {
+      h: 'Encrypted cloud backup (optional)',
+      p: [
+        'If you turn it on, your data is compressed and encrypted on your device (AES-256) with a key derived from your passphrase before it is uploaded. We only ever receive unreadable encrypted data.',
+        'Because we cannot read it, we also cannot recover it: if you forget your passphrase, the cloud backup cannot be restored.',
+      ],
+    },
+    {
+      h: 'Support, crash reports and notifications',
+      p: [
+        'If you send feedback, we store your message, rating and app version so we can reply.',
+        'If the app crashes while you are signed in, a technical error report (error message, app version, platform) is sent so we can fix it. It contains no financial data.',
+        'If you allow push notifications, we store a device token so we can send you app news and reminders. You can turn this off at any time.',
+      ],
+    },
+    {
+      h: 'Donations',
+      p: [
+        'Mony Note is free. Donations are optional and are made on a separate donation website, under that website\'s own terms and privacy policy. We never receive your card or bank details.',
+        'We count how many times the Donate button is tapped, anonymously (no account, no amount).',
+      ],
+    },
+    {
+      h: 'Service providers',
+      p: [
+        'Accounts, the online database, backups, notifications and our website run on Google Firebase (Google Cloud). Exchange rates are fetched by our own server from a rates provider, so your device does not contact them.',
+        'These providers process data only on our behalf and under their security and privacy commitments.',
+      ],
+    },
+    {
+      h: 'Who at Mony Note can see what',
+      p: [
+        'Our team can see account profiles, usage counts, support messages and crash reports — never your amounts, transactions, notes, friends ledger or backups.',
+        'Admin access requires 2-step verification and every admin action is recorded in an audit log.',
+      ],
+    },
+    {
+      h: 'Your rights and choices',
+      p: [
+        'Download all your data: Privacy settings → Download all my data.',
+        'Delete your account and online data: Privacy settings → Delete my account. This removes your account, profile, encrypted backup and notification tokens immediately.',
+        'Delete everything on the device: Data settings → Remove all user data.',
+        `For any other request (access, correction, objection) contact us at ${CONTACT_EMAIL}. We reply within 30 days.`,
+      ],
+    },
+    {
+      h: 'How long we keep data',
+      p: [
+        'Account data is kept until you delete your account. Support messages and crash reports are kept only as long as needed to help you or fix the problem; you can ask us to delete them.',
+      ],
+    },
+    {
+      h: 'Security',
+      p: ['Data is encrypted in transit (HTTPS) and protected by strict access rules. Admin accounts require 2-step verification. No system is perfect, so please also protect your device with a screen lock.'],
+    },
+    {
+      h: 'Children',
+      p: ['Mony Note is not intended for children under 13 (or under 16 in the European Union). We do not knowingly collect their data.'],
+    },
+    {
+      h: 'Changes and contact',
+      p: [`If we change this policy we will update the date above and, for important changes, tell you in the app. Questions? Contact ${OWNER} at ${CONTACT_EMAIL}.`],
+    },
+  ],
+}
+
+export const TERMS: LegalDocDef = {
+  title: 'Terms of Use',
+  intro: `These terms apply when you use Mony Note on the web, iPhone, Android or Windows. By using the app you agree to them.`,
+  sections: [
+    { h: 'A free app', p: ['Mony Note is free to use. Donations are voluntary, are made on a third-party website under its own terms, and do not give access to extra features.'] },
+    { h: 'Not financial advice', p: ['Mony Note helps you record and understand your money. Figures such as "Safe to spend", budgets and insights are estimates based on what you enter. They are not financial, tax or legal advice.'] },
+    {
+      h: 'Automatic detection',
+      p: ['Bank-message capture, receipt scanning and exchange rates are automated and may sometimes be wrong. Please check amounts before relying on them. Exchange rates are indicative.'],
+    },
+    {
+      h: 'Your data and backups',
+      p: [
+        'Your data is stored on your device. You are responsible for keeping your device secure and for making backups (cloud backup or backup file). If you lose your device or forget your backup passphrase, we may not be able to recover your data.',
+      ],
+    },
+    {
+      h: 'Friends ledger',
+      p: ['The friends ledger is a personal record to help you remember money lent and borrowed. It is not a contract or legal proof of a debt. Reminders are only sent when you choose to send them.'],
+    },
+    {
+      h: 'Your account',
+      p: ['Keep your sign-in details safe. You are responsible for activity on your account. We may suspend accounts that abuse the service, attack it or break the law.'],
+    },
+    { h: 'Acceptable use', p: ['Do not misuse the app: no attempts to access other people\'s data, disrupt the service, reverse-engineer security measures, or use it for illegal activity.'] },
+    {
+      h: 'Availability and liability',
+      p: [
+        'We work hard to keep Mony Note reliable, but it is provided "as is" without guarantees that it will always be available or error-free.',
+        `To the extent permitted by law, ${OWNER} is not liable for indirect losses or for decisions you make based on the app. Nothing in these terms limits rights you have under consumer law.`,
+      ],
+    },
+    { h: 'Ending use', p: ['You can stop using Mony Note and delete your account at any time from Privacy settings.'] },
+    { h: 'Changes', p: ['We may update these terms. If changes are important we will tell you in the app. Continuing to use the app means you accept the updated terms.'] },
+    { h: 'Law and contact', p: [`These terms are governed by the laws of ${COUNTRY}. Questions? Contact ${OWNER} at ${CONTACT_EMAIL}.`] },
+  ],
+}
+
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+/** Static HTML page (no scripts — works with the strict CSP) */
+export function legalHtml(doc: LegalDocDef, other: { href: string; label: string }) {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>${doc.title} · Mony Note</title>
+<meta name="description" content="${esc(doc.intro.slice(0, 150))}" />
+<link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+<link rel="stylesheet" href="./legal.css" />
+</head>
+<body>
+<main>
+<a class="brand" href="./"><img src="./favicon.svg" width="36" height="36" alt="" /> Mony Note</a>
+<h1>${doc.title}</h1>
+<p class="updated">Last updated: ${UPDATED}</p>
+<p class="intro">${esc(doc.intro)}</p>
+${doc.sections.map((s) => `<section><h2>${esc(s.h)}</h2>${s.p.map((p) => `<p>${esc(p)}</p>`).join('')}</section>`).join('\n')}
+<footer><a href="${other.href}">${other.label}</a> · <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a></footer>
+</main>
+</body>
+</html>`
+}
