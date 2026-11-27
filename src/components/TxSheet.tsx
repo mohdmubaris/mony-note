@@ -195,6 +195,13 @@ function TxForm({ d, onTitle }: { d: TxDraft; onTitle: (t: string | null) => voi
   const [shake, setShake] = useState(0)
   const [split, setSplit] = useState<SplitState>({ on: false, ids: [], me: true, custom: {} })
   const splitting = split.on && split.ids.length > 0 && type === 'expense' && !d.id
+  const splitCount = split.on && split.ids.length ? split.ids.length + (split.me ? 1 : 0) : 0
+  const openSplit = () => {
+    setSplit({ ...split, on: true })
+    // quick keypad screen: the split lives in Details; full form: scroll down to it
+    if (step === 'category') setDetails(true)
+    setTimeout(() => document.querySelector('.split-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120)
+  }
   const fileRef = useRef<HTMLInputElement>(null)
   const scanRef = useRef<HTMLInputElement>(null)
 
@@ -422,6 +429,11 @@ function TxForm({ d, onTitle }: { d: TxDraft; onTitle: (t: string | null) => voi
                 <motion.button whileTap={{ scale: 0.9 }} className={`qpad-key soft${photo ? ' has' : ''}`} onClick={() => scanRef.current?.click()} aria-label="Scan receipt or add photo">
                   {scan ? <span className="qpad-scan">{Math.round(scan.p * 100)}%</span> : <Icon name="camera" size={24} />}
                 </motion.button>
+                {type === 'expense' && !d.id && (
+                  <motion.button whileTap={{ scale: 0.9 }} className={`qpad-key soft${splitCount ? ' has' : ''}`} onClick={openSplit} aria-label="Split with friends">
+                    <span style={{ fontSize: 20 }}>👥</span>
+                  </motion.button>
+                )}
                 <motion.div key={shake} animate={shake ? { x: [0, -10, 10, -6, 6, 0] } : {}} className="qpad-amount" onClick={() => setDetails(true)}>
                   <span className="num">
                     {cur} {amountStr || '0'}
@@ -604,6 +616,11 @@ function TxForm({ d, onTitle }: { d: TxDraft; onTitle: (t: string | null) => voi
         <button className="chip" onClick={() => fileRef.current?.click()}>
           <Icon name="camera" size={18} /> {photo ? 'Change photo' : 'Photo'}
         </button>
+        {type === 'expense' && !d.id && (
+          <button className={`chip split-chip${split.on ? ' on' : ''}`} onClick={openSplit}>
+            👥 Split{splitCount ? ` · ${splitCount}` : ''}
+          </button>
+        )}
         <input ref={scanRef} hidden type="file" accept="image/*,application/pdf" capture={undefined} onChange={(e) => e.target.files?.[0] && onScan(e.target.files[0])} />
         <input
           ref={fileRef}
