@@ -143,8 +143,8 @@ export function NotifySettings({ d }: { d: AppData }) {
       <div className="card">
         <div className="grid-2">
           <div className="field">
-            <label>Daily log reminder at</label>
-            <input className="input" type="time" value={p.dailyAt} onChange={(e) => save({ dailyAt: e.target.value || '21:00' })} />
+            <label>“Have you entered your spendings?” at</label>
+            <input className="input" type="time" value={p.dailyAt} onChange={(e) => save({ dailyAt: e.target.value || '20:00' })} />
           </div>
           <div className="field">
             <label>Weekly summary on</label>

@@ -3,14 +3,17 @@ import { motion } from 'framer-motion'
 import { useEffect, useState } from 'react'
 import { Screen, Segmented, Toggle } from '../components/ui'
 import { canNativeCapture, lockBarOn, setLockBar } from '../lib/nativeCapture'
+import { iosWidgetLink, type WidgetLink } from '../lib/iosWidget'
 import { useUI } from '../store'
 
 /** "Quick add shortcuts": every way to record a spending in seconds, without going into the app */
 export function QuickAddGuide() {
   const { openTx, toast } = useUI()
   const [bar, setBar] = useState(false)
+  const [link, setLink] = useState<{ state: WidgetLink; group?: string; seen?: number | null } | null>(null)
   useEffect(() => {
     if (canNativeCapture()) lockBarOn().then(setBar)
+    iosWidgetLink().then(setLink)
   }, [])
   const plat = Capacitor.getPlatform()
   const [p, setP] = useState<'iphone' | 'android' | 'computer'>(plat === 'ios' ? 'iphone' : plat === 'android' ? 'android' : /iphone|ipad/i.test(navigator.userAgent) ? 'iphone' : /android/i.test(navigator.userAgent) ? 'android' : 'computer')
@@ -58,6 +61,22 @@ export function QuickAddGuide() {
         />
       </div>
 
+      {p === 'iphone' && link && link.state !== 'n/a' && (
+        <div className={`qa-link ${link.state === 'ok' ? 'ok' : 'bad'}`}>
+          <b>{link.state === 'ok' ? '✅ Widgets are connected' : link.state === 'not-seen' ? '⏳ Widgets not checked in yet' : '⚠️ Widgets can\'t reach Mony Note'}</b>
+          <span>
+            {link.state === 'ok' && <>Entries from widgets and the Lock Screen arrive when you open the app. Last seen {new Date(link.seen!).toLocaleString()}.</>}
+            {link.state === 'not-seen' && <>Add any Mony Note widget to your Home Screen, wait a few seconds, then come back here.</>}
+            {(link.state === 'no-group' || link.state === 'other-group') && (
+              <>
+                This install has no shared storage between the app and its widgets, so widgets show “Turn on…” / default categories and anything saved on them never reaches the app. That comes from how the app was signed: reinstall it with a tool that keeps <b>App Groups</b> (for example AltStore or SideStore with your Apple ID), then open the app once. Siri, Back Tap and the Action Button still work — they save inside the app.
+              </>
+            )}
+            {link.state === 'old-app' && <>Update the Mony Note app to check this.</>}
+          </span>
+          {link.group && <small>Group: {link.group}</small>}
+        </div>
+      )}
       {p === 'iphone' && (
         <>
           <Card

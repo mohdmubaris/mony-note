@@ -23,7 +23,7 @@ import { db } from './db'
 import { autoBackupTick, watchChanges } from './lib/vault'
 import { startSync } from './lib/sync'
 import { primeRates } from './lib/fx'
-import { kindPref, notifPrefs, scheduleAll } from './lib/notify'
+import { kindPref, migrateNotifDefaults, notifPrefs, scheduleAll } from './lib/notify'
 import { autoSaveTick } from './lib/icloud'
 import { recordQuick } from './lib/nativeCapture'
 import { canNativeCapture, captureStatus, drainCaptured, onCaptured, pushCaptureConfig, pushWidgetData, setSecureScreen } from './lib/nativeCapture'
@@ -520,6 +520,10 @@ function Shell({ d }: { d: AppData }) {
   }, [d, waterToday])
 
   // phones: schedule bills, money due, planned payments, daily log & weekly summary ON the phone (arrive when closed)
+  useEffect(() => {
+    migrateNotifDefaults(d.settings).catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   useEffect(() => {
     const t = setTimeout(() => scheduleAll(d).catch(() => {}), 3000)
     return () => clearTimeout(t)

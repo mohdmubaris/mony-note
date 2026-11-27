@@ -12,6 +12,96 @@ import { CategorySheet } from './CategorySheet'
 import { CategoryPicker } from './CategoryPicker'
 import { Icon } from './Icon'
 import { confirmDialog, Sheet, spring, useMedia } from './ui'
+import { saveDebt } from '../lib/ledger'
+import type { Person } from '../types'
+
+/** Split a bill: who shares it, equal or custom amounts. Your share = the rest. */
+export interface SplitState {
+  on: boolean
+  ids: number[]
+  me: boolean
+  custom: Record<number, string>
+}
+const round2 = (n: number) => Math.round(n * 100) / 100
+export function splitShares(total: number, s: SplitState) {
+  const fixed = s.ids.filter((id) => s.custom[id] != null && s.custom[id] !== '')
+  const fixedSum = fixed.reduce((sum, id) => sum + (Number(s.custom[id]) || 0), 0)
+  const free = s.ids.filter((id) => !fixed.includes(id))
+  const each = free.length + (s.me ? 1 : 0) > 0 ? Math.max(0, total - fixedSum) / (free.length + (s.me ? 1 : 0)) : 0
+  const friends = s.ids.map((id) => ({ id, amount: round2(fixed.includes(id) ? Number(s.custom[id]) || 0 : each) }))
+  const mine = round2(Math.max(0, total - friends.reduce((sum, x) => sum + x.amount, 0)))
+  return { friends, mine }
+}
+
+function SplitBox({ people, split, setSplit, amount, cur }: { people: Person[]; split: SplitState; setSplit: (s: SplitState) => void; amount: number; cur: string }) {
+  const shares = splitShares(amount, split)
+  const toggle = (id: number) => setSplit({ ...split, ids: split.ids.includes(id) ? split.ids.filter((x) => x !== id) : [...split.ids, id] })
+  return (
+    <div className={`split-box${split.on ? ' on' : ''}`}>
+      <button type="button" className="split-head" onClick={() => setSplit({ ...split, on: !split.on })}>
+        <span>👥</span>
+        <b className="grow">Split with friends</b>
+        <span className="muted">{split.on ? (split.ids.length ? `${split.ids.length + (split.me ? 1 : 0)} people` : 'choose who') : 'off'}</span>
+      </button>
+      <AnimatePresence initial={false}>
+        {split.on && (
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} style={{ overflow: 'hidden' }}>
+            {people.length === 0 ? (
+              <p className="muted" style={{ fontSize: 13, margin: '8px 2px' }}>
+                Add friends in the Friends tab first — then split any bill with them here.
+              </p>
+            ) : (
+              <>
+                <div className="chips" style={{ marginTop: 8 }}>
+                  <button type="button" className={`chip${split.me ? ' on' : ''}`} onClick={() => setSplit({ ...split, me: !split.me })}>
+                    🙋 Me
+                  </button>
+                  {people.map((p) => (
+                    <button type="button" key={p.id} className={`chip${split.ids.includes(p.id!) ? ' on' : ''}`} onClick={() => toggle(p.id!)}>
+                      {p.emoji ?? '👤'} {p.name}
+                    </button>
+                  ))}
+                </div>
+                {split.ids.length > 0 && (
+                  <div className="split-list">
+                    {split.me && (
+                      <div className="split-row">
+                        <span>🙋 My share</span>
+                        <b>
+                          {cur} {shares.mine.toLocaleString()}
+                        </b>
+                      </div>
+                    )}
+                    {shares.friends.map((x) => {
+                      const p = people.find((q) => q.id === x.id)
+                      return (
+                        <div key={x.id} className="split-row">
+                          <span>
+                            {p?.emoji ?? '👤'} {p?.name} owes you
+                          </span>
+                          <input
+                            className="input num"
+                            inputMode="decimal"
+                            placeholder={String(x.amount)}
+                            value={split.custom[x.id] ?? ''}
+                            onChange={(e) => setSplit({ ...split, custom: { ...split.custom, [x.id]: e.target.value.replace(/[^0-9.]/g, '') } })}
+                          />
+                        </div>
+                      )
+                    })}
+                    <div className="muted" style={{ fontSize: 12, lineHeight: 1.45 }}>
+                      Equal split — type an amount to change someone's share. Only your share counts as your spending; your friends' shares go to the Friends ledger as money they owe you.
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
 
 export function TxSheet() {
   const { txDraft, closeTx } = useUI()
@@ -54,6 +144,8 @@ function TxForm({ d, onTitle }: { d: TxDraft; onTitle: (t: string | null) => voi
   const [scan, setScan] = useState<{ p: number; label: string } | null>(null)
   const [converted, setConverted] = useState<number | null>(null)
   const [shake, setShake] = useState(0)
+  const [split, setSplit] = useState<SplitState>({ on: false, ids: [], me: true, custom: {} })
+  const splitting = split.on && split.ids.length > 0 && type === 'expense' && !d.id
   const fileRef = useRef<HTMLInputElement>(null)
   const scanRef = useRef<HTMLInputElement>(null)
 
@@ -199,7 +291,25 @@ function TxForm({ d, onTitle }: { d: TxDraft; onTitle: (t: string | null) => voi
       createdAt: d.createdAt ?? Date.now(),
       ...extra,
     }
-    if (d.id) await db.transactions.update(d.id, tx as never)
+    if (splitting) {
+      const ratio = amount ? finalAmount / amount : 1
+      const shares = splitShares(amount, split)
+      const label = note.trim() || data?.catMap.get(categoryId ?? -1)?.name || 'Shared bill'
+      for (const x of shares.friends) {
+        const person = data?.people.find((p) => p.id === x.id)
+        if (!person || x.amount <= 0) continue
+        const pc = person.currency || base
+        let share = round2(x.amount * ratio)
+        if (pc !== base) share = round2((await toBase(share, base, pc))?.amount ?? share)
+        await saveDebt(
+          { personId: person.id!, kind: 'gave', amount: share, date, note: `Split · ${label}`, accountId, createdAt: Date.now() },
+          { recordInAccount: true, personName: person.name, currency: pc },
+        )
+      }
+      const mine = round2(shares.mine * ratio)
+      if (mine > 0) await db.transactions.add({ ...tx, amount: mine, note: (tx.note ? tx.note + ' · ' : '') + `split ${shares.friends.length + (split.me ? 1 : 0)} ways` })
+      toast(`Split saved · ${shares.friends.length} friend${shares.friends.length > 1 ? 's' : ''} owe you`, '👥')
+    } else if (d.id) await db.transactions.update(d.id, tx as never)
     else await db.transactions.add(tx)
     if (d.inboxId) await db.inbox.update(d.inboxId, { status: 'saved' })
     if (tx.merchant && tx.categoryId != null) await learn(tx.merchant, tx.categoryId, type)
@@ -322,6 +432,7 @@ function TxForm({ d, onTitle }: { d: TxDraft; onTitle: (t: string | null) => voi
               ))}
             </div>
           </div>
+          {type === 'expense' && !d.id && <SplitBox people={data.people.filter((p) => !p.archived)} split={split} setSplit={setSplit} amount={amount} cur={cur} />}
           <div className="field">
             <label>Currency</label>
             <select className="input" value={cur} onChange={(e) => setCur(e.target.value)}>
@@ -540,6 +651,7 @@ function TxForm({ d, onTitle }: { d: TxDraft; onTitle: (t: string | null) => voi
         </div>
       </div>
       {noteChips && <div style={{ margin: '-6px 0 12px' }}>{noteChips}</div>}
+      {type === 'expense' && !d.id && <SplitBox people={data.people.filter((p) => !p.archived)} split={split} setSplit={setSplit} amount={amount} cur={cur} />}
 
       {d.id && (
         <button className="btn danger block" style={{ marginBottom: 12 }} onClick={remove}>

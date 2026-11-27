@@ -98,6 +98,18 @@ export function Overview({ d }: { d: AppData }) {
             Current Budgets <button className="link" onClick={() => setTab('budgets')}>See all</button>
           </div>
           <BudgetsCard d={d} />
+        </Reveal>
+
+        <Reveal>
+          <CategoriesCard d={d} txs={scoped} />
+        </Reveal>
+
+        <Reveal className="span-2">
+          <div className="section-title">Cash flow · last 6 months</div>
+          <TrendChart d={d} txs={scoped} />
+        </Reveal>
+
+        <Reveal delay={0.05}>
           {d.people.length > 0 && (
             <>
               <div className="section-title">
@@ -106,18 +118,6 @@ export function Overview({ d }: { d: AppData }) {
               <LedgerCard d={d} />
             </>
           )}
-        </Reveal>
-
-        <Reveal className="span-2">
-          <div className="section-title">Cash flow · last 6 months</div>
-          <TrendChart d={d} txs={scoped} />
-        </Reveal>
-
-        <Reveal>
-          <CategoriesCard d={d} txs={scoped} />
-        </Reveal>
-
-        <Reveal delay={0.05}>
           <div className="section-title">
             Recurring & subscriptions <button className="link" onClick={() => push('subscriptions')}>Details</button>
           </div>

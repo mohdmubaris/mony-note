@@ -13,8 +13,27 @@ const W = registerPlugin<{
     water?: { ml: number; at: number }[]
     captures?: { text: string; category?: string; at: number }[]
   }>
+  diagnose(): Promise<{ group: string; container: boolean; widgetSeenAt: number | null; widgetGroup: string | null }>
   addListener(e: 'action', cb: () => void): Promise<{ remove: () => void }>
 }>('MonyWidgetsIOS')
+
+/**
+ * Can the app and its widgets see each other? They talk through a shared storage area (App Group).
+ * Sideloading tools sometimes install the app without it — then widgets show nothing and their entries never arrive.
+ */
+export type WidgetLink = 'ok' | 'no-group' | 'not-seen' | 'other-group' | 'old-app' | 'n/a'
+export async function iosWidgetLink(): Promise<{ state: WidgetLink; group?: string; seen?: number | null }> {
+  if (Capacitor.getPlatform() !== 'ios') return { state: 'n/a' }
+  try {
+    const r = await W.diagnose()
+    if (!r.container) return { state: 'no-group', group: r.group }
+    if (!r.widgetSeenAt) return { state: 'not-seen', group: r.group }
+    if (r.widgetGroup && r.widgetGroup !== r.group) return { state: 'other-group', group: r.group, seen: r.widgetSeenAt }
+    return { state: 'ok', group: r.group, seen: r.widgetSeenAt }
+  } catch {
+    return { state: 'old-app' }
+  }
+}
 
 /** iPhone "Add expense" (Siri / Shortcuts / Back Tap / Action Button): your categories for the question */
 let lastQuick = ''

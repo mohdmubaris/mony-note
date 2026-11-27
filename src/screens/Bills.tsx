@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { Amount, confirmDialog, Empty, Screen, Sheet, Toggle } from '../components/ui'
 import { db, setSetting } from '../db'
-import { BILL_KINDS, daysUntil, dueLabel, dueTone, emojiOf, kindOfBill, markPaid, monthlyCost, nameOf, nextDue, REMIND_CHOICES, defaultRemind, skipOnce, TEMPLATES, upcoming, type BillTemplate } from '../lib/bills'
+import { BILL_KINDS, cardOwed, cardsToPay, daysUntil, loanLeft, loansLeft, dueLabel, dueTone, emojiOf, kindOfBill, markPaid, monthlyCost, nameOf, nextDue, REMIND_CHOICES, defaultRemind, skipOnce, TEMPLATES, upcoming, type BillTemplate } from '../lib/bills'
 import { dayKey, todayISO } from '../lib/format'
 import { detectSubscriptions } from '../lib/insights'
 import { useUI, type AppData } from '../store'
@@ -21,6 +21,8 @@ export function BillsScreen({ d }: { d: AppData }) {
   const shown = all.filter((x) => filter === 'all' || kindOfBill(x.p) === filter)
   const paused = d.planned.filter((p) => !p.active)
   const perMonth = monthlyCost(d.planned)
+  const cards = useMemo(() => cardsToPay(d.accounts, d.txs), [d.accounts, d.txs])
+  const loans = loansLeft(d.planned)
   const subsMonth = monthlyCost(d.planned, 'subscription')
   const soon = all.filter((x) => x.days <= 7)
   const kinds = BILL_KINDS.filter((k) => d.planned.some((p) => kindOfBill(p) === k.kind))
@@ -84,6 +86,35 @@ export function BillsScreen({ d }: { d: AppData }) {
               <span>due this week</span>
             </div>
           </motion.div>
+
+          {(cards.total > 0 || loans > 0) && (
+            <div className="bills-owe">
+              {cards.total > 0 && (
+                <div className="bills-owe-box">
+                  <span>💳 Credit cards to pay</span>
+                  <b>
+                    <Amount value={cards.total} animated={false} />
+                  </b>
+                  {cards.list
+                    .filter((x) => x.owed > 0)
+                    .map((x) => (
+                      <small key={x.account.id}>
+                        {x.account.name}: <Amount value={x.owed} animated={false} />
+                      </small>
+                    ))}
+                </div>
+              )}
+              {loans > 0 && (
+                <div className="bills-owe-box loan">
+                  <span>🏦 Loans left to repay</span>
+                  <b>
+                    <Amount value={loans} animated={false} />
+                  </b>
+                  <small>{d.planned.filter((p) => p.active && kindOfBill(p) === 'loan' && p.total).length} loan(s)</small>
+                </div>
+              )}
+            </div>
+          )}
 
           {kinds.length > 1 && (
             <div className="chips mb" style={{ flexWrap: 'nowrap', overflowX: 'auto' }}>
@@ -165,6 +196,9 @@ export function BillsScreen({ d }: { d: AppData }) {
 function BillRow({ d, p, days, onOpen }: { d: AppData; p: Planned; days: number; onOpen: () => void }) {
   const { toast } = useUI()
   const income = p.type === 'income' || p.type === 'deposit'
+  const card = kindOfBill(p) === 'card' && p.cardId != null ? d.accounts.find((a) => a.id === p.cardId) : undefined
+  const owed = card ? cardOwed(card, d.txs) : 0
+  const loan = loanLeft(p)
   const tone = dueTone(days)
   const paid = async (e: React.MouseEvent) => {
     e.stopPropagation()
@@ -181,12 +215,20 @@ function BillRow({ d, p, days, onOpen }: { d: AppData; p: Planned; days: number;
           {nameOf(p, d.catMap)} {p.trial && <span className="tag">trial</span>}
         </div>
         <div className={`sub due-${tone}`}>
-          {p.active ? dueLabel(days, p.next) : 'Paused'} · every {p.every}
+          {p.active ? dueLabel(days, p.next) : loan && loan.left === 0 ? 'Fully repaid 🎉' : 'Paused'} · every {p.every}
           {p.auto ? ' · auto' : ''}
         </div>
+        {loan && (
+          <div className="loan-bar">
+            <i style={{ width: `${Math.round(loan.pct * 100)}%` }} />
+            <span>
+              <Amount value={loan.left} animated={false} /> left · {loan.payments} payment{loan.payments === 1 ? '' : 's'}
+            </span>
+          </div>
+        )}
       </div>
       <div className="end" style={{ flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
-        {p.varies ? <span className="muted" style={{ fontSize: 13 }}>varies</span> : <Amount value={income ? p.amount : -p.amount} animated={false} className={income ? 'amt-pos' : 'amt-neg'} />}
+        {card && owed > 0 ? <Amount value={-owed} animated={false} className="amt-neg" /> : p.varies ? <span className="muted" style={{ fontSize: 13 }}>varies</span> : <Amount value={income ? p.amount : -p.amount} animated={false} className={income ? 'amt-pos' : 'amt-neg'} />}
         {p.active && !p.auto && days <= 7 && (
           <button className="tag tag-paid" onClick={paid}>
             {income ? 'Received' : 'Paid'} ✓
@@ -257,7 +299,9 @@ export function BillSheet({ d, edit, onClose }: { d: AppData; edit: Partial<Plan
     if (!p.accountId) return toast('Choose an account', '✏️')
     const { _picked, ...rest } = p
     void _picked
-    const row = { ...rest, amount, note: p.note.trim(), remind, day: p.every === 'month' || p.every === 'year' ? new Date(p.next + 'T00:00').getDate() : undefined } as Planned
+    const total = Number(p.total) || undefined
+    const paidSoFar = Number(p.paidSoFar) || undefined
+    const row = { ...rest, amount, total, paidSoFar, note: p.note.trim(), remind, day: p.every === 'month' || p.every === 'year' ? new Date(p.next + 'T00:00').getDate() : undefined } as Planned
     if (p.id) await db.planned.update(p.id, row as never)
     else await db.planned.add(row)
     await setSetting('billsHint', 'done')
@@ -358,13 +402,32 @@ export function BillSheet({ d, edit, onClose }: { d: AppData; edit: Partial<Plan
               {remind.length === 0 && <div className="muted" style={{ fontSize: 13, marginTop: 6 }}>No reminders — it will only show in the list.</div>}
             </div>
 
+            {kind === 'loan' && (
+              <div className="grid-2">
+                <div className="field">
+                  <label>Total to repay</label>
+                  <input className="input num" inputMode="decimal" placeholder="e.g. 50000" value={p.total || ''} onChange={(e) => set({ total: (e.target.value.replace(/[^0-9.]/g, '') || undefined) as never })} />
+                </div>
+                <div className="field">
+                  <label>Already paid</label>
+                  <input className="input num" inputMode="decimal" placeholder="0" value={p.paidSoFar || ''} onChange={(e) => set({ paidSoFar: (e.target.value.replace(/[^0-9.]/g, '') || undefined) as never })} />
+                </div>
+                {Number(p.total) > 0 && Number(p.amount) > 0 && (
+                  <div className="muted" style={{ gridColumn: '1 / -1', fontSize: 13, marginTop: -6 }}>
+                    <Amount value={Math.max(0, Number(p.total) - Number(p.paidSoFar || 0))} animated={false} /> left ·{' '}
+                    {Math.ceil(Math.max(0, Number(p.total) - Number(p.paidSoFar || 0)) / Number(p.amount))} payments to go
+                  </div>
+                )}
+              </div>
+            )}
+
             {kind === 'card' && (
               <div className="field">
                 <label>Which card</label>
                 <div className="chips">
                   {cards.map((a) => (
                     <button key={a.id} className={`chip${p.cardId === a.id ? ' on' : ''}`} onClick={() => set({ cardId: a.id, note: p.note || `${a.name} bill` })}>
-                      💳 {a.name}
+                      💳 {a.name} {cardOwed(a, d.txs) > 0 && <small>· owes <Amount value={cardOwed(a, d.txs)} animated={false} /></small>}
                     </button>
                   ))}
                   {!cards.length && <span className="muted" style={{ fontSize: 13 }}>Tip: add your card under More → Accounts to track its balance.</span>}

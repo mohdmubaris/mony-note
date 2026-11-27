@@ -121,6 +121,9 @@ export interface Planned {
   cardId?: number
   /** due day of the month (keeps the 31st after short months) */
   day?: number
+  /** loans: the full amount to repay, and how much is already paid (grows with every payment) */
+  total?: number
+  paidSoFar?: number
 }
 export type BillKind = 'subscription' | 'card' | 'bill' | 'rent' | 'loan' | 'income' | 'other'
 

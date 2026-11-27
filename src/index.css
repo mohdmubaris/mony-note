@@ -5316,3 +5316,29 @@ html.bubble-window body { margin: 0; }
 .siri-mode button.on { border-color: var(--accent); color: var(--text); background: color-mix(in srgb, var(--accent) 14%, var(--card)); }
 .siri-text { white-space: pre-wrap; }
 .siri-check { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--green) 10%, var(--card)); font-size: 12.5px; line-height: 1.5; display: grid; gap: 3px; }
+
+/* Bills: cards to pay, loans left */
+.bills-owe { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.bills-owe-box { display: grid; gap: 2px; padding: 12px 14px; border-radius: 18px; background: color-mix(in srgb, #ff453a 12%, var(--card)); border: 1px solid color-mix(in srgb, #ff453a 25%, transparent); }
+.bills-owe-box.loan { background: color-mix(in srgb, #5e5ce6 14%, var(--card)); border-color: color-mix(in srgb, #5e5ce6 30%, transparent); }
+.bills-owe-box span { font-size: 12.5px; color: var(--text-2); font-weight: 600; }
+.bills-owe-box b { font-size: 22px; font-weight: 800; }
+.bills-owe-box small { font-size: 12px; color: var(--text-2); }
+.loan-bar { position: relative; margin-top: 6px; height: 18px; border-radius: 9px; background: var(--card-2); overflow: hidden; }
+.loan-bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #5e5ce6, #bf5af2); border-radius: 9px; }
+.loan-bar span { position: relative; display: block; padding: 0 8px; font-size: 11px; line-height: 18px; font-weight: 650; color: #fff; }
+
+/* Split a bill */
+.split-box { margin: 4px 0 12px; padding: 4px 12px; border-radius: 16px; background: var(--card-2); }
+.split-box.on { background: color-mix(in srgb, var(--accent) 10%, var(--card-2)); padding-bottom: 12px; }
+.split-head { width: 100%; display: flex; gap: 10px; align-items: center; padding: 8px 0; border: 0; background: none; color: var(--text); cursor: pointer; text-align: left; font-size: 14.5px; }
+.split-list { display: grid; gap: 6px; margin-top: 10px; }
+.split-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
+.split-row .input { width: 110px; height: 36px; text-align: right; }
+
+/* iPhone: are the widgets connected? */
+.qa-link { display: grid; gap: 4px; padding: 12px 14px; margin-bottom: 12px; border-radius: 16px; font-size: 13px; line-height: 1.5; }
+.qa-link.ok { background: color-mix(in srgb, var(--green) 14%, var(--card)); }
+.qa-link.bad { background: color-mix(in srgb, #ff9f0a 16%, var(--card)); border: 1px solid color-mix(in srgb, #ff9f0a 35%, transparent); }
+.qa-link b { font-size: 14.5px; }
+.qa-link small { color: var(--text-3, var(--text-2)); font-size: 11px; word-break: break-all; }

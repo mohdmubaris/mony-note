@@ -2,7 +2,7 @@ import { db, getSetting, setSetting } from '../db'
 import type { Transaction } from '../types'
 import { dayKey, todayISO } from './format'
 import { detectSubscriptions } from './insights'
-import { nextDue } from './bills'
+import { loanAfterPayment, nextDue } from './bills'
 import { migrateIds } from './syncCore'
 
 const TABLES = ['accounts', 'categories', 'transactions', 'budgets', 'goals', 'planned', 'inbox', 'rules', 'settings', 'widgets', 'people', 'debts', 'investments', 'water'] as const
@@ -205,6 +205,7 @@ export async function processPlanned() {
     if (!p.active) continue
     let next = p.next
     let guard = 0
+    let paid = 0
     while (next <= today && guard++ < 60) {
       if (p.auto) {
         await db.transactions.add({
@@ -217,11 +218,12 @@ export async function processPlanned() {
           source: 'planned',
           createdAt: Date.now(),
         })
+        paid += p.amount
       } else reminders.push(p.note || 'Planned payment')
       next = nextDue({ ...p, next })
       if (!p.auto) break
     }
-    if (p.auto) await db.planned.update(p.id!, { next })
+    if (p.auto) await db.planned.update(p.id!, { next, ...loanAfterPayment(p, paid) })
   }
   return reminders
 }

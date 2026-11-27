@@ -171,15 +171,22 @@ export async function readStatement(hash: string): Promise<Statement | null> {
 /** Opens WhatsApp (if a phone number is saved) or the share sheet, with a polite message + the history link */
 export async function sendReminder(s: PersonSummary, history?: { debts: Debt[]; myName: string }) {
   let text = s.balance === 0 ? `Hi ${s.person.name}, here's our money history — we're all settled up 🤝` : reminderText(s)
-  if (history) text += `\n\n📄 Our history: ${await statementLink(s, history.debts, history.myName)}`
   const phone = s.person.phone?.replace(/[^\d]/g, '')
+  const el = (window as unknown as { electron?: { openExternal: (u: string) => void } }).electron
+  const native = !!(window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
+  // browsers only allow a new window straight from the tap — open it now, fill in the address when the link is ready
+  const tab = phone && phone.length >= 7 && !el && !native ? window.open('', '_blank') : null
+  if (history) text += `\n\n📄 Our history: ${await statementLink(s, history.debts, history.myName)}`
   if (phone && phone.length >= 7) {
     const url = `https://wa.me/${phone}?text=${encodeURIComponent(text)}`
-    const el = (window as unknown as { electron?: { openExternal: (u: string) => void } }).electron
     if (el) el.openExternal(url)
-    else window.open(url, '_blank', 'noopener,noreferrer')
+    // in the iPhone / Android app, leaving the page hands the link to the system → WhatsApp opens
+    else if (native) window.location.href = url
+    else if (tab) tab.location.href = url
+    else window.location.href = url
     return 'whatsapp'
   }
+  tab?.close()
   if (navigator.share) {
     await navigator.share({ text }).catch(() => {})
     return 'share'

@@ -4,10 +4,10 @@
  *  • quiet hours (Time Sensitive ones still come through, like iOS Focus)
  *  • phones: the things we know in advance are scheduled ON the phone, so they arrive even when the app is closed
  */
-import { db } from '../db'
+import { db, setSetting } from '../db'
 import type { AppData } from '../store'
 import { detectSubscriptions } from './insights'
-import { reminderTexts } from './bills'
+import { cardOwed, reminderTexts } from './bills'
 import { summarize } from './ledger'
 
 export type NotifKind = 'daily' | 'bills' | 'friends' | 'planned' | 'budgets' | 'goals' | 'summary' | 'water' | 'capture' | 'news'
@@ -18,7 +18,7 @@ export const NOTIF_KINDS: { kind: NotifKind; emoji: string; title: string; sub: 
   { kind: 'planned', emoji: '🗓️', title: 'Bills & planned payments', sub: 'Rent, bills, EMIs, salary — on the days you choose', ts: true },
   { kind: 'budgets', emoji: '🎯', title: 'Budget alerts', sub: 'When a budget reaches 80% and when it is over', ts: true },
   { kind: 'capture', emoji: '📩', title: 'Payments to confirm', sub: 'Bank SMS / app payments: “what was it for?”', ts: true },
-  { kind: 'daily', emoji: '✍️', title: 'Daily log reminder', sub: '“Did you record today\'s spending?”', ts: false },
+  { kind: 'daily', emoji: '✍️', title: 'Daily spending check', sub: '“Have you entered today\'s spendings?” — every day, at your time', ts: false },
   { kind: 'water', emoji: '💧', title: 'Water reminders', sub: 'From your water tracker settings', ts: false },
   { kind: 'goals', emoji: '🏁', title: 'Saving goals', sub: 'Milestones and deadlines', ts: false },
   { kind: 'summary', emoji: '📊', title: 'Weekly summary', sub: 'Sunday evening: your week in money', ts: false },
@@ -39,18 +39,18 @@ export const TONES: { key: string; name: string; emoji: string }[] = [
   { key: 'mn_pop', name: 'Pop', emoji: '🫧' },
   { key: 'silent', name: 'Silent', emoji: '🔕' },
 ]
-/** each reminder starts with a sound that fits it */
+/** every reminder starts with the gentle "Soft" tone (each can be changed in More → Notifications) */
 const DEFAULT_TONE: Record<NotifKind, string> = {
-  bills: 'mn_cash',
-  friends: 'mn_coin',
-  planned: 'mn_bell',
-  budgets: 'mn_alert',
-  capture: 'mn_coin',
+  bills: 'mn_soft',
+  friends: 'mn_soft',
+  planned: 'mn_soft',
+  budgets: 'mn_soft',
+  capture: 'mn_soft',
   daily: 'mn_soft',
-  water: 'mn_drop',
-  goals: 'mn_chime',
-  summary: 'mn_chime',
-  news: 'default',
+  water: 'mn_soft',
+  goals: 'mn_soft',
+  summary: 'mn_soft',
+  news: 'mn_soft',
 }
 /** "sys:<uri>" = a sound picked from the Android phone */
 export function toneName(sound: string, title?: string) {
@@ -67,7 +67,7 @@ export interface NotifPrefs {
   dailyAt: string
   summaryDay: number // 0 = Sunday
 }
-export const DEFAULT_PREFS: NotifPrefs = { kinds: {}, quiet: { on: false, start: '22:00', end: '07:00' }, dailyAt: '21:00', summaryDay: 0 }
+export const DEFAULT_PREFS: NotifPrefs = { kinds: {}, quiet: { on: false, start: '22:00', end: '07:00' }, dailyAt: '20:00', summaryDay: 0 }
 
 export function notifPrefs(s: Record<string, unknown>): NotifPrefs {
   const p = (s.notifPrefs as Partial<NotifPrefs> | undefined) ?? {}
@@ -77,10 +77,29 @@ export function notifPrefs(s: Record<string, unknown>): NotifPrefs {
   if (s.notifyRenewals === false && !kinds.bills) kinds.bills = { on: false, ts: true }
   return { ...DEFAULT_PREFS, ...p, kinds, quiet: { ...DEFAULT_PREFS.quiet, ...(p.quiet ?? {}) }, dailyAt: p.dailyAt ?? (s.reminderTime as string) ?? DEFAULT_PREFS.dailyAt }
 }
+/** one-time update: the daily "Have you entered your spendings?" reminder on at 8 pm for everyone (changeable after) */
+export async function migrateNotifDefaults(s: Record<string, unknown>) {
+  if (s.notifV2) return
+  const p = notifPrefs(s)
+  const daily = { ...kindPref(p, 'daily'), on: true }
+  await setSetting('notifPrefs', { ...p, kinds: { ...p.kinds, daily }, dailyAt: !p.dailyAt || p.dailyAt === '21:00' ? '20:00' : p.dailyAt })
+  await setSetting('dailyReminder', true)
+  await setSetting('notifV2', true)
+}
+
+/** the older Settings screen switch and the Notifications screen control the same reminder */
+export async function setDailyReminder(s: Record<string, unknown>, patch: { on?: boolean; at?: string }) {
+  const p = notifPrefs(s)
+  const daily = { ...kindPref(p, 'daily'), ...(patch.on != null ? { on: patch.on } : {}) }
+  await setSetting('notifPrefs', { ...p, kinds: { ...p.kinds, daily }, ...(patch.at ? { dailyAt: patch.at } : {}) })
+  if (patch.on != null) await setSetting('dailyReminder', patch.on)
+  if (patch.at) await setSetting('reminderTime', patch.at)
+}
+
 export function kindPref(p: NotifPrefs, k: NotifKind) {
   const meta = NOTIF_KINDS.find((x) => x.kind === k)!
-  // the daily log reminder is opt-in; everything else starts on
-  return { on: p.kinds[k]?.on ?? k !== 'daily', ts: p.kinds[k]?.ts ?? meta.ts, sound: p.kinds[k]?.sound ?? DEFAULT_TONE[k], soundTitle: p.kinds[k]?.soundTitle }
+  // everything starts on (the daily check too — it can be switched off or moved in More → Notifications)
+  return { on: p.kinds[k]?.on ?? true, ts: p.kinds[k]?.ts ?? meta.ts, sound: p.kinds[k]?.sound ?? DEFAULT_TONE[k], soundTitle: p.kinds[k]?.soundTitle }
 }
 
 /** how a notification of this kind should sound on this phone: iOS file name, or an Android channel id */
@@ -216,7 +235,7 @@ export function plan(d: AppData, p: NotifPrefs, now = new Date()): Planned[] {
   }
   // daily log reminder (repeats every day)
   const [dh, dm] = p.dailyAt.split(':').map(Number)
-  add({ kind: 'daily', at: now, repeat: { hour: dh || 21, minute: dm || 0 }, title: 'Mony Note', body: "Did you record today's spending? ✍️ It takes 5 seconds." })
+  add({ kind: 'daily', at: now, repeat: { hour: Number.isFinite(dh) ? dh : 20, minute: dm || 0 }, title: '✍️ Have you entered your spendings?', body: "Add today's expenses now — it takes 5 seconds." })
   // weekly summary (repeats every week)
   add({ kind: 'summary', at: now, repeat: { hour: 19, minute: 0, weekday: p.summaryDay + 1 }, title: 'Your week in money 📊', body: 'See where your money went this week.' })
   // friends: due dates
@@ -240,7 +259,8 @@ export function plan(d: AppData, p: NotifPrefs, now = new Date()): Planned[] {
   for (const x of d.planned) {
     if (!x.active) continue
     const kind: NotifKind = x.kind === 'subscription' || x.kind === 'card' || x.trial ? 'bills' : 'planned'
-    for (const r of reminderTexts(x, fmt, d.catMap)) {
+    const card = x.kind === 'card' && x.cardId != null ? d.accounts.find((a) => a.id === x.cardId) : undefined
+    for (const r of reminderTexts(x, fmt, d.catMap, card ? cardOwed(card, d.txs) : undefined)) {
       const at = at9(x.next)
       at.setDate(at.getDate() - r.before)
       add({ kind, at, title: r.title, body: r.body })

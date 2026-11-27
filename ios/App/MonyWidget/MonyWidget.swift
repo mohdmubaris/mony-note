@@ -83,6 +83,7 @@ struct Provider: TimelineProvider {
         completion(Entry(date: Date(), s: load() ?? .sample))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
+        MonyShared.ping()
         // the app refreshes the widget whenever data changes; this is just a safety refresh
         completion(Timeline(entries: [Entry(date: Date(), s: load())], policy: .after(Date().addingTimeInterval(30 * 60))))
     }
@@ -979,6 +980,10 @@ enum MonyShared {
     }()
     static var defaults: UserDefaults? { UserDefaults(suiteName: id) }
     static var file: URL? { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id)?.appendingPathComponent("summary.json") }
+    /// lets the app check that it really shares storage with the widgets (More → Quick add shortcuts)
+    static func ping() {
+        defaults?.set(["at": Date().timeIntervalSince1970, "group": id, "container": file != nil], forKey: "ext.ping")
+    }
     static func summaryJSON() -> String? {
         if let f = file, let s = try? String(contentsOf: f, encoding: .utf8), !s.isEmpty { return s }
         return defaults?.string(forKey: "summary")
@@ -1369,14 +1374,47 @@ struct PadView: View {
     }
 
     @available(iOSApplicationExtension 17.0, *)
-    var content: some View {
+    var content: AnyView {
         let cats = Pad.cats(e.s)
         let sel = min(Pad.cat, max(0, cats.count - 1))
         let isExp = Pad.type == "expense"
         let tint = isExp ? red : green
         let cur = e.s?.currency ?? ""
         let amt = Pad.amount.isEmpty ? "0" : Pad.amount
-        return VStack(alignment: .leading, spacing: 6) {
+        if family == .systemSmall {
+            let c = cats.indices.contains(sel) ? cats[sel] : nil
+            return AnyView(VStack(spacing: 5) {
+                HStack(spacing: 4) {
+                    Button(intent: PadTypeIntent()) {
+                        Text(isExp ? "💸" : "💰").font(.system(size: 14)).frame(width: 26, height: 22).background(Capsule().fill(tint))
+                    }
+                    .buttonStyle(.plain)
+                    Text(amt).font(.system(size: 22, weight: .bold, design: .rounded)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.4).rolling()
+                    Spacer(minLength: 0)
+                }
+                VStack(spacing: 4) {
+                    HStack(spacing: 4) {
+                        Button(intent: PadKeyIntent("+1")) { PadKey(label: "+1") }.buttonStyle(.plain)
+                        Button(intent: PadKeyIntent("+5")) { PadKey(label: "+5") }.buttonStyle(.plain)
+                    }
+                    HStack(spacing: 4) {
+                        Button(intent: PadKeyIntent("+10")) { PadKey(label: "+10") }.buttonStyle(.plain)
+                        Button(intent: PadKeyIntent("+50")) { PadKey(label: "+50") }.buttonStyle(.plain)
+                    }
+                }
+                HStack(spacing: 4) {
+                    Button(intent: PadCatIntent(cats.isEmpty ? 0 : (sel + 1) % cats.count)) {
+                        Text("\(c?.emoji ?? "•") \(c?.name ?? "")").font(.system(size: 10, weight: .semibold)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.6)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity).background(RoundedRectangle(cornerRadius: 8).fill(tint.opacity(0.85)))
+                    }
+                    .buttonStyle(.plain)
+                    Button(intent: PadSaveIntent()) { PadKey(label: "✓", tint: accent) }.buttonStyle(.plain).frame(width: 40)
+                }
+                .frame(height: 26)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity))
+        }
+        return AnyView(VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Button(intent: PadTypeIntent()) {
                     Text(isExp ? "💸 Expense" : "💰 Income").font(.caption.weight(.bold)).foregroundColor(.white)
@@ -1421,7 +1459,7 @@ struct PadView: View {
             .buttonStyle(.plain)
             .frame(height: family == .systemLarge ? 40 : 30)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading))
     }
 }
 
@@ -1432,7 +1470,7 @@ struct PadWidget: Widget {
         }
         .configurationDisplayName("Quick entry (keypad)")
         .description("Type the amount, pick a category, Save — right on the Home Screen. The app doesn't open.")
-        .supportedFamilies([.systemMedium, .systemLarge])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 

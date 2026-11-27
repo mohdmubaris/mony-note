@@ -15,6 +15,7 @@ import { POPULAR_CURRENCIES } from '../lib/fx'
 import { getCurrency } from '../lib/format'
 import { COUNTRY_NAME, locateCurrency } from '../lib/locale'
 import { setTheme, useUI, type AppData } from '../store'
+import { kindPref, notifPrefs, setDailyReminder } from '../lib/notify'
 import type { ThemeMode } from '../types'
 
 // ───────── General ─────────
@@ -406,16 +407,16 @@ export function Notifications({ d }: { d: AppData }) {
         <div className="row">
           <div className="main">
             <div className="title">Daily reminder</div>
-            <div className="sub">“Did you record today's spending?”</div>
+            <div className="sub">“Have you entered your spendings?”</div>
           </div>
-          <Toggle on={!!s.dailyReminder} onChange={(v) => setSetting('dailyReminder', v)} />
+          <Toggle on={kindPref(notifPrefs(s), 'daily').on} onChange={(v) => setDailyReminder(s, { on: v })} />
         </div>
-        {!!s.dailyReminder && (
+        {kindPref(notifPrefs(s), 'daily').on && (
           <div className="row">
             <div className="main">
               <div className="title">Time</div>
             </div>
-            <input className="input" type="time" style={{ width: 130, height: 38 }} value={(s.reminderTime as string) || '21:00'} onChange={(e) => setSetting('reminderTime', e.target.value)} />
+            <input className="input" type="time" style={{ width: 130, height: 38 }} value={notifPrefs(s).dailyAt} onChange={(e) => e.target.value && setDailyReminder(s, { at: e.target.value })} />
           </div>
         )}
         <div className="row">

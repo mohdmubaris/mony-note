@@ -14,7 +14,20 @@ public class MonyWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "takeAction", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setQuick", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "takeQuick", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "diagnose", returnType: CAPPluginReturnPromise),
     ]
+
+    /// Do the app and the widgets really share storage? (sideloading can break the App Group)
+    @objc func diagnose(_ call: CAPPluginCall) {
+        let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: MonyWidgetsPlugin.groupID) != nil
+        let ping = MonyWidgetsPlugin.shared?.dictionary(forKey: "ext.ping")
+        call.resolve([
+            "group": MonyWidgetsPlugin.groupID,
+            "container": container,
+            "widgetSeenAt": (ping?["at"] as? Double).map { $0 * 1000 } ?? NSNull(),
+            "widgetGroup": ping?["group"] as? String ?? NSNull(),
+        ])
+    }
 
     static let group = "group.com.monynote.app"
     /// the App Group really granted to this install (sideloading tools may rename it) — read from the signing profile

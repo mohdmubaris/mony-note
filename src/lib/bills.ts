@@ -1,7 +1,8 @@
 // Bills, subscriptions & card payments: one place for everything that repeats.
 // Stored as Planned items (so auto-record, Safe-to-Spend and sync keep working), with a few extra fields.
 import { db } from '../db'
-import type { BillKind, Category, Planned } from '../types'
+import type { Account, BillKind, Category, Planned, Transaction } from '../types'
+import { accountBalance } from './insights'
 import { addEvery } from './finance'
 import { dayKey, todayISO } from './format'
 
@@ -130,6 +131,33 @@ export function nextDue(p: Pick<Planned, 'next' | 'every' | 'day'>) {
   return `${out.getFullYear()}-${z(out.getMonth() + 1)}-${z(out.getDate())}`
 }
 
+// ───── credit cards: what you owe right now ─────
+/** a card's balance below zero = what you have to pay */
+export function cardOwed(card: Account, txs: Transaction[]) {
+  return Math.max(0, -accountBalance(card, txs))
+}
+export function cardsToPay(accounts: Account[], txs: Transaction[]) {
+  const list = accounts.filter((a) => a.kind === 'card' && !a.archived).map((a) => ({ account: a, owed: cardOwed(a, txs) }))
+  return { list, total: list.reduce((s, x) => s + x.owed, 0) }
+}
+
+// ───── loans: how much is left ─────
+export function loanLeft(p: Planned) {
+  if (!p.total) return null
+  const paid = Math.min(p.total, p.paidSoFar ?? 0)
+  const left = Math.max(0, p.total - paid)
+  return { paid, left, pct: p.total ? paid / p.total : 0, payments: p.amount > 0 ? Math.ceil(left / p.amount) : 0 }
+}
+export function loansLeft(planned: Planned[]) {
+  return planned.filter((p) => p.active && kindOfBill(p) === 'loan' && p.total).reduce((s, p) => s + (loanLeft(p)?.left ?? 0), 0)
+}
+/** after a loan payment: add it to "paid so far"; a fully repaid loan stops */
+export function loanAfterPayment(p: Planned, amount: number): Partial<Planned> {
+  if (kindOfBill(p) !== 'loan' || !p.total) return {}
+  const paidSoFar = Math.min(p.total, (p.paidSoFar ?? 0) + amount)
+  return paidSoFar >= p.total - 0.005 ? { paidSoFar, active: false } : { paidSoFar }
+}
+
 /** "Paid": records it (a card payment moves money to the card) and moves to the next date */
 export async function markPaid(p: Planned, amount = p.amount) {
   const card = kindOfBill(p) === 'card' && p.cardId != null && p.cardId !== p.accountId
@@ -144,7 +172,7 @@ export async function markPaid(p: Planned, amount = p.amount) {
     source: 'planned',
     createdAt: Date.now(),
   })
-  await db.planned.update(p.id!, { next: nextDue(p), trial: false })
+  await db.planned.update(p.id!, { next: nextDue(p), trial: false, ...loanAfterPayment(p, amount) })
 }
 
 /** skip this time (e.g. a cancelled month) */
@@ -153,10 +181,11 @@ export async function skipOnce(p: Planned) {
 }
 
 /** reminder texts for one item: when (days before) + title + body */
-export function reminderTexts(p: Planned, money: (n: number) => string, cats?: Map<number, Category>) {
+export function reminderTexts(p: Planned, money: (n: number) => string, cats?: Map<number, Category>, owed?: number) {
   const kind = kindOfBill(p)
   const name = nameOf(p, cats)
-  const amt = p.varies ? 'the statement amount' : money(p.amount)
+  const amt = kind === 'card' && owed ? money(owed) : p.varies ? 'the statement amount' : money(p.amount)
+  const loan = loanLeft(p)
   return remindOf(p).map((before) => {
     const when = before === 0 ? 'today' : before === 1 ? 'tomorrow' : `in ${before} days`
     let title: string
@@ -167,6 +196,9 @@ export function reminderTexts(p: Planned, money: (n: number) => string, cats?: M
     } else if (kind === 'card') {
       title = `💳 ${name} payment due ${when}`
       body = `Pay ${amt} on time to avoid late fees and interest.`
+    } else if (kind === 'loan' && loan) {
+      title = `🏦 ${name} payment due ${when}`
+      body = `${money(p.amount)} — ${money(loan.left)} left to repay (${loan.payments} payment${loan.payments === 1 ? '' : 's'}).`
     } else if (kind === 'subscription') {
       title = `${name} renews ${when}`
       body = `${money(p.amount)} will be charged${p.auto ? ' and recorded for you' : ''}.`

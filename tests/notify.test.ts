@@ -23,11 +23,12 @@ describe('notifications', () => {
     expect(inQuiet(p, new Date(2026, 10, 27, 9, 0))).toBe(false)
     expect(afterQuiet(p, new Date(2026, 10, 26, 23, 30)).getHours()).toBe(7)
   })
-  it('defaults: important things on + Time Sensitive, daily log off', () => {
+  it('defaults: everything on, Soft sound, daily check at 8 pm', () => {
     const p = notifPrefs({})
-    expect(kindPref(p, 'bills')).toMatchObject({ on: true, ts: true, sound: 'mn_cash' })
-    expect(kindPref(p, 'daily').on).toBe(false)
-    expect(kindPref(notifPrefs({ dailyReminder: true }), 'daily').on).toBe(true) // old switch still works
+    expect(kindPref(p, 'bills')).toMatchObject({ on: true, ts: true, sound: 'mn_soft' })
+    expect(kindPref(p, 'daily').on).toBe(true)
+    expect(p.dailyAt).toBe('20:00')
+    expect(kindPref(notifPrefs({ dailyReminder: false }), 'daily').on).toBe(false) // old switch still respected
   })
   it('plans money-due and planned-payment alerts for when the app is closed', () => {
     const list = plan(data(), P(), now)
@@ -36,7 +37,9 @@ describe('notifications', () => {
     expect(friend.at.getDate()).toBe(28)
     expect(friend.at.getHours()).toBe(9)
     expect(list.find((x) => x.kind === 'planned')!.title).toMatch(/Rent/)
-    expect(list.some((x) => x.kind === 'daily')).toBe(false) // opt-in
+    const daily = list.find((x) => x.kind === 'daily')!
+    expect(daily.repeat).toMatchObject({ hour: 20, minute: 0 })
+    expect(daily.title).toMatch(/entered your spendings/)
     expect(list.find((x) => x.kind === 'summary')!.repeat).toBeTruthy()
   })
   it('a kind that is off is not scheduled; quiet hours move normal alerts', () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { daysUntil, dueLabel, monthlyCost, nextDue, reminderTexts, remindOf, upcoming } from '../src/lib/bills'
+import { cardOwed, daysUntil, dueLabel, loanAfterPayment, loanLeft, monthlyCost, nextDue, reminderTexts, remindOf, upcoming } from '../src/lib/bills'
+import { splitShares } from '../src/components/TxSheet'
 import type { Planned } from '../src/types'
 
 const base: Planned = { id: 1, type: 'expense', amount: 50, accountId: 1, every: 'month', next: '2026-01-31', auto: false, active: true }
@@ -51,5 +52,23 @@ describe('bills & subscriptions', () => {
     expect(reminderTexts({ ...base, kind: 'card', note: 'Visa', varies: true, remind: [3] }, money)[0].title).toBe('💳 Visa payment due in 3 days')
     expect(reminderTexts({ ...base, kind: 'subscription', note: 'Netflix', trial: true, remind: [1] }, money)[0].title).toBe('Netflix free trial ends tomorrow')
     expect(reminderTexts({ ...base, kind: 'subscription', note: 'Spotify', remind: [1] }, money)[0].body).toContain('AED 50')
+  })
+
+  it('credit card: a negative balance is what you owe', () => {
+    const card = { id: 5, name: 'Visa', emoji: '💳', color: '', kind: 'card', openingBalance: 0, order: 0, createdAt: 1 } as never
+    const txs = [{ id: 1, type: 'expense', amount: 300, date: '2026-05-01T10:00', accountId: 5, source: 'manual', createdAt: 1 }] as never
+    expect(cardOwed(card, txs)).toBe(300)
+  })
+  it('loans: left, payments to go, stops when repaid', () => {
+    const loan = { ...base, kind: 'loan' as const, amount: 1000, total: 5000, paidSoFar: 2000 }
+    expect(loanLeft(loan)).toMatchObject({ left: 3000, payments: 3 })
+    expect(loanAfterPayment(loan, 1000)).toEqual({ paidSoFar: 3000 })
+    expect(loanAfterPayment({ ...loan, paidSoFar: 4500 }, 1000)).toEqual({ paidSoFar: 5000, active: false })
+    expect(reminderTexts({ ...loan, note: 'Car loan', remind: [3] }, money)[0].body).toContain('AED 3000 left')
+  })
+  it('split: equal shares, custom amounts, my share is the rest', () => {
+    expect(splitShares(300, { on: true, ids: [1, 2], me: true, custom: {} })).toEqual({ friends: [{ id: 1, amount: 100 }, { id: 2, amount: 100 }], mine: 100 })
+    expect(splitShares(300, { on: true, ids: [1, 2], me: true, custom: { 1: '150' } })).toEqual({ friends: [{ id: 1, amount: 150 }, { id: 2, amount: 75 }], mine: 75 })
+    expect(splitShares(200, { on: true, ids: [1], me: false, custom: {} }).mine).toBe(0)
   })
 })
