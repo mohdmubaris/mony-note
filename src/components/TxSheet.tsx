@@ -12,7 +12,8 @@ import { CategorySheet } from './CategorySheet'
 import { CategoryPicker } from './CategoryPicker'
 import { Icon } from './Icon'
 import { confirmDialog, Sheet, spring, useMedia } from './ui'
-import { saveDebt } from '../lib/ledger'
+import { PERSON_COLORS, saveDebt } from '../lib/ledger'
+import { canPickContact, pickContact } from '../lib/contacts'
 import type { Person } from '../types'
 
 /** Split a bill: who shares it, equal or custom amounts. Your share = the rest. */
@@ -35,6 +36,24 @@ export function splitShares(total: number, s: SplitState) {
 
 function SplitBox({ people, split, setSplit, amount, cur }: { people: Person[]; split: SplitState; setSplit: (s: SplitState) => void; amount: number; cur: string }) {
   const shares = splitShares(amount, split)
+  // add a friend / partner right here — they're saved to Friends and ticked in this split
+  const [adding, setAdding] = useState(false)
+  const [name, setName] = useState('')
+  const [phone, setPhone] = useState('')
+  const addPerson = async (n = name, ph = phone) => {
+    const clean = n.trim().slice(0, 40)
+    if (!clean) return
+    const existing = people.find((p) => p.name.toLowerCase() === clean.toLowerCase())
+    const id = existing?.id ?? (await db.people.add({ name: clean, phone: ph.trim() || undefined, color: PERSON_COLORS[people.length % PERSON_COLORS.length], createdAt: Date.now() }))
+    if (id != null && !split.ids.includes(id)) setSplit({ ...split, on: true, ids: [...split.ids, id] })
+    setName('')
+    setPhone('')
+    setAdding(false)
+  }
+  const fromContacts = async () => {
+    const c = await pickContact().catch(() => null)
+    if (c?.name) await addPerson(c.name, c.phone ?? '')
+  }
   const toggle = (id: number) => setSplit({ ...split, ids: split.ids.includes(id) ? split.ids.filter((x) => x !== id) : [...split.ids, id] })
   return (
     <div className={`split-box${split.on ? ' on' : ''}`}>
@@ -46,11 +65,7 @@ function SplitBox({ people, split, setSplit, amount, cur }: { people: Person[]; 
       <AnimatePresence initial={false}>
         {split.on && (
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} style={{ overflow: 'hidden' }}>
-            {people.length === 0 ? (
-              <p className="muted" style={{ fontSize: 13, margin: '8px 2px' }}>
-                Add friends in the Friends tab first — then split any bill with them here.
-              </p>
-            ) : (
+            {
               <>
                 <div className="chips" style={{ marginTop: 8 }}>
                   <button type="button" className={`chip${split.me ? ' on' : ''}`} onClick={() => setSplit({ ...split, me: !split.me })}>
@@ -61,7 +76,41 @@ function SplitBox({ people, split, setSplit, amount, cur }: { people: Person[]; 
                       {p.emoji ?? '👤'} {p.name}
                     </button>
                   ))}
+                  <button type="button" className="chip split-add" onClick={() => setAdding((a) => !a)}>
+                    ＋ Add friend or partner
+                  </button>
                 </div>
+                <AnimatePresence initial={false}>
+                  {adding && (
+                    <motion.div className="split-new" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}>
+                      <input
+                        className="input"
+                        autoFocus
+                        placeholder="Name — e.g. Sara, My wife"
+                        value={name}
+                        maxLength={40}
+                        onChange={(e) => setName(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && addPerson()}
+                      />
+                      <input className="input" inputMode="tel" placeholder="Phone (optional, for WhatsApp reminders)" value={phone} maxLength={20} onChange={(e) => setPhone(e.target.value.replace(/[^\d+ ]/g, ''))} onKeyDown={(e) => e.key === 'Enter' && addPerson()} />
+                      <div className="hstack" style={{ gap: 8 }}>
+                        {canPickContact() && (
+                          <button type="button" className="btn sm" onClick={fromContacts}>
+                            📇 From contacts
+                          </button>
+                        )}
+                        <button type="button" className="btn primary sm grow" disabled={!name.trim()} onClick={() => addPerson()}>
+                          Add & split
+                        </button>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+                {people.length === 0 && !adding && (
+                  <p className="muted" style={{ fontSize: 12.5, margin: '6px 2px 0' }}>
+                    Tap “Add friend or partner” — they're saved to your Friends too.
+                  </p>
+                )}
                 {split.ids.length > 0 && (
                   <div className="split-list">
                     {split.me && (
@@ -95,7 +144,7 @@ function SplitBox({ people, split, setSplit, amount, cur }: { people: Person[]; 
                   </div>
                 )}
               </>
-            )}
+            }
           </motion.div>
         )}
       </AnimatePresence>

@@ -5342,3 +5342,6 @@ html.bubble-window body { margin: 0; }
 .qa-link.bad { background: color-mix(in srgb, #ff9f0a 16%, var(--card)); border: 1px solid color-mix(in srgb, #ff9f0a 35%, transparent); }
 .qa-link b { font-size: 14.5px; }
 .qa-link small { color: var(--text-3, var(--text-2)); font-size: 11px; word-break: break-all; }
+
+.split-add { border-style: dashed !important; color: var(--accent) !important; }
+.split-new { display: grid; gap: 8px; margin-top: 10px; overflow: hidden; }
