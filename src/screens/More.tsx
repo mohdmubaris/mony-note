@@ -2,6 +2,7 @@ import { siteUrl } from '../lib/ledger'
 import { openWater } from '../components/Water'
 import { motion } from 'framer-motion'
 import { Reveal, Row, Screen } from '../components/ui'
+import { setSetting } from '../db'
 import { useUI, type AppData } from '../store'
 import { waterSettings } from '../lib/water'
 import { upcoming as upcomingBills } from '../lib/bills'
@@ -83,6 +84,31 @@ export function More({ d }: { d: AppData }) {
           </div>
           <span style={{ color: 'var(--text-3)' }}>›</span>
         </motion.button>
+      </Reveal>
+
+      {/* coming soon: a fitness & gym tracker from the makers of Mony Note */}
+      <Reveal>
+        <div className="soon-card">
+          <motion.span className="soon-e" animate={{ rotate: [0, -12, 12, -6, 0] }} transition={{ duration: 1.6, repeat: Infinity, repeatDelay: 2.4 }}>
+            🏋️
+          </motion.span>
+          <div className="grow">
+            <div className="soon-t">
+              Fitness & gym tracker <span className="soon-tag">COMING SOON</span>
+            </div>
+            <div className="soon-s">Workouts, sets & reps, steps, weight and progress — same simple design as Mony Note, on phone and computer.</div>
+          </div>
+          <button
+            className={`btn sm ${d.settings.fitWaitlist ? '' : 'primary'}`}
+            onClick={async () => {
+              const on = !d.settings.fitWaitlist
+              await setSetting('fitWaitlist', on)
+              toast(on ? "You're on the list — we'll tell you when it's ready" : 'Removed from the list', on ? '🏋️' : '👋')
+            }}
+          >
+            {d.settings.fitWaitlist ? '✓ On the list' : 'Notify me'}
+          </button>
+        </div>
       </Reveal>
 
       <div className="section-title sm">Tools</div>
