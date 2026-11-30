@@ -82,7 +82,7 @@ export function More({ d }: { d: AppData }) {
             👑
           </motion.span>
           <div className="grow">
-            <div style={{ fontSize: 19, fontWeight: 750 }}>{plan.status === 'pro' ? 'You are Pro' : `Mony Note Pro · ${planCfg.price} / month`}</div>
+            <div style={{ fontSize: 19, fontWeight: 750 }}>{plan.status === 'pro' ? 'You are Pro' : 'Mony Note Pro · monthly or yearly'}</div>
             <div className="muted" style={{ fontSize: 14 }}>{planLine(plan, planCfg)}</div>
           </div>
           <span style={{ color: 'var(--text-3)' }}>›</span>
@@ -97,16 +97,16 @@ export function More({ d }: { d: AppData }) {
           </motion.span>
           <div className="grow">
             <div className="soon-t">
-              Fitness & gym tracker <span className="soon-tag">COMING SOON</span>
+              FitNote <span className="soon-tag">COMING SOON</span>
             </div>
-            <div className="soon-s">Workouts, sets & reps, steps, weight and progress — same simple design as Mony Note, on phone and computer.</div>
+            <div className="soon-s">Our gym & fitness tracker: workouts, sets & reps, steps, weight and progress — same simple design as Mony Note, on phone and computer.</div>
           </div>
           <button
             className={`btn sm ${d.settings.fitWaitlist ? '' : 'primary'}`}
             onClick={async () => {
               const on = !d.settings.fitWaitlist
               await setSetting('fitWaitlist', on)
-              toast(on ? "You're on the list — we'll tell you when it's ready" : 'Removed from the list', on ? '🏋️' : '👋')
+              toast(on ? "You're on the list — we'll tell you when FitNote is ready" : 'Removed from the list', on ? '🏋️' : '👋')
             }}
           >
             {d.settings.fitWaitlist ? '✓ On the list' : 'Notify me'}

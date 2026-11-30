@@ -71,7 +71,7 @@ interface MonyCapture {
   openAppInfo(): Promise<void>
   setSecure(o: { on: boolean }): Promise<void>
   pickTone(o: { current?: string }): Promise<{ uri?: string; title?: string; cancelled?: boolean }>
-  createSoundChannel(o: { id: string; name: string; sound: string; high: boolean }): Promise<void>
+  createSoundChannel(o: { id: string; name: string; sound: string; high: boolean; vibrate?: boolean }): Promise<void>
   previewTone(o: { uri?: string }): Promise<void>
   pinWidget(o: { id: number }): Promise<{ ok: boolean }>
   setLockBar(o: { on: boolean }): Promise<void>
@@ -101,7 +101,7 @@ export const openNotificationAccess = () => MC.openListenerSettings()
 export const openAppInfo = () => MC.openAppInfo().catch(() => {})
 /** Android: choose any sound on the phone (ringtones, notification and alarm tones) */
 export const pickPhoneTone = (current?: string) => MC.pickTone({ current })
-export const createSoundChannel = (o: { id: string; name: string; sound: string; high: boolean }) => MC.createSoundChannel(o).catch(() => {})
+export const createSoundChannel = (o: { id: string; name: string; sound: string; high: boolean; vibrate?: boolean }) => MC.createSoundChannel(o).catch(() => {})
 export const previewPhoneTone = (uri?: string) => MC.previewTone({ uri }).catch(() => {})
 
 /** Android: asks the launcher to place "My widget" (showing this custom widget) on the home screen */

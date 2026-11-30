@@ -7,6 +7,7 @@ import { drink, fmtWater, pace, saveWater, scheduleWaterReminders, streak, sugge
 import { useUI, type AppData } from '../store'
 import type { WaterSettings } from '../types'
 import { Icon } from './Icon'
+import { saved, tap } from '../lib/haptics'
 import { Segmented, Sheet, Toggle } from './ui'
 
 const SIZE_META: Record<number, string> = { 150: '🥃', 200: '🥛', 250: '🥛', 300: '🥤', 330: '🥫', 350: '☕', 400: '🥤', 500: '🍶', 750: '🧴', 1000: '🫙' }
@@ -65,7 +66,7 @@ export function WaterBar({ d }: { d: AppData }) {
     e.stopPropagation()
     await drink(ml)
     setSplash((x) => x + 1)
-    if ('vibrate' in navigator) navigator.vibrate?.(10)
+    tap()
     if (drunk < w.goal && drunk + ml >= w.goal) toast('Daily water goal reached! 🎉', '💧')
   }
   return (
@@ -183,7 +184,7 @@ function WaterBody({ d }: { d: AppData }) {
   const add = async (ml: number) => {
     await drink(ml)
     setDrops((x) => x + 1)
-    if ('vibrate' in navigator) navigator.vibrate?.(12)
+    saved()
     if (drunk < w.goal && drunk + ml >= w.goal) toast('Daily water goal reached! 🎉', '💧')
   }
   const set = async (patch: Partial<WaterSettings>) => {

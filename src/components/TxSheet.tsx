@@ -14,6 +14,7 @@ import { Icon } from './Icon'
 import { confirmDialog, Sheet, spring, useMedia } from './ui'
 import { PERSON_COLORS, saveDebt } from '../lib/ledger'
 import { canPickContact, pickContact } from '../lib/contacts'
+import { tap, warn } from '../lib/haptics'
 import type { Person } from '../types'
 
 /** Split a bill: who shares it, equal or custom amounts. Your share = the rest. */
@@ -273,7 +274,7 @@ function TxForm({ d, onTitle }: { d: TxDraft; onTitle: (t: string | null) => voi
       if (cur.replace('.', '').length >= 10 || s.length >= 40) return s
       return s + k
     })
-    if ('vibrate' in navigator) navigator.vibrate?.(6)
+    tap()
   }
 
   // desktop: type numbers anywhere
@@ -314,6 +315,7 @@ function TxForm({ d, onTitle }: { d: TxDraft; onTitle: (t: string | null) => voi
   async function save() {
     if (!amount || accountId == null) {
       setShake((s) => s + 1)
+      warn()
       return
     }
     if (type === 'transfer' && (toAccountId == null || toAccountId === accountId)) {

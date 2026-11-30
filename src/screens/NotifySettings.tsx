@@ -5,7 +5,7 @@ import { Icon } from '../components/Icon'
 import { Screen, Sheet, Toggle } from '../components/ui'
 import { setSetting } from '../db'
 import { pickPhoneTone } from '../lib/nativeCapture'
-import { kindPref, NOTIF_KINDS, notifPrefs, playTone, scheduleAll, testNotify, toneEmoji, toneName, TONES, upcomingReminders, type NotifKind, type NotifPrefs } from '../lib/notify'
+import { kindPref, NOTIF_KINDS, notifPrefs, playTone, scheduleAll, testNotify, toneEmoji, toneName, TONES, upcomingReminders, lastScheduleResult, type NotifKind, type NotifPrefs } from '../lib/notify'
 import { askNotifications, notificationState, type NotifState } from '../lib/permissions'
 import { disablePush, enablePush, pushAvailable } from '../lib/push'
 import { saveWater, waterSettings } from '../lib/water'
@@ -138,6 +138,17 @@ export function NotifySettings({ d }: { d: AppData }) {
       <button className="btn block mt" onClick={() => setToneFor('all')}>
         🎵 Same sound for everything
       </button>
+
+      <div className="list mt">
+        <div className="row">
+          <span className="tone-e">📳</span>
+          <div className="main">
+            <div className="title">Vibrate with notifications</div>
+            <div className="sub">{plat === 'ios' ? 'iPhone vibrates by its own setting: Settings → Sounds & Haptics' : 'Buzz with every Mony Note alert'}</div>
+          </div>
+          {plat !== 'ios' && <Toggle on={p.vibrate !== false} onChange={(vibrate) => save({ vibrate })} />}
+        </div>
+      </div>
 
       <div className="section-title sm">Timing</div>
       <div className="card">
@@ -301,6 +312,7 @@ function Upcoming({ d }: { d: AppData }) {
           <div className="main">
             <div className="title">{list ? `${list.length} reminder${list.length === 1 ? '' : 's'} scheduled` : 'Checking…'}</div>
             <div className="sub">{list?.length ? 'Tap to see them' : 'None yet — tap “Set again”, and allow notifications'}</div>
+            <LastRun />
           </div>
           <span className="muted">{open ? '−' : '+'}</span>
         </button>
@@ -315,5 +327,17 @@ function Upcoming({ d }: { d: AppData }) {
           ))}
       </div>
     </>
+  )
+}
+
+/** when the reminders were last set, and what went wrong (if anything) */
+function LastRun() {
+  const r = lastScheduleResult()
+  if (!r) return <div className="sub">Not set yet on this phone</div>
+  const when = new Date(r.at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  return (
+    <div className="sub" style={{ color: r.failed || r.skipped ? 'var(--orange)' : undefined }}>
+      {r.skipped ? `${when}: ${r.skipped}` : `Last set ${when}: ${r.planned - r.failed} of ${r.planned} ok${r.error ? ' · ' + r.error : ''}`}
+    </div>
   )
 }

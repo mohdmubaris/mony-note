@@ -16,6 +16,7 @@ import { db, getSetting, setSetting } from '../db'
 import type { Transaction } from '../types'
 import { authConfigured, fb, firebaseApp } from './auth'
 import { safeUrl } from './donate'
+import { storeConfigured } from './iap'
 
 export const DAY = 86400000
 
@@ -26,12 +27,14 @@ export interface PlanConfig {
   checkoutUrl: string
   /** https link where subscribers manage or cancel (optional) */
   manageUrl: string
-  /** shown in the app, e.g. "$1" */
+  /** shown in the app, e.g. "$1" (the stores show their own local price) */
   price: string
+  /** shown in the app for the yearly plan, e.g. "$10" */
+  yearlyPrice: string
   trialDays: number
   freeEntries: number
 }
-export const DEFAULT_PLAN: PlanConfig = { enabled: true, checkoutUrl: '', manageUrl: '', price: '$1', trialDays: 90, freeEntries: 500 }
+export const DEFAULT_PLAN: PlanConfig = { enabled: true, checkoutUrl: '', manageUrl: '', price: '$1', yearlyPrice: '$10', trialDays: 90, freeEntries: 500 }
 
 /** the server's answer for this account, remembered on the device */
 export interface Entitlement {
@@ -42,6 +45,9 @@ export interface Entitlement {
   trialStart?: number
   checkedAt?: number
   uid?: string
+  /** "store" = App Store / Google Play subscription */
+  source?: 'store' | 'admin'
+  product?: string
 }
 
 /** People who unlocked "Pro for life" with a donation before subscriptions existed keep it. */
@@ -59,7 +65,11 @@ export interface PlanInput {
   /** createdAt of every entry (ms; missing = old entry) */
   entryTimes: (number | undefined)[]
   ent?: Entitlement | null
+  /** App Store / Google Play subscription (monthly or yearly) */
+  store?: Entitlement | null
   legacy?: LegacyPro | null
+  /** the stores are set up (overridable in tests) */
+  storeReady?: boolean
 }
 export interface PlanState {
   status: 'pro' | 'trial' | 'locked'
@@ -87,6 +97,7 @@ export function cleanPlan(c?: Partial<PlanConfig> | null): PlanConfig {
     checkoutUrl: safeUrl(x.checkoutUrl) ?? '',
     manageUrl: safeUrl(x.manageUrl) ?? '',
     price: String(x.price || DEFAULT_PLAN.price).slice(0, 12),
+    yearlyPrice: String(x.yearlyPrice || DEFAULT_PLAN.yearlyPrice).slice(0, 12),
     trialDays: int(x.trialDays, DEFAULT_PLAN.trialDays, 1, 3650),
     freeEntries: int(x.freeEntries, DEFAULT_PLAN.freeEntries, 1, 1_000_000),
   }
@@ -101,12 +112,15 @@ export function planState(i: PlanInput): PlanState {
   const entries = i.entryTimes.filter((t) => t == null || t >= start - DAY).length
   const daysLeft = Math.max(0, Math.ceil((trialEnds - i.now) / DAY))
   const entriesLeft = Math.max(0, cfg.freeEntries - entries)
-  const enforced = cfg.enabled && !!cfg.checkoutUrl
+  // nobody is locked out while there is no way to pay (no store subscriptions and no payment link)
+  const enforced = cfg.enabled && (!!cfg.checkoutUrl || (i.storeReady ?? storeConfigured()))
   const base = { trialStart: start, trialEnds, daysLeft, entries, entriesLeft, enforced }
 
   const legacy = !!i.legacy && i.legacy.since > 0 && i.legacy.since < LEGACY_PRO_BEFORE
   if (i.ent?.lifetime || legacy) return { ...base, status: 'pro', lifetime: true }
-  if (i.ent?.proUntil && i.ent.proUntil + GRACE > i.now) return { ...base, status: 'pro', lifetime: false, proUntil: i.ent.proUntil }
+  // paid: given from the admin dashboard, or bought in the App Store / Google Play (whichever lasts longer)
+  const until = Math.max(i.ent?.proUntil ?? 0, i.store?.proUntil ?? 0)
+  if (until && until + GRACE > i.now) return { ...base, status: 'pro', lifetime: false, proUntil: until }
 
   const reason = i.now >= trialEnds ? 'time' : entries >= cfg.freeEntries ? 'entries' : undefined
   if (reason && enforced) return { ...base, status: 'locked', reason, lifetime: false }
@@ -146,13 +160,14 @@ export async function ensureTrialStart(): Promise<number> {
 
 /** Plan state straight from the database (used by the small desktop windows and before saving quick entries). */
 export async function currentPlan(now = Date.now()): Promise<PlanState> {
-  const [trialStart, ent, legacy, times] = await Promise.all([
+  const [trialStart, ent, legacy, store, times] = await Promise.all([
     ensureTrialStart(),
     getSetting<Entitlement | null>('entitlement', null),
     getSetting<LegacyPro | null>('pro', null),
+    getSetting<Entitlement | null>('storeEnt', null),
     db.transactions.toArray().then((l) => l.map((t) => t.createdAt as number | undefined)),
   ])
-  return planState({ now, cfg: planConfig(), trialStart, entryTimes: times, ent, legacy })
+  return planState({ now, cfg: planConfig(), trialStart, entryTimes: times, ent, legacy, store })
 }
 
 /** Plan state from data that is already loaded (the main window re-renders live). */
@@ -163,6 +178,7 @@ export function planFromData(settings: Record<string, unknown>, txs: Pick<Transa
     trialStart: (settings.trialStart as number) || now,
     entryTimes: txs.map((t) => t.createdAt as number | undefined),
     ent: settings.entitlement as Entitlement | null,
+    store: settings.storeEnt as Entitlement | null,
     legacy: settings.pro as LegacyPro | null,
   })
 }

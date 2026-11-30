@@ -61,6 +61,8 @@ import { upcoming as upcomingBills } from './lib/bills'
 const billsSoon = (d: AppData) => upcomingBills(d.planned, 3).length
 import { ensureTrialStart, planConfig, planFromData, refreshEntitlement } from './lib/plan'
 import { Paywall, ProScreen } from './screens/Pro'
+import { setHaptics } from './lib/haptics'
+import { refreshStoreEntitlement } from './lib/iap'
 import type { ThemeMode } from './types'
 
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
@@ -141,6 +143,13 @@ function Root() {
     return () => window.removeEventListener('mony-plan', h)
   }, [])
   // Pro belongs to the account: ask the server when signed in, and again when the app comes back
+  const storeUid = session?.mode === 'account' ? (session.uid ?? null) : null
+  useEffect(() => {
+    refreshStoreEntitlement(storeUid).catch(() => {})
+    const v = () => document.visibilityState === 'visible' && refreshStoreEntitlement(storeUid).catch(() => {})
+    document.addEventListener('visibilitychange', v)
+    return () => document.removeEventListener('visibilitychange', v)
+  }, [storeUid])
   useEffect(() => {
     if (session?.mode !== 'account') return
     refreshEntitlement().catch(() => {})
@@ -397,6 +406,7 @@ function Shell({ d }: { d: AppData }) {
   // Privacy: block screenshots / recent-apps preview (Android), chosen in Settings → Privacy
   useEffect(() => {
     setSecureScreen(!!d.settings.secureScreen)
+    setHaptics(d.settings.haptics !== false)
   }, [d.settings.secureScreen])
 
   // 💧 Water tracker: one sheet for the whole app (card, More menu, reminders open it)
@@ -550,6 +560,17 @@ function Shell({ d }: { d: AppData }) {
     const t = setTimeout(() => scheduleAll(d).catch(() => {}), 3000)
     return () => clearTimeout(t)
   }, [d])
+  // also on start and every time the app comes back, whatever else is changing (a busy data stream
+  // could keep postponing the 3-second wait above, while water reminders schedule on their own)
+  const latest = useRef(d)
+  latest.current = d
+  useEffect(() => {
+    const go = () => scheduleAll(latest.current, true).catch(() => {})
+    const t = setTimeout(go, 4000)
+    const vis = () => document.visibilityState === 'visible' && go()
+    document.addEventListener('visibilitychange', vis)
+    return () => (clearTimeout(t), document.removeEventListener('visibilitychange', vis))
+  }, [])
   // website / computer: daily log reminder while open
   useEffect(() => {
     const p = notifPrefs(d.settings)

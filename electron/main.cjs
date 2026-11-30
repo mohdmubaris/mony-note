@@ -18,7 +18,7 @@ const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  "connect-src 'self' https://*.googleapis.com https://*.cloudfunctions.net https://*.run.app https://open.er-api.com",
+  "connect-src 'self' https://*.googleapis.com https://*.cloudfunctions.net https://*.run.app https://open.er-api.com https://api.revenuecat.com",
   "object-src 'none'",
   "base-uri 'self'",
   "frame-src 'none'",

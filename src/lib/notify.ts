@@ -131,6 +131,8 @@ export interface NotifPrefs {
   kinds: Partial<Record<NotifKind, { on: boolean; ts: boolean; sound?: string; soundTitle?: string }>>
   quiet: { on: boolean; start: string; end: string }
   dailyAt: string
+  /** vibrate with notifications (Android; iPhone follows its own Sounds & Haptics settings) */
+  vibrate?: boolean
   summaryDay: number // 0 = Sunday
 }
 export const DEFAULT_PREFS: NotifPrefs = {
@@ -211,14 +213,16 @@ export async function soundFor(kind: NotifKind, p?: NotifPrefs) {
   }
   if (platform() === 'android') {
     const src = sound.startsWith('sys:') ? sound.slice(4) : sound
-    // Android fixes a channel's sound when it is created → one channel per (importance, sound)
-    const id = `mn_${k.ts ? 'p' : 'g'}_${hash(src)}`
+    // Android fixes a channel's sound and vibration when it is created → one channel per (vibration, importance, sound)
+    const vibrate = prefs.vibrate !== false
+    const id = `mn_${vibrate ? '' : 'q'}${k.ts ? 'p' : 'g'}_${hash(src)}`
     const { createSoundChannel } = await import('./nativeCapture')
     await createSoundChannel({
       id,
-      name: `${k.ts ? 'Important' : 'Reminders'} · ${toneName(sound, k.soundTitle)}`,
+      name: `${k.ts ? 'Important' : 'Reminders'} · ${toneName(sound, k.soundTitle)}${vibrate ? '' : ' · no vibration'}`,
       sound: src,
       high: k.ts,
+      vibrate,
     })
     return { sound: undefined as string | undefined, channelId: id }
   }
@@ -464,7 +468,7 @@ export async function scheduleAll(d: AppData, force = false) {
   const LN = await ln()
   // no permission yet: try again later (don't remember this list as done)
   const perm = await LN.checkPermissions().catch(() => ({ display: 'denied' }))
-  if (perm.display !== 'granted') return
+  if (perm.display !== 'granted') return saveResult({ at: Date.now(), planned: list.length, failed: 0, skipped: `Notifications are not allowed (${perm.display})` })
   lastKey = key
   const pending = await LN.getPending().catch(() => ({
     notifications: [] as { id: number }[],
@@ -494,24 +498,50 @@ export async function scheduleAll(d: AppData, force = false) {
             },
             allowWhileIdle: true,
           }
-        : { at: x.at, allowWhileIdle: true },
+        : {
+            on: { year: x.at.getFullYear(), month: x.at.getMonth() + 1, day: x.at.getDate(), hour: x.at.getHours(), minute: x.at.getMinutes() },
+            allowWhileIdle: true,
+          },
     }
   })
   let failed = 0
+  let error = ''
   for (let i = 0; i < items.length; i += 10) {
     const chunk = items.slice(i, i + 10)
     try {
       await LN.schedule({ notifications: chunk })
     } catch {
       // one bad item refuses the whole group: send them one by one
-      for (const one of chunk) await LN.schedule({ notifications: [one] }).catch(() => void failed++)
+      for (const one of chunk)
+        await LN.schedule({ notifications: [one] }).catch((e) => {
+          failed++
+          error ||= `${one.title}: ${(e as Error)?.message ?? e}`
+        })
     }
   }
   if (failed) lastKey = '' // try again on the next change / start
+  saveResult({ at: Date.now(), planned: items.length, failed, error })
+}
+
+export interface ScheduleResult {
+  at: number
+  planned: number
+  failed: number
+  error?: string
+  skipped?: string
+}
+function saveResult(r: ScheduleResult) {
   try {
-    localStorage.setItem('notif-last', JSON.stringify({ at: Date.now(), planned: items.length, failed }))
+    localStorage.setItem('notif-last', JSON.stringify(r))
   } catch {
     /* ignore */
+  }
+}
+export function lastScheduleResult(): ScheduleResult | null {
+  try {
+    return JSON.parse(localStorage.getItem('notif-last') ?? 'null')
+  } catch {
+    return null
   }
 }
 
@@ -525,7 +555,7 @@ export async function upcomingReminders(): Promise<{ id: number; title: string; 
       title?: string
       schedule?: {
         at?: string | Date
-        on?: { hour?: number; minute?: number; weekday?: number }
+        on?: { year?: number; month?: number; day?: number; hour?: number; minute?: number; weekday?: number }
       }
     }[],
   }))
@@ -534,7 +564,7 @@ export async function upcomingReminders(): Promise<{ id: number; title: string; 
   return r.notifications
     .map((x) => {
       const s = x.schedule
-      const at = s?.at ? new Date(s.at) : null
+      const at = s?.at ? new Date(s.at) : s?.on?.year ? new Date(s.on.year, (s.on.month ?? 1) - 1, s.on.day ?? 1, s.on.hour ?? 0, s.on.minute ?? 0) : null
       const when =
         at && Number.isFinite(at.getTime())
           ? at.toLocaleString(undefined, {

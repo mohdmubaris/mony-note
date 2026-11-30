@@ -264,6 +264,8 @@ public class QuickAddActivity extends Activity {
         } catch (Exception ignored) {}
         String amt = (currency().isEmpty() ? "" : currency() + " ") + (a % 1 == 0 ? String.valueOf((long) a) : String.valueOf(a));
         Toast.makeText(this, "Saved " + amt + " · " + categoryName, Toast.LENGTH_SHORT).show();
+        // a short "saved" buzz (no permission needed)
+        getWindow().getDecorView().performHapticFeedback(android.os.Build.VERSION.SDK_INT >= 30 ? android.view.HapticFeedbackConstants.CONFIRM : android.view.HapticFeedbackConstants.LONG_PRESS);
         MonyCapturePlugin.emit(this);
         finish();
     }

@@ -38,3 +38,20 @@ describe('free trial & Mony Note Pro', () => {
     expect(planState({ now, cfg: live, trialStart: now - 200 * DAY, entryTimes: [], legacy: { since: LEGACY_PRO_BEFORE + DAY } }).status).toBe('locked')
   })
 })
+
+describe('App Store / Google Play subscriptions', () => {
+  const base = { now, cfg: DEFAULT_PLAN, trialStart: now - 200 * DAY, entryTimes: [] as number[] }
+  it('once the stores are set up, an expired trial locks', () => {
+    expect(planState({ ...base, storeReady: true }).status).toBe('locked')
+    expect(planState({ ...base, storeReady: false }).status).toBe('trial')
+  })
+  it('a monthly or yearly store subscription unlocks', () => {
+    expect(planState({ ...base, storeReady: true, store: { proUntil: now + 300 * DAY, source: 'store' } })).toMatchObject({ status: 'pro', lifetime: false })
+  })
+  it('an expired store subscription locks again (after the grace days)', () => {
+    expect(planState({ ...base, storeReady: true, store: { proUntil: now - 10 * DAY } }).status).toBe('locked')
+  })
+  it('Pro for life given by the admin always wins', () => {
+    expect(planState({ ...base, storeReady: true, ent: { lifetime: true } })).toMatchObject({ status: 'pro', lifetime: true })
+  })
+})

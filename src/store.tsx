@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { db, setSetting } from './db'
 import { setCurrency } from './lib/format'
 import { currencyFromDevice } from './lib/locale'
+import { saved } from './lib/haptics'
 import type { Account, Budget, Category, Debt, Goal, InboxItem, Person, Planned, ThemeMode, Transaction, TxType, WidgetDef } from './types'
 
 // ───────────────────────── Live data (updates every screen instantly, no refresh) ─────────────────────────
@@ -190,7 +191,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
   const celebrate = useCallback((type: TxType, amount: number) => {
     const id = seq++
     setBurst({ id, type, amount })
-    if ('vibrate' in navigator) navigator.vibrate?.(type === 'expense' ? 18 : [12, 40, 12])
+    saved()
     setTimeout(() => setBurst((b) => (b?.id === id ? null : b)), 1150)
   }, [])
 

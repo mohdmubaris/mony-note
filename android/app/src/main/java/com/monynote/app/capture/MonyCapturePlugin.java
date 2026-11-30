@@ -198,6 +198,7 @@ public class MonyCapturePlugin extends Plugin {
         String name = call.getString("name", "Reminders");
         String sound = call.getString("sound", "");
         boolean high = Boolean.TRUE.equals(call.getBoolean("high", false));
+        boolean vibrate = !Boolean.FALSE.equals(call.getBoolean("vibrate", true));
         if (id == null) {
             call.reject("id missing");
             return;
@@ -209,7 +210,8 @@ public class MonyCapturePlugin extends Plugin {
         }
         NotificationChannel ch = new NotificationChannel(id, name, high ? NotificationManager.IMPORTANCE_HIGH : NotificationManager.IMPORTANCE_DEFAULT);
         ch.setLockscreenVisibility(android.app.Notification.VISIBILITY_PRIVATE);
-        ch.enableVibration(true);
+        ch.enableVibration(vibrate);
+        if (vibrate) ch.setVibrationPattern(new long[] {0, 180, 120, 180});
         AudioAttributes aa = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
         if ("silent".equals(sound)) ch.setSound(null, null);
         else if (sound.startsWith("content://") || sound.startsWith("android.resource://") || sound.startsWith("file://")) ch.setSound(Uri.parse(sound), aa);

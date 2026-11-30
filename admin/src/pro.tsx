@@ -75,7 +75,7 @@ export function ProPlan({ src }: { src: Source }) {
       <div className="kpis">
         {[
           ['Status', live ? 'Live' : c.enabled ? 'Needs a payment link' : 'Off', live ? '🟢' : '⚪'],
-          ['Price', `${c.price} / month`, '💳'],
+          ['Price', `${c.price} / month · ${c.yearlyPrice} / year`, '💳'],
           ['Free trial', `${c.trialDays} days or ${c.freeEntries} entries`, '🎁'],
           ['Pro accounts', active, '👑'],
         ].map(([l, v, i], n) => (
@@ -99,7 +99,7 @@ export function ProPlan({ src }: { src: Source }) {
             <Toggle on={c.enabled} onChange={(enabled) => save({ ...c, enabled })} />
           </div>
           <div className="field mt">
-            <label>Payment page (monthly subscription, https only)</label>
+            <label>Web payment page (optional, https only — the phones use the App Store / Google Play)</label>
             <input className="input" type="url" placeholder="https://buy.stripe.com/..." value={c.checkoutUrl} onChange={(e) => setC({ ...c, checkoutUrl: e.target.value.trim() })} style={{ borderColor: https(c.checkoutUrl) ? undefined : 'var(--red)' }} />
             <span className="muted" style={{ fontSize: 12 }}>The app adds the account id as <code>client_reference_id</code>, so you can see who paid.</span>
           </div>
@@ -107,10 +107,14 @@ export function ProPlan({ src }: { src: Source }) {
             <label>Manage / cancel page (optional)</label>
             <input className="input" type="url" placeholder="https://billing.stripe.com/p/login/..." value={c.manageUrl} onChange={(e) => setC({ ...c, manageUrl: e.target.value.trim() })} style={{ borderColor: https(c.manageUrl) ? undefined : 'var(--red)' }} />
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
             <div className="field">
-              <label>Price shown</label>
+              <label>Monthly price shown</label>
               <input className="input" maxLength={12} value={c.price} onChange={(e) => setC({ ...c, price: e.target.value })} />
+            </div>
+            <div className="field">
+              <label>Yearly price shown</label>
+              <input className="input" maxLength={12} value={c.yearlyPrice} onChange={(e) => setC({ ...c, yearlyPrice: e.target.value })} />
             </div>
             <div className="field">
               <label>Trial days</label>
@@ -122,7 +126,7 @@ export function ProPlan({ src }: { src: Source }) {
             </div>
           </div>
           <p className="muted" style={{ fontSize: 13, margin: '0 0 12px', lineHeight: 1.5 }}>
-            The trial ends at whichever comes first. Nobody is locked out while the payment page is empty. People who donated for “Pro for life” before 15 Dec 2026 keep it.
+            Monthly and yearly are sold in the iPhone and Android apps (App Store / Google Play, products <code>mony_pro_monthly</code> and <code>mony_pro_yearly</code>, RevenueCat entitlement <code>pro</code>); the stores show their own local prices. Pro for life can only be given here. The trial ends at whichever comes first. Nobody is locked out until the store keys (or a web payment page) are set. People who donated for “Pro for life” before 15 Dec 2026 keep it.
           </p>
           <button className="btn primary block" disabled={!ok} onClick={() => save(cleanPlan(c))}>
             Save

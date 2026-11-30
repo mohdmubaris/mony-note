@@ -5380,3 +5380,11 @@ html.bubble-window body { margin: 0; }
 .paywall-alt { display: block; margin: 14px auto 0; background: none; border: 0; font-size: 14px; cursor: pointer; text-decoration: underline; }
 .locked-mini { display: grid; place-items: center; gap: 4px; text-align: center; padding: 22px 12px; height: 100%; align-content: center; }
 .locked-mini .muted { font-size: 12.5px; }
+
+/* Pro: monthly / yearly choice */
+.pro-plans { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.pro-plan { position: relative; display: grid; gap: 3px; padding: 14px 12px; border-radius: 18px; border: 2px solid var(--sep); background: var(--card); color: var(--text); text-align: left; cursor: pointer; }
+.pro-plan b { font-size: 16px; }
+.pro-plan span { font-size: 13.5px; color: var(--text-2); }
+.pro-plan.on { border-color: #e0a800; background: color-mix(in srgb, #ffd60a 12%, var(--card)); }
+.pro-save { position: absolute; top: -10px; right: 10px; padding: 2px 8px; border-radius: 8px; font-size: 10.5px !important; font-weight: 800; color: #000 !important; background: #ffd60a; }

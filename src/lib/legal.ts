@@ -76,8 +76,8 @@ export const PRIVACY: LegalDocDef = {
     {
       h: 'Payments',
       p: [
-        'Mony Note Pro is paid on our payment provider\'s secure page, under its own terms and privacy policy. We never receive your card or bank details — only whether your account has an active subscription and until when.',
-        'To link a payment to your account, your account id is sent with the payment.',
+        'Mony Note Pro is paid through the App Store or Google Play, under their own terms and privacy policies. We never receive your card or bank details — only whether your account has an active subscription and until when.',
+        'Subscriptions are checked by RevenueCat, a service that verifies App Store and Google Play receipts for us. To link a purchase to your account, your account id is sent with it.',
       ],
     },
     {
@@ -132,8 +132,9 @@ export const TERMS: LegalDocDef = {
       h: 'Free trial and Mony Note Pro',
       p: [
         'Mony Note is free to try for 90 days or 500 recorded entries, whichever comes first. The trial starts the first time you use the app (for an account, the first time it is used on any device) and is not restarted by reinstalling.',
-        'After the trial, a Mony Note Pro subscription is needed to keep adding, viewing, editing or exporting entries. Pro costs $1 per month (or the price shown in the app at the time), renews every month until you cancel, and can be cancelled at any time; it then stays active until the end of the paid month.',
-        'Pro belongs to your account and works on all your devices. You can always delete your data, even without Pro.',
+        'After the trial, a Mony Note Pro subscription is needed to keep adding, viewing, editing or exporting entries. Pro is a monthly or yearly subscription bought in the Mony Note app through the App Store or Google Play, at the price shown there (about $1 per month). It renews automatically until you cancel it in your Apple ID or Google Play subscription settings, at least 24 hours before the renewal; it then stays active until the end of the paid period. The App Store or Google Play handles payment and refunds under its own terms.',
+        'Pro bought while signed in belongs to your account and also works on the website and the Windows app. You can always delete your data, even without Pro.',
+        '"Pro for life" is not sold; it is only given by Mony Note.',
         'People who unlocked "Pro for life" with a donation before 15 December 2026 keep it.',
       ],
     },

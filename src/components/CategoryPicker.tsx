@@ -7,6 +7,7 @@ import type { AppData } from '../store'
 import type { Budget, Category, TxType } from '../types'
 import { CategorySheet } from './CategorySheet'
 import { Icon } from './Icon'
+import { tap } from '../lib/haptics'
 import { Segmented, Sheet } from './ui'
 
 /**
@@ -157,7 +158,7 @@ function CatTile({ c, i, on, budget, onPick, onHold }: { c: Category; i: number;
     held.current = false
     timer.current = setTimeout(() => {
       held.current = true
-      if ('vibrate' in navigator) navigator.vibrate?.(15)
+      tap()
       onHold()
     }, 480)
   }

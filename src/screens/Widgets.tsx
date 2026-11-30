@@ -8,6 +8,7 @@ import { db } from '../db'
 import { computeWidget, defaultConfig, kindOf, WIDGET_KINDS } from '../lib/widgets'
 import { useUI, type AppData } from '../store'
 import type { WidgetBg, WidgetConfig, WidgetDef, WidgetPlace, WidgetSize, WidgetType } from '../types'
+import { tap } from '../lib/haptics'
 import { pinPhoneWidget } from '../lib/nativeCapture'
 
 /** where a widget can live inside the app */
@@ -131,7 +132,7 @@ export function WidgetGrid({ d, list, editing, onEdit }: { d: AppData; list: Wid
     clearTimeout(press.current.t)
     press.current.t = setTimeout(() => {
       press.current.fired = true
-      if ('vibrate' in navigator) navigator.vibrate?.(15)
+      tap()
       setMenu(w)
     }, 480)
   }
@@ -167,7 +168,7 @@ export function WidgetGrid({ d, list, editing, onEdit }: { d: AppData; list: Wid
     await db.transaction('rw', db.widgets, async () => {
       for (let i = 0; i < all.length; i++) if (all[i].order !== i) await db.widgets.update(all[i].id!, { order: i })
     })
-    if ('vibrate' in navigator) navigator.vibrate?.(10)
+    tap()
   }
   return (
     <div className="wgrid">

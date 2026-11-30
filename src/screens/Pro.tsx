@@ -7,6 +7,8 @@ import { signOutUser } from '../lib/auth'
 import { removeAllData } from '../lib/data'
 import { confirmDialog, ConfirmHost } from '../components/ui'
 import { checkoutLink, openExternal, planConfig, refreshEntitlement, trialText, type PlanConfig, type PlanState } from '../lib/plan'
+import { buy, canBuyInApp, refreshStoreEntitlement, restore, storePlans, type StorePlan, type StorePlanId } from '../lib/iap'
+import { Capacitor } from '@capacitor/core'
 import { useUI, type AppData } from '../store'
 import { Spinner } from './Auth'
 import type { Session } from './Profile'
@@ -27,24 +29,33 @@ export function planLine(p: PlanState, cfg: PlanConfig) {
   return `Free trial · ${trialText(p)}`
 }
 
-/** Subscribe button + "check again": shared by the Pro screen and the lock screen */
+/** Get Pro: Monthly / Yearly in the App Store or Google Play (phones), or "use your phone" on the website & Windows.
+ *  Pro for life is never sold — only given from the admin dashboard. Shared by the Pro screen and the lock screen. */
 function Subscribe({ plan, cfg, session, onChanged }: { plan: PlanState; cfg: PlanConfig; session: Session | null | undefined; onChanged?: () => void }) {
-  const [busy, setBusy] = useState<'pay' | 'check' | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
+  const [plans, setPlans] = useState<StorePlan[] | null>(null)
+  const [pick, setPick] = useState<StorePlanId>('yearly')
   const waiting = useRef(false)
   const isAccount = session?.mode === 'account'
-  const ready = cfg.enabled && !!cfg.checkoutUrl
+  const uid = isAccount ? (session?.uid ?? null) : null
+  const inApp = canBuyInApp()
+  const webPay = cfg.enabled && !!cfg.checkoutUrl
+
+  useEffect(() => {
+    if (inApp && plan.status !== 'pro') storePlans(uid).then(setPlans).catch(() => setPlans([]))
+  }, [inApp, uid, plan.status])
 
   const check = async (quiet = false) => {
     setBusy('check')
-    const e = await refreshEntitlement()
+    const [e, s] = await Promise.all([refreshEntitlement(), refreshStoreEntitlement(uid)])
     setBusy(null)
-    const on = !!e && (e.lifetime || (e.proUntil ?? 0) > Date.now())
+    const on = [e, s].some((x) => !!x && (x.lifetime || (x.proUntil ?? 0) > Date.now()))
     if (on) onChanged?.()
-    else if (!quiet) setMsg(e ? 'No active subscription found for this account yet. A payment can take a minute to arrive.' : 'Could not check. Make sure you are online and signed in.')
+    else if (!quiet) setMsg('No active subscription found for this account yet. It can take a minute to arrive.')
     return on
   }
-  // coming back from the payment page: look a few times, the payment can take a moment
+  // coming back from the web payment page: look a few times
   useEffect(() => {
     let timers: ReturnType<typeof setTimeout>[] = []
     const back = () => {
@@ -58,14 +69,32 @@ function Subscribe({ plan, cfg, session, onChanged }: { plan: PlanState; cfg: Pl
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const pay = async () => {
+  const buyInApp = async () => {
+    const p = plans?.find((x) => x.id === pick)
+    if (!p) return
     setMsg(null)
-    if (!isAccount) {
-      // Pro belongs to an account, so it works on every device: sign in first
-      await setSetting('session', null)
-      return
+    setBusy('buy')
+    try {
+      const e = await buy(p, uid)
+      if (e) onChanged?.()
+    } catch (err) {
+      setMsg((err as Error).message || 'The store could not finish the purchase. Please try again.')
+    } finally {
+      setBusy(null)
     }
-    setBusy('pay')
+  }
+  const restoreBuys = async () => {
+    setBusy('restore')
+    setMsg(null)
+    const e = await restore(uid).catch(() => null)
+    setBusy(null)
+    if (e) onChanged?.()
+    else setMsg('No Mony Note Pro purchase found for this Apple ID / Google account.')
+  }
+  const payOnWeb = async () => {
+    setMsg(null)
+    if (!isAccount) return void (await setSetting('session', null)) // Pro belongs to an account: sign in first
+    setBusy('web')
     const url = await checkoutLink().catch(() => null)
     setBusy(null)
     if (!url) return setMsg('The payment page is not available right now. Please try again later.')
@@ -74,30 +103,65 @@ function Subscribe({ plan, cfg, session, onChanged }: { plan: PlanState; cfg: Pl
   }
 
   if (plan.status === 'pro')
-    return (
-      <>
-        {!plan.lifetime && cfg.manageUrl && (
+    return plan.lifetime ? null : (
+      <p className="note center">
+        {inApp ? 'Manage or cancel any time in your phone settings → your name / Google Play → Subscriptions.' : cfg.manageUrl ? '' : 'Manage it from the store where you subscribed.'}
+        {!inApp && cfg.manageUrl && (
           <button className="btn block mt" onClick={() => openExternal(cfg.manageUrl)}>
             Manage or cancel subscription
           </button>
         )}
+      </p>
+    )
+
+  // ── iPhone / Android: buy in the store ──
+  if (inApp)
+    return (
+      <>
+        <div className="pro-plans">
+          {(plans ?? []).map((p) => (
+            <motion.button key={p.id} whileTap={{ scale: 0.97 }} className={`pro-plan${pick === p.id ? ' on' : ''}`} onClick={() => setPick(p.id)}>
+              {p.id === 'yearly' && <span className="pro-save">Best value</span>}
+              <b>{p.id === 'monthly' ? 'Monthly' : 'Yearly'}</b>
+              <span>{p.label}</span>
+            </motion.button>
+          ))}
+          {plans === null && <div className="muted center" style={{ gridColumn: '1 / -1', padding: 14 }}>Loading prices…</div>}
+          {plans?.length === 0 && <div className="muted center" style={{ gridColumn: '1 / -1', padding: 14 }}>The store is not available right now. Please try again later.</div>}
+        </div>
+        <motion.button whileTap={{ scale: 0.97 }} className="btn block mt pro-buy" disabled={!plans?.length || !!busy} onClick={buyInApp}>
+          {busy === 'buy' ? <Spinner /> : `👑 Get Pro · ${plans?.find((x) => x.id === pick)?.label ?? ''}`}
+        </motion.button>
+        <p className="note center">Paid through your {Capacitor.getPlatform() === 'ios' ? 'Apple ID' : 'Google Play account'}. Renews automatically until you cancel; cancel any time in your phone settings.</p>
+        <button className="btn block" disabled={!!busy} onClick={restoreBuys}>
+          {busy === 'restore' ? <Spinner /> : 'Restore purchases'}
+        </button>
+        {!isAccount && <p className="note center">Sign in with an account to use Pro on your other devices too.</p>}
+        {msg && <div className="auth-err mt">{msg}</div>}
       </>
     )
+
+  // ── website / Windows: subscriptions are bought in the phone app ──
   return (
     <>
-      <motion.button whileTap={{ scale: 0.97 }} className="btn block mt pro-buy" disabled={!ready || !!busy} onClick={pay}>
-        {busy === 'pay' ? <Spinner /> : !ready ? 'Pro is coming soon' : isAccount ? `👑 Get Pro · ${cfg.price} / month` : 'Sign in to get Pro'}
-      </motion.button>
-      <p className="note center">
-        {!ready
-          ? 'You can keep using everything for now.'
-          : isAccount
-            ? `${cfg.price} every month. Opens our secure payment page in your browser. Cancel any time.`
-            : 'Pro is linked to your account, so it works on all your devices.'}
-      </p>
-      {isAccount && ready && (
-        <button className="btn block" disabled={!!busy} onClick={() => check()}>
-          {busy === 'check' ? <Spinner /> : 'I already paid · check again'}
+      <div className="card mt" style={{ lineHeight: 1.55 }}>
+        <b>📱 Get Pro in the Mony Note app</b>
+        <p className="muted" style={{ margin: '4px 0 0', fontSize: 14 }}>
+          Subscribe in the iPhone or Android app ({cfg.price} / month or {cfg.yearlyPrice} / year), signed in with {isAccount ? 'this same account' : 'your account'}. Pro then unlocks here too.
+        </p>
+      </div>
+      {webPay && (
+        <motion.button whileTap={{ scale: 0.97 }} className="btn block mt pro-buy" disabled={!!busy} onClick={payOnWeb}>
+          {busy === 'web' ? <Spinner /> : isAccount ? `👑 Or pay here · ${cfg.price} / month` : 'Sign in to get Pro'}
+        </motion.button>
+      )}
+      {isAccount ? (
+        <button className="btn block mt" disabled={!!busy} onClick={() => check()}>
+          {busy === 'check' ? <Spinner /> : 'I already subscribed · check again'}
+        </button>
+      ) : (
+        <button className="btn block mt" onClick={() => setSetting('session', null)}>
+          Sign in
         </button>
       )}
       {msg && <div className="auth-err mt">{msg}</div>}
@@ -137,7 +201,7 @@ export function ProScreen({ d, plan }: { d: AppData; plan: PlanState }) {
             👑
           </motion.span>
           <div className="grow">
-            <div style={{ fontSize: 19, fontWeight: 800 }}>{pro ? 'You are Pro' : `Mony Note Pro · ${cfg.price} / month`}</div>
+            <div style={{ fontSize: 19, fontWeight: 800 }}>{pro ? 'You are Pro' : 'Mony Note Pro'}</div>
             <div className="muted" style={{ fontSize: 14 }}>{planLine(plan, cfg)}</div>
           </div>
         </div>
@@ -156,6 +220,8 @@ export function ProScreen({ d, plan }: { d: AppData; plan: PlanState }) {
       )}
 
       <Subscribe plan={plan} cfg={cfg} session={session} onChanged={() => toast('Pro is active. Thank you!', '👑')} />
+
+      {!pro && <p className="note center">Monthly or yearly. Pro for life is only given by Mony Note — if you have it, it stays forever.</p>}
 
       <div className="section-title sm">More</div>
       <div className="list">
@@ -197,7 +263,7 @@ export function Paywall({ plan, session }: { plan: PlanState; session: Session |
         </div>
         <div className="card pro-card mt">
           <div style={{ fontSize: 19, fontWeight: 800, marginBottom: 10 }}>
-            👑 Mony Note Pro · {cfg.price} / month
+            👑 Mony Note Pro
           </div>
           <Included />
         </div>

@@ -406,6 +406,13 @@ export function Notifications({ d }: { d: AppData }) {
       <div className="list">
         <div className="row">
           <div className="main">
+            <div className="title">📳 Vibration</div>
+            <div className="sub">A light tick on the keypad and a buzz when an entry is saved</div>
+          </div>
+          <Toggle on={s.haptics !== false} onChange={(v) => setSetting('haptics', v)} />
+        </div>
+        <div className="row">
+          <div className="main">
             <div className="title">Daily reminder</div>
             <div className="sub">“Have you entered your spendings?”</div>
           </div>
