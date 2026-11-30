@@ -39,17 +39,25 @@ const TZ: Record<string, string> = {
 }
 const CANADA = /^America\/(Toronto|Vancouver|Edmonton|Winnipeg|Halifax|St_Johns|Regina|Montreal|Moncton|Whitehorse|Yellowknife|Iqaluit|Glace_Bay|Goose_Bay|Swift_Current|Dawson_Creek|Fort_Nelson|Rankin_Inlet|Cambridge_Bay|Inuvik|Atikokan|Creston|Blanc-Sablon|Nipigon|Thunder_Bay|Rainy_River|Resolute|Dawson)$/
 
-export function countryFromDevice(): string | null {
-  let tz = ''
-  try {
-    tz = Intl.DateTimeFormat().resolvedOptions().timeZone ?? ''
-  } catch {
-    /* old browser */
-  }
+/** the country of the device's time zone (where the phone is set to), or null */
+export function countryFromTimeZone(tz = deviceTimeZone()): string | null {
   if (TZ[tz]) return TZ[tz]
   if (CANADA.test(tz)) return 'CA'
   if (tz.startsWith('Australia/')) return 'AU'
   if (/^(America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Detroit|Boise|Indiana|Kentucky|North_Dakota|Juneau|Sitka|Nome|Adak|Menominee|Yakutat|Metlakatla)|Pacific\/Honolulu|US\/)/.test(tz)) return 'US'
+  return null
+}
+function deviceTimeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone ?? ''
+  } catch {
+    return '' // old browser
+  }
+}
+
+export function countryFromDevice(): string | null {
+  const fromTz = countryFromTimeZone()
+  if (fromTz) return fromTz
   // language region, e.g. "en-IN", "ar-AE"
   for (const l of navigator.languages ?? [navigator.language]) {
     const r = l?.split('-')[1]?.toUpperCase()
@@ -76,9 +84,9 @@ const BOXES: [string, number, number, number, number][] = [
   // (euro-area countries are recognised from the device time zone, e.g. Europe/Berlin)
 ]
 
-export function countryFromCoords(lat: number, lon: number): string | null {
+export function countryFromCoords(lat: number, lon: number, tz: string | null = countryFromTimeZone()): string | null {
   const hits = BOXES.filter(([, a, b, c, d]) => lat >= a && lat <= b && lon >= c && lon <= d).map((x) => x[0])
-  const tz = countryFromDevice()
+  // only the time zone breaks ties — the language setting ("en-US") says nothing about where you are
   // in Europe the euro countries come from the time zone
   if (!hits.length) return tz && COUNTRY_CURRENCY[tz] === 'EUR' && lat > 34 && lat < 72 && lon > -11 && lon < 35 ? tz : null
   if (tz && hits.includes(tz)) return tz // the device time zone breaks ties near borders

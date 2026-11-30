@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { COUNTRY_CURRENCY, countryFromCoords, sampleAmount } from '../src/lib/locale'
 
 const at = (lat: number, lon: number) => {
-  const c = countryFromCoords(lat, lon)
+  const c = countryFromCoords(lat, lon, null) // no device time zone: the same result on every machine
   return c ? COUNTRY_CURRENCY[c] : null
 }
 
