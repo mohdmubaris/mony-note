@@ -21,7 +21,7 @@ export interface LegalDocDef {
 
 export const PRIVACY: LegalDocDef = {
   title: 'Privacy Policy',
-  intro: `Mony Note is a free money tracker. Your financial data belongs to you. This policy explains, in plain words, what stays on your device, what is stored online if you choose to create an account, and the choices you have.`,
+  intro: `Mony Note is a money tracker. Your financial data belongs to you. This policy explains, in plain words, what stays on your device, what is stored online if you choose to create an account, and the choices you have.`,
   sections: [
     {
       h: 'The short version',
@@ -74,10 +74,10 @@ export const PRIVACY: LegalDocDef = {
       ],
     },
     {
-      h: 'Donations',
+      h: 'Payments',
       p: [
-        'Mony Note is free. Donations are optional and are made on a separate donation website, under that website\'s own terms and privacy policy. We never receive your card or bank details.',
-        'We count how many times the Donate button is tapped, anonymously (no account, no amount).',
+        'Mony Note Pro is paid on our payment provider\'s secure page, under its own terms and privacy policy. We never receive your card or bank details — only whether your account has an active subscription and until when.',
+        'To link a payment to your account, your account id is sent with the payment.',
       ],
     },
     {
@@ -128,7 +128,15 @@ export const TERMS: LegalDocDef = {
   title: 'Terms of Use',
   intro: `These terms apply when you use Mony Note on the web, iPhone, Android or Windows. By using the app you agree to them.`,
   sections: [
-    { h: 'A free app', p: ['Mony Note is free to use. Donations are voluntary, are made on a third-party website under its own terms, and do not give access to extra features.'] },
+    {
+      h: 'Free trial and Mony Note Pro',
+      p: [
+        'Mony Note is free to try for 90 days or 500 recorded entries, whichever comes first. The trial starts the first time you use the app (for an account, the first time it is used on any device) and is not restarted by reinstalling.',
+        'After the trial, a Mony Note Pro subscription is needed to keep adding, viewing, editing or exporting entries. Pro costs $1 per month (or the price shown in the app at the time), renews every month until you cancel, and can be cancelled at any time; it then stays active until the end of the paid month.',
+        'Pro belongs to your account and works on all your devices. You can always delete your data, even without Pro.',
+        'People who unlocked "Pro for life" with a donation before 15 December 2026 keep it.',
+      ],
+    },
     { h: 'Not financial advice', p: ['Mony Note helps you record and understand your money. Figures such as "Safe to spend", budgets and insights are estimates based on what you enter. They are not financial, tax or legal advice.'] },
     {
       h: 'Automatic detection',

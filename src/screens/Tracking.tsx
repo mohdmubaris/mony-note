@@ -335,8 +335,19 @@ function Shortcuts({ d }: { d: AppData }) {
             <Icon name="people" size={14} stroke={2.4} />
           </span>
           Friends
-          {sum.get > 0 && <span className="amt num" style={{ color: 'var(--green)' }}>+{num(sum.get, 0)}</span>}
-          {sum.give > 0 && <span className="amt num" style={{ color: 'var(--red)' }}>−{num(sum.give, 0)}</span>}
+          {sum.mixed ? (
+            sum.byCur.map((t) => (
+              <span key={t.cur} className="amt num" style={{ color: t.net >= 0 ? 'var(--green)' : 'var(--red)' }}>
+                {t.net >= 0 ? '+' : '−'}
+                {num(Math.abs(t.net), 0)} {t.cur}
+              </span>
+            ))
+          ) : (
+            <>
+              {sum.get > 0 && <span className="amt num" style={{ color: 'var(--green)' }}>+{num(sum.get, 0)}</span>}
+              {sum.give > 0 && <span className="amt num" style={{ color: 'var(--red)' }}>−{num(sum.give, 0)}</span>}
+            </>
+          )}
         </button>
       )}
       {spaces.map((s) => (

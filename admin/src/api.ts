@@ -95,11 +95,17 @@ export interface AuditRow {
 }
 export type { DonationConfig } from '../../src/lib/donate'
 import type { DonationConfig } from '../../src/lib/donate'
+export interface EntitlementRow {
+  proUntil?: number
+  lifetime?: boolean
+}
 export interface AppConfig {
   announcement?: { text: string; tone: 'info' | 'warning' | 'success'; id: string } | null
   maintenance?: { on: boolean; message?: string } | null
   minVersion?: string | null
   donation?: Partial<DonationConfig> | null
+  /** free trial + Pro subscription (read by the apps) */
+  plan?: Partial<import('../../src/lib/plan').PlanConfig> | null
   stores?: { ios?: string; android?: string } | null
   invest?: InvestTip[] | null
 }
@@ -194,9 +200,14 @@ export interface Source {
   updateStaff(uid: string, perms: Perm[]): Promise<void>
   removeStaff(uid: string): Promise<void>
   setUserDisabled(uid: string, disabled: boolean): Promise<void>
+  /** who has Pro: uid → paid until / lifetime */
+  entitlements(): Promise<Record<string, EntitlementRow>>
+  setEntitlement(uid: string, e: EntitlementRow | null): Promise<void>
   audit(): Promise<AuditRow[]>
   ping(): Promise<number>
 }
+
+const demoEnts: Record<string, EntitlementRow> = {}
 
 // ───────────────────────── Live (Firebase) ─────────────────────────
 const ts = (v: unknown) => (v && typeof v === 'object' && 'toMillis' in v ? (v as { toMillis: () => number }).toMillis() : typeof v === 'number' ? v : 0)
@@ -318,6 +329,22 @@ export const live: Source = {
   updateStaff: (uid, perms) => call('updateStaff', { uid, perms }),
   removeStaff: (uid) => call('removeStaff', { uid }),
   setUserDisabled: (uid, disabled) => call('setUserDisabled', { uid, disabled }),
+  async entitlements() {
+    const { db, m } = await store()
+    const s = await m.getDocs(m.collection(db, 'entitlements'))
+    const out: Record<string, EntitlementRow> = {}
+    s.docs.forEach((d) => {
+      const x = d.data()
+      out[d.id] = { proUntil: ts(x.proUntil) || undefined, lifetime: x.lifetime === true }
+    })
+    return out
+  },
+  async setEntitlement(uid, e) {
+    const { db, m } = await store()
+    const ref = m.doc(db, 'entitlements', uid)
+    if (!e) return void (await m.deleteDoc(ref))
+    await m.setDoc(ref, { lifetime: !!e.lifetime, proUntil: e.proUntil ? m.Timestamp.fromMillis(e.proUntil) : null, updatedAt: m.serverTimestamp() })
+  },
   async audit() {
     const { db, m } = await store()
     const s = await m.getDocs(m.query(m.collection(db, 'audit'), m.orderBy('at', 'desc'), m.limit(300)))
@@ -536,6 +563,11 @@ function makeDemo(): Source {
     setUserDisabled: async (uid, disabled) => {
       const u = users.find((x) => x.uid === uid)
       if (u) u.disabled = disabled
+    },
+    entitlements: async () => ({ ...demoEnts }),
+    setEntitlement: async (uid, e) => {
+      if (e) demoEnts[uid] = e
+      else delete demoEnts[uid]
     },
     audit: () => wait(audit),
     ping: async () => 40 + Math.round(Math.random() * 40),

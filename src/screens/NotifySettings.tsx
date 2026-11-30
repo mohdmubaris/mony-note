@@ -5,7 +5,7 @@ import { Icon } from '../components/Icon'
 import { Screen, Sheet, Toggle } from '../components/ui'
 import { setSetting } from '../db'
 import { pickPhoneTone } from '../lib/nativeCapture'
-import { kindPref, NOTIF_KINDS, notifPrefs, playTone, testNotify, toneEmoji, toneName, TONES, type NotifKind, type NotifPrefs } from '../lib/notify'
+import { kindPref, NOTIF_KINDS, notifPrefs, playTone, scheduleAll, testNotify, toneEmoji, toneName, TONES, upcomingReminders, type NotifKind, type NotifPrefs } from '../lib/notify'
 import { askNotifications, notificationState, type NotifState } from '../lib/permissions'
 import { disablePush, enablePush, pushAvailable } from '../lib/push'
 import { saveWater, waterSettings } from '../lib/water'
@@ -180,6 +180,8 @@ export function NotifySettings({ d }: { d: AppData }) {
         </AnimatePresence>
       </div>
 
+      {plat !== 'web' && <Upcoming d={d} />}
+
       <div className="section-title sm">Try it</div>
       <div className="grid-2">
         <button className="btn" onClick={async () => toast((await testNotify(false)) ? 'Sent — check your notifications' : 'Allow notifications first', '🔔')}>
@@ -266,5 +268,52 @@ export function NotifySettings({ d }: { d: AppData }) {
         </p>
       )}
     </Screen>
+  )
+}
+
+/** what is really waiting on this phone — so you can see your reminders are set */
+function Upcoming({ d }: { d: AppData }) {
+  const { toast } = useUI()
+  const [list, setList] = useState<{ id: number; title: string; when: string }[] | null>(null)
+  const [open, setOpen] = useState(false)
+  const load = () => upcomingReminders().then(setList)
+  useEffect(() => {
+    load()
+  }, [])
+  return (
+    <>
+      <div className="section-title sm">
+        Waiting on this phone{' '}
+        <button
+          className="link"
+          onClick={async () => {
+            await scheduleAll(d, true)
+            await load()
+            toast('Reminders set again', '🔔')
+          }}
+        >
+          Set again
+        </button>
+      </div>
+      <div className="list">
+        <button className="row" onClick={() => setOpen((o) => !o)}>
+          <span className="ico">🗓️</span>
+          <div className="main">
+            <div className="title">{list ? `${list.length} reminder${list.length === 1 ? '' : 's'} scheduled` : 'Checking…'}</div>
+            <div className="sub">{list?.length ? 'Tap to see them' : 'None yet — tap “Set again”, and allow notifications'}</div>
+          </div>
+          <span className="muted">{open ? '−' : '+'}</span>
+        </button>
+        {open &&
+          list?.slice(0, 40).map((x) => (
+            <div key={x.id} className="row" style={{ minHeight: 44 }}>
+              <div className="main">
+                <div className="title" style={{ fontSize: 14.5 }}>{x.title}</div>
+                <div className="sub">{x.when}</div>
+              </div>
+            </div>
+          ))}
+      </div>
+    </>
   )
 }

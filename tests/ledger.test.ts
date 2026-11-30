@@ -81,3 +81,22 @@ describe('ledger ↔ wallet sync (real database)', () => {
     expect(summarize(p, await db.debts.toArray()).balance).toBe(0)
   })
 })
+
+describe('friends in different currencies', () => {
+  it('keeps INR and AED apart instead of adding them up', () => {
+    const people = [
+      { id: 1, name: 'Muthu', color: '#000', currency: 'INR', createdAt: 1 },
+      { id: 2, name: 'Rinas', color: '#000', currency: 'AED', createdAt: 1 },
+    ] as Person[]
+    const debts = [
+      { id: 1, personId: 1, kind: 'got', amount: 10000, date: '2026-10-03T10:00', createdAt: 1 },
+      { id: 2, personId: 2, kind: 'got', amount: 1500, date: '2026-12-10T10:00', createdAt: 1 },
+    ] as Debt[]
+    const s = summarizeAll(people, debts)
+    expect(s.mixed).toBe(true)
+    const inr = s.byCur.find((t) => t.cur === 'INR')!
+    const aed = s.byCur.find((t) => t.cur === 'AED')!
+    expect(inr.give).toBe(10000)
+    expect(aed.give).toBe(1500)
+  })
+})

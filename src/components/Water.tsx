@@ -190,33 +190,24 @@ function WaterBody({ d }: { d: AppData }) {
     await saveWater(patch)
     if (patch.reminders || patch.sizes || patch.unit) await scheduleWaterReminders(waterSettings({ water: { ...w, ...patch, reminders: { ...w.reminders, ...(patch.reminders ?? {}) } } }))
   }
+  const setShown = async (show: boolean) => {
+    // off also stops the reminders; on brings them back only if they were on before
+    await set(show ? { show, reminders: { ...w.reminders, on: w.remindersWere ?? w.reminders.on }, remindersWere: undefined } : { show, reminders: { ...w.reminders, on: false }, remindersWere: w.reminders.on })
+    toast(show ? 'Water tracker is on' : 'Water tracker is off', '💧')
+  }
   const statusText = { done: 'Goal reached 🎉', ahead: 'Ahead of pace 🚀', on: 'On track 👍', behind: 'A little behind ⏰' }[p.status]
 
   return (
     <div className="wsheet">
-      {/* skipped at the start? switch it on right here */}
-      <AnimatePresence initial={false}>
-        {!w.show && (
-          <motion.div className="card w-enable" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0, marginBottom: 0, padding: 0 }}>
-            <span style={{ fontSize: 30 }}>💧</span>
-            <div className="grow">
-              <b>Water tracking is off</b>
-              <div className="muted" style={{ fontSize: 13 }}>
-                Turn it on to get the 💧 button and water bar on Tracking{w.reminders.on ? '' : ', plus gentle reminders'}.
-              </div>
-            </div>
-            <button
-              className="btn primary sm"
-              onClick={async () => {
-                await set({ show: true, reminders: { ...w.reminders, on: true } })
-                toast('Water tracking is on', '💧')
-              }}
-            >
-              Turn on
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* the whole tracker on / off: the 💧 button, the bar on Tracking, widgets and reminders */}
+      <div className={`row card w-switch${w.show ? ' on' : ''}`}>
+        <span style={{ fontSize: 26 }}>💧</span>
+        <div className="main">
+          <div className="title">Water tracker</div>
+          <div className="sub">{w.show ? 'On · shown on Tracking and in your widgets' : 'Off · hidden everywhere, no reminders'}</div>
+        </div>
+        <Toggle on={w.show} onChange={setShown} />
+      </div>
       {/* big progress */}
       <div className="whero">
         <div className="whero-glass">
@@ -469,13 +460,6 @@ function WaterBody({ d }: { d: AppData }) {
         </AnimatePresence>
       </div>
 
-      <div className="row card" style={{ marginTop: 14 }}>
-        <div className="main">
-          <div className="title">Show on Tracking</div>
-          <div className="sub">The water card under your money cards</div>
-        </div>
-        <Toggle on={w.show} onChange={(show) => set({ show })} />
-      </div>
       <p className="note">Suggestions are general guidance, not medical advice. Needs differ with health, pregnancy and climate.</p>
     </div>
   )

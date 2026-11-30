@@ -5359,3 +5359,24 @@ html.bubble-window body { margin: 0; }
 .soon-tag { display: inline-block; margin-left: 4px; padding: 2px 7px; border-radius: 8px; font-size: 10px; font-weight: 800; letter-spacing: 0.04em; color: #000; background: #30d158; vertical-align: 2px; }
 .soon-s { color: var(--text-2); font-size: 13px; line-height: 1.4; margin-top: 2px; }
 .soon-card .btn.sm { height: 36px; padding: 0 12px; font-size: 13.5px; flex-shrink: 0; }
+
+/* friends ledger: one line per currency */
+.cur-lines { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cur-line { display: flex; flex-direction: column; min-width: 0; }
+.cur-line b { overflow-wrap: anywhere; }
+.led-nets { display: flex; flex-direction: column; gap: 3px; align-items: center; font-size: 13.5px; margin-top: 8px; }
+
+/* water tracker: the main on/off switch */
+.w-switch { gap: 12px; margin-bottom: 14px; align-items: center; }
+.w-switch.on { background: color-mix(in srgb, var(--blue) 14%, var(--card)); }
+
+/* ───────── Mony Note Pro: trial meters, paywall ───────── */
+.pro-meter { height: 8px; margin-top: 6px; border-radius: 4px; background: var(--card-2); overflow: hidden; }
+.pro-meter i { display: block; height: 100%; border-radius: 4px; }
+.pro-buy { background: linear-gradient(135deg, #ffd60a, #ff9f0a) !important; color: #000 !important; font-weight: 800 !important; }
+.pro-buy:disabled { opacity: 0.55; }
+.paywall { position: fixed; inset: 0; z-index: 600; overflow-y: auto; display: grid; place-items: center; padding: calc(var(--safe-t) + 24px) 18px calc(var(--safe-b) + 24px); }
+.paywall-in { width: min(100%, 460px); }
+.paywall-alt { display: block; margin: 14px auto 0; background: none; border: 0; font-size: 14px; cursor: pointer; text-decoration: underline; }
+.locked-mini { display: grid; place-items: center; gap: 4px; text-align: center; padding: 22px 12px; height: 100%; align-content: center; }
+.locked-mini .muted { font-size: 12.5px; }

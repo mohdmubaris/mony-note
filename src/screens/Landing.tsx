@@ -47,7 +47,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
   const [stores, setStores] = useState<RemoteConfig['stores']>()
   useEffect(() => {
     fetchRemoteConfig().then((r) => setStores(r?.stores))
-    document.title = 'Mony Note — track every coin, free'
+    document.title = 'Mony Note — track every coin'
   }, [])
   const cur = currencyFromDevice()
   const ios = safeUrl(stores?.ios)
@@ -89,7 +89,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
       <section className="lp-hero" ref={hero}>
         <motion.div className="lp-hero-text" variants={stagger} initial="hidden" animate="show">
           <motion.span variants={rise} className="lp-pill">
-            Free · Private · No ads
+            Private · No ads · Try it free
           </motion.span>
           <motion.h1 variants={rise}>
             Know where every <span className="lp-grad">coin</span> goes.
@@ -196,7 +196,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
         </motion.h2>
         <div className="lp-steps">
           {[
-            ['1', 'Get the app', 'Free on iPhone, Android, Windows and the web.'],
+            ['1', 'Get the app', 'Try it free on iPhone, Android, Windows and the web.'],
             ['2', 'Add or let it capture', 'One tap per payment, or let bank messages fill it in.'],
             ['3', 'Spend with confidence', 'Safe-to-spend, budgets and charts keep you on track.'],
           ].map(([n, t, d], i) => (
@@ -232,7 +232,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
           <motion.div animate={{ y: [0, -8, 0] }} transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}>
             <Logo size={72} animated />
           </motion.div>
-          <h2>Get Mony Note — it's free</h2>
+          <h2>Get Mony Note — try it free</h2>
           <p>Best on your phone: one-tap adding, bank-message capture and home-screen widgets.</p>
           <Stores center />
         </motion.div>

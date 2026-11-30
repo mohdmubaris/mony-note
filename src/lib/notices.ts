@@ -10,7 +10,7 @@ import { authConfigured, firebaseApp } from './auth'
 import { addEvery, budgetRange, budgetSpent, totals } from './finance'
 import { dayKey, money, todayISO } from './format'
 import { detectSubscriptions, goalSaved } from './insights'
-import { myDueDebts, summarizeAll } from './ledger'
+import { curText, myDueDebts, summarizeAll } from './ledger'
 import { notify } from './data'
 
 type NewNotice = Omit<Notice, 'id' | 'read' | 'at'> & { at?: number }
@@ -115,7 +115,7 @@ export async function runAutoNotices(d: AppData) {
     const due = d.debts.filter((x) => x.kind === 'gave' && x.dueDate && x.dueDate < today)
     if (due.length) {
       const sum = summarizeAll(d.people, d.debts)
-      if (sum.get > 0) await addNotice({ key: `collect-${weekKey()}`, kind: 'friend', icon: '💸', title: 'Friends owe you money', body: `${money(sum.get)} in total. Send a friendly reminder from the Friends tab.`, action: { tab: 'friends' } })
+      if (sum.get > 0) await addNotice({ key: `collect-${weekKey()}`, kind: 'friend', icon: '💸', title: 'Friends owe you money', body: `${sum.mixed ? curText(sum.byCur.map((t) => ({ cur: t.cur, v: t.get }))) : money(sum.get)} in total. Send a friendly reminder from the Friends tab.`, action: { tab: 'friends' } })
     }
 
     // 8) goals reached

@@ -1,10 +1,12 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { Logo } from '../components/Logo'
 import { WidgetView } from '../components/Widget'
 import { ensureSeed } from '../db'
 import { computeWidget, defaultConfig } from '../lib/widgets'
 import { useAppearance, useData, useTheme } from '../store'
+import { currentPlan } from '../lib/plan'
+import { LockedMini } from './Pro'
 import type { ThemeMode, WidgetDef } from '../types'
 
 type Bridge = { widgetAction: (h: string) => void; closeWidget: () => void; openMain: () => void }
@@ -23,6 +25,10 @@ export function DesktopWidget() {
     document.documentElement.classList.add('widget-window')
   }, [])
   const d = useData()
+  const [locked, setLocked] = useState(false)
+  useEffect(() => {
+    if (d) currentPlan().then((p) => setLocked(p.status === 'locked'))
+  }, [d])
   useTheme(d?.settings.theme as ThemeMode | undefined)
   useAppearance(d?.settings)
   if (!d) return null
@@ -41,6 +47,9 @@ export function DesktopWidget() {
           <Icon name="close" size={15} />
         </button>
       </div>
+      {locked ? (
+        <LockedMini />
+      ) : (
       <div className="dw-body wgrid">
         <div className="wgrid-inner" style={{ ['--cols' as string]: 2, ['--gap' as string]: '10px' }}>
           {list.map((w) => (
@@ -50,6 +59,7 @@ export function DesktopWidget() {
           ))}
         </div>
       </div>
+      )}
     </div>
   )
 }

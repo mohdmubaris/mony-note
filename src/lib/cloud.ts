@@ -137,6 +137,8 @@ export interface RemoteConfig {
   maintenance?: { on: boolean; message?: string } | null
   minVersion?: string | null
   donation?: Partial<import('./donate').DonationConfig> | null
+  /** free trial + Pro subscription settings (Admin → Pro plan) */
+  plan?: Partial<import('./plan').PlanConfig> | null
   /** App Store / Google Play links for the "Get the app" banner on the website */
   stores?: { ios?: string; android?: string } | null
   /** Ideas & partner offers on the Investments screen */
@@ -198,6 +200,7 @@ export async function fetchRemoteConfig(): Promise<RemoteConfig | null> {
     const rc = (s.data() as RemoteConfig) ?? null
     const { cacheDonationConfig } = await import('./donate')
     cacheDonationConfig(rc?.donation) // remembered for offline use
+    ;(await import('./plan')).cachePlanConfig(rc?.plan ?? null)
     localStorage.setItem('remote-config', JSON.stringify({ stores: rc?.stores ?? null, invest: rc?.invest ?? null }))
     return rc
   } catch {

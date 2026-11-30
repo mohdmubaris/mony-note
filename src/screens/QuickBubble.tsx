@@ -6,6 +6,8 @@ import { dayKey, todayISO } from '../lib/format'
 import { drink, fmtWater, waterSettings } from '../lib/water'
 import { fmt, widgetExtras } from '../lib/widgets'
 import { useAppearance, useData, useTheme } from '../store'
+import { currentPlan } from '../lib/plan'
+import { LockedMini } from './Pro'
 import type { ThemeMode } from '../types'
 
 type Bridge = {
@@ -31,6 +33,10 @@ export function QuickBubble() {
   useAppearance(d?.settings)
   const [open, setOpen] = useState(false)
   const logs = useWater()
+  const [locked, setLocked] = useState(false)
+  useEffect(() => {
+    if (d) currentPlan().then((p) => setLocked(p.status === 'locked'))
+  }, [d])
 
   useEffect(() => bridge()?.onBubble((o) => setOpen(o)), [])
   const expand = (o: boolean) => {
@@ -83,7 +89,7 @@ export function QuickBubble() {
           </motion.button>
         ) : (
           <motion.div key="panel" className="qb-panel glass" initial={{ opacity: 0, scale: 0.92, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.92 }} transition={{ type: 'spring', stiffness: 380, damping: 30 }}>
-            <Panel d={d} drunk={drunk} onClose={() => expand(false)} />
+            {locked ? <LockedMini /> : <Panel d={d} drunk={drunk} onClose={() => expand(false)} />}
           </motion.div>
         )}
       </AnimatePresence>

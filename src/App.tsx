@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion'
-import { Activity, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Activity, useEffect, useRef, useState, type ReactNode, useMemo } from 'react'
 import { flushSync } from 'react-dom'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { Icon, type IconName } from './components/Icon'
@@ -59,6 +59,8 @@ import { useOpenWidgetFromPhone } from './screens/Widgets'
 import { BillSheetHost, BillsScreen } from './screens/Bills'
 import { upcoming as upcomingBills } from './lib/bills'
 const billsSoon = (d: AppData) => upcomingBills(d.planned, 3).length
+import { ensureTrialStart, planConfig, planFromData, refreshEntitlement } from './lib/plan'
+import { Paywall, ProScreen } from './screens/Pro'
 import type { ThemeMode } from './types'
 
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
@@ -129,7 +131,26 @@ function Root() {
     await setSetting('session', { mode: 'account', uid: u.uid, provider: u.provider } satisfies Session)
   }
 
-  const phase = !splashDone || !ready || !d ? 'splash' : !d.settings.onboarded ? 'onboard' : !d.settings.permsDone ? 'perms' : !d.settings.waterAsked ? 'water' : !session ? 'auth' : 'app'
+  // free trial (90 days or 500 entries) → Mony Note Pro
+  const [planCfg, setPlanCfg] = useState(planConfig)
+  useEffect(() => {
+    ensureTrialStart().catch(() => {})
+    fetchRemoteConfig().catch(() => {})
+    const h = () => setPlanCfg(planConfig())
+    window.addEventListener('mony-plan', h)
+    return () => window.removeEventListener('mony-plan', h)
+  }, [])
+  // Pro belongs to the account: ask the server when signed in, and again when the app comes back
+  useEffect(() => {
+    if (session?.mode !== 'account') return
+    refreshEntitlement().catch(() => {})
+    const v = () => document.visibilityState === 'visible' && refreshEntitlement().catch(() => {})
+    document.addEventListener('visibilitychange', v)
+    return () => document.removeEventListener('visibilitychange', v)
+  }, [session?.mode])
+  const plan = useMemo(() => (d ? planFromData(d.settings, d.txs, planCfg) : null), [d, planCfg])
+
+  const phase = !splashDone || !ready || !d ? 'splash' : !d.settings.onboarded ? 'onboard' : !d.settings.permsDone ? 'perms' : !d.settings.waterAsked ? 'water' : !session ? 'auth' : plan?.status === 'locked' ? 'locked' : 'app'
 
   return (
     <MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>
@@ -147,6 +168,7 @@ function Root() {
           {phase === 'perms' && d && <Permissions key="perms" currency={(d.settings.currency as string) || 'USD'} hasData={d.txs.length > 0} onDone={() => setSetting('permsDone', true)} />}
           {phase === 'water' && <WaterIntro key="water" onDone={() => setSetting('waterAsked', true)} />}
           {phase === 'auth' && <AuthScreen key="auth" onAuthed={onAuthed} onGuest={() => setSetting('session', { mode: 'guest' } satisfies Session)} />}
+          {phase === 'locked' && plan && <Paywall key="locked" plan={plan} session={session} />}
           {phase === 'app' && d && (
             <motion.div key="app" style={{ height: '100%' }} initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}>
               <Shell d={d} />
@@ -789,6 +811,7 @@ function RouteView({ r, d }: { r: Route; d: AppData }) {
     profile: <ProfileScreen d={d} />,
     support: <Support d={d} />,
     donate: <DonateScreen />,
+    pro: <ProScreen d={d} plan={planFromData(d.settings, d.txs, planConfig())} />,
     widgets: <WidgetsScreen d={d} />,
     person: <PersonDetail d={d} id={id} />,
     space: <SpaceDetail d={d} id={String(r.params?.id ?? '')} />,

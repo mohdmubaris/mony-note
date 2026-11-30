@@ -10,7 +10,7 @@ import { budgetSpent, inRange, budgetRange, periodRange, recommendedDaily, signe
 import { dayKey, getCurrency, todayISO, TYPE_META } from './format'
 import { accountBalance, detectSubscriptions, goalSaved, safeToSpend } from './insights'
 import { dueLabel, emojiOf as billEmoji, nameOf, upcoming } from './bills'
-import { myDueDebts, summarizeAll } from './ledger'
+import { curText, myDueDebts, summarizeAll } from './ledger'
 
 export interface WidgetData {
   title: string
@@ -247,7 +247,9 @@ export function computeWidget(w: WidgetDef, d: AppData): WidgetData {
         icon: '🤝',
         value: s.net,
         sign: true,
-        sub: `get ${fmt(s.get, true)} · give ${fmt(s.give, true)}`,
+        sub: s.mixed
+          ? [curText(s.byCur.map((t) => ({ cur: t.cur, v: t.get })), 0) && 'get ' + curText(s.byCur.map((t) => ({ cur: t.cur, v: t.get })), 0), curText(s.byCur.map((t) => ({ cur: t.cur, v: t.give })), 0) && 'give ' + curText(s.byCur.map((t) => ({ cur: t.cur, v: t.give })), 0)].filter(Boolean).join(' · ')
+          : `get ${fmt(s.get, true)} · give ${fmt(s.give, true)}`,
         tone: s.overdueGet + s.overdueGive > 0 ? 'warn' : s.net >= 0 ? 'good' : 'bad',
         split: [
           { label: 'Get', v: s.get, color: '#30D158' },
@@ -454,7 +456,7 @@ export function widgetExtras(d: AppData, hidden = false): WidgetExtras {
     budgets,
     recent,
     week,
-    friends: { get: money(fr.get), give: money(fr.give), people: fr.rows.filter((r) => r.balance !== 0).length },
+    friends: { get: fr.mixed ? curText(fr.byCur.map((t) => ({ cur: t.cur, v: t.get })), 0) || money(0) : money(fr.get), give: fr.mixed ? curText(fr.byCur.map((t) => ({ cur: t.cur, v: t.give })), 0) || money(0) : money(fr.give), people: fr.rows.filter((r) => r.balance !== 0).length },
     goal: g ? { emoji: g.x.emoji, name: g.x.name, saved: money(g.saved), target: money(g.x.target), pct: Math.min(1, g.saved / g.x.target) } : null,
     accounts,
     streak,

@@ -367,6 +367,8 @@ export interface WaterSettings {
   /** quick-add sizes in ml */
   sizes: number[]
   show: boolean
+  /** were reminders on when the tracker was switched off? (restored when it is switched on again) */
+  remindersWere?: boolean
   /** for the suggested goal */
   weight?: number
   activity?: 'low' | 'normal' | 'high'

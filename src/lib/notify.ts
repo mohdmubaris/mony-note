@@ -12,17 +12,83 @@ import { summarize } from './ledger'
 
 export type NotifKind = 'daily' | 'bills' | 'friends' | 'planned' | 'budgets' | 'goals' | 'summary' | 'water' | 'capture' | 'news'
 
-export const NOTIF_KINDS: { kind: NotifKind; emoji: string; title: string; sub: string; ts: boolean }[] = [
-  { kind: 'bills', emoji: '🧾', title: 'Subscriptions & card payments', sub: 'Before renewals, free trials ending and card due dates', ts: true },
-  { kind: 'friends', emoji: '🤝', title: 'Friends: money due', sub: 'On the day someone should pay you back, or you owe', ts: true },
-  { kind: 'planned', emoji: '🗓️', title: 'Bills & planned payments', sub: 'Rent, bills, EMIs, salary — on the days you choose', ts: true },
-  { kind: 'budgets', emoji: '🎯', title: 'Budget alerts', sub: 'When a budget reaches 80% and when it is over', ts: true },
-  { kind: 'capture', emoji: '📩', title: 'Payments to confirm', sub: 'Bank SMS / app payments: “what was it for?”', ts: true },
-  { kind: 'daily', emoji: '✍️', title: 'Daily spending check', sub: '“Have you entered today\'s spendings?” — every day, at your time', ts: false },
-  { kind: 'water', emoji: '💧', title: 'Water reminders', sub: 'From your water tracker settings', ts: false },
-  { kind: 'goals', emoji: '🏁', title: 'Saving goals', sub: 'Milestones and deadlines', ts: false },
-  { kind: 'summary', emoji: '📊', title: 'Weekly summary', sub: 'Sunday evening: your week in money', ts: false },
-  { kind: 'news', emoji: '📣', title: 'News & tips', sub: 'Updates from Mony Note', ts: false },
+export const NOTIF_KINDS: {
+  kind: NotifKind
+  emoji: string
+  title: string
+  sub: string
+  ts: boolean
+}[] = [
+  {
+    kind: 'bills',
+    emoji: '🧾',
+    title: 'Subscriptions & card payments',
+    sub: 'Before renewals, free trials ending and card due dates',
+    ts: true,
+  },
+  {
+    kind: 'friends',
+    emoji: '🤝',
+    title: 'Friends: money due',
+    sub: 'On the day someone should pay you back, or you owe',
+    ts: true,
+  },
+  {
+    kind: 'planned',
+    emoji: '🗓️',
+    title: 'Bills & planned payments',
+    sub: 'Rent, bills, EMIs, salary — on the days you choose',
+    ts: true,
+  },
+  {
+    kind: 'budgets',
+    emoji: '🎯',
+    title: 'Budget alerts',
+    sub: 'When a budget reaches 80% and when it is over',
+    ts: true,
+  },
+  {
+    kind: 'capture',
+    emoji: '📩',
+    title: 'Payments to confirm',
+    sub: 'Bank SMS / app payments: “what was it for?”',
+    ts: true,
+  },
+  {
+    kind: 'daily',
+    emoji: '✍️',
+    title: 'Daily spending check',
+    sub: "“Have you entered today's spendings?” — every day, at your time",
+    ts: false,
+  },
+  {
+    kind: 'water',
+    emoji: '💧',
+    title: 'Water reminders',
+    sub: 'From your water tracker settings',
+    ts: false,
+  },
+  {
+    kind: 'goals',
+    emoji: '🏁',
+    title: 'Saving goals',
+    sub: 'Milestones and deadlines',
+    ts: false,
+  },
+  {
+    kind: 'summary',
+    emoji: '📊',
+    title: 'Weekly summary',
+    sub: 'Sunday evening: your week in money',
+    ts: false,
+  },
+  {
+    kind: 'news',
+    emoji: '📣',
+    title: 'News & tips',
+    sub: 'Updates from Mony Note',
+    ts: false,
+  },
 ]
 
 // ───────── sounds ─────────
@@ -67,7 +133,12 @@ export interface NotifPrefs {
   dailyAt: string
   summaryDay: number // 0 = Sunday
 }
-export const DEFAULT_PREFS: NotifPrefs = { kinds: {}, quiet: { on: false, start: '22:00', end: '07:00' }, dailyAt: '20:00', summaryDay: 0 }
+export const DEFAULT_PREFS: NotifPrefs = {
+  kinds: {},
+  quiet: { on: false, start: '22:00', end: '07:00' },
+  dailyAt: '20:00',
+  summaryDay: 0,
+}
 
 export function notifPrefs(s: Record<string, unknown>): NotifPrefs {
   const p = (s.notifPrefs as Partial<NotifPrefs> | undefined) ?? {}
@@ -75,14 +146,24 @@ export function notifPrefs(s: Record<string, unknown>): NotifPrefs {
   const kinds: NotifPrefs['kinds'] = { ...(p.kinds ?? {}) }
   if (s.dailyReminder != null && !kinds.daily) kinds.daily = { on: !!s.dailyReminder, ts: false }
   if (s.notifyRenewals === false && !kinds.bills) kinds.bills = { on: false, ts: true }
-  return { ...DEFAULT_PREFS, ...p, kinds, quiet: { ...DEFAULT_PREFS.quiet, ...(p.quiet ?? {}) }, dailyAt: p.dailyAt ?? (s.reminderTime as string) ?? DEFAULT_PREFS.dailyAt }
+  return {
+    ...DEFAULT_PREFS,
+    ...p,
+    kinds,
+    quiet: { ...DEFAULT_PREFS.quiet, ...(p.quiet ?? {}) },
+    dailyAt: p.dailyAt ?? (s.reminderTime as string) ?? DEFAULT_PREFS.dailyAt,
+  }
 }
 /** one-time update: the daily "Have you entered your spendings?" reminder on at 8 pm for everyone (changeable after) */
 export async function migrateNotifDefaults(s: Record<string, unknown>) {
   if (s.notifV2) return
   const p = notifPrefs(s)
   const daily = { ...kindPref(p, 'daily'), on: true }
-  await setSetting('notifPrefs', { ...p, kinds: { ...p.kinds, daily }, dailyAt: !p.dailyAt || p.dailyAt === '21:00' ? '20:00' : p.dailyAt })
+  await setSetting('notifPrefs', {
+    ...p,
+    kinds: { ...p.kinds, daily },
+    dailyAt: !p.dailyAt || p.dailyAt === '21:00' ? '20:00' : p.dailyAt,
+  })
   await setSetting('dailyReminder', true)
   await setSetting('notifV2', true)
 }
@@ -90,8 +171,15 @@ export async function migrateNotifDefaults(s: Record<string, unknown>) {
 /** the older Settings screen switch and the Notifications screen control the same reminder */
 export async function setDailyReminder(s: Record<string, unknown>, patch: { on?: boolean; at?: string }) {
   const p = notifPrefs(s)
-  const daily = { ...kindPref(p, 'daily'), ...(patch.on != null ? { on: patch.on } : {}) }
-  await setSetting('notifPrefs', { ...p, kinds: { ...p.kinds, daily }, ...(patch.at ? { dailyAt: patch.at } : {}) })
+  const daily = {
+    ...kindPref(p, 'daily'),
+    ...(patch.on != null ? { on: patch.on } : {}),
+  }
+  await setSetting('notifPrefs', {
+    ...p,
+    kinds: { ...p.kinds, daily },
+    ...(patch.at ? { dailyAt: patch.at } : {}),
+  })
   if (patch.on != null) await setSetting('dailyReminder', patch.on)
   if (patch.at) await setSetting('reminderTime', patch.at)
 }
@@ -99,7 +187,12 @@ export async function setDailyReminder(s: Record<string, unknown>, patch: { on?:
 export function kindPref(p: NotifPrefs, k: NotifKind) {
   const meta = NOTIF_KINDS.find((x) => x.kind === k)!
   // everything starts on (the daily check too — it can be switched off or moved in More → Notifications)
-  return { on: p.kinds[k]?.on ?? true, ts: p.kinds[k]?.ts ?? meta.ts, sound: p.kinds[k]?.sound ?? DEFAULT_TONE[k], soundTitle: p.kinds[k]?.soundTitle }
+  return {
+    on: p.kinds[k]?.on ?? true,
+    ts: p.kinds[k]?.ts ?? meta.ts,
+    sound: p.kinds[k]?.sound ?? DEFAULT_TONE[k],
+    soundTitle: p.kinds[k]?.soundTitle,
+  }
 }
 
 /** how a notification of this kind should sound on this phone: iOS file name, or an Android channel id */
@@ -121,10 +214,18 @@ export async function soundFor(kind: NotifKind, p?: NotifPrefs) {
     // Android fixes a channel's sound when it is created → one channel per (importance, sound)
     const id = `mn_${k.ts ? 'p' : 'g'}_${hash(src)}`
     const { createSoundChannel } = await import('./nativeCapture')
-    await createSoundChannel({ id, name: `${k.ts ? 'Important' : 'Reminders'} · ${toneName(sound, k.soundTitle)}`, sound: src, high: k.ts })
+    await createSoundChannel({
+      id,
+      name: `${k.ts ? 'Important' : 'Reminders'} · ${toneName(sound, k.soundTitle)}`,
+      sound: src,
+      high: k.ts,
+    })
     return { sound: undefined as string | undefined, channelId: id }
   }
-  return { sound: undefined as string | undefined, channelId: undefined as string | undefined }
+  return {
+    sound: undefined as string | undefined,
+    channelId: undefined as string | undefined,
+  }
 }
 
 /** plays a tone inside the app (settings preview, and on the website when a reminder fires) */
@@ -173,8 +274,21 @@ async function ln() {
   const { LocalNotifications } = await import('@capacitor/local-notifications')
   if (!channelsReady && platform() === 'android') {
     channelsReady = true
-    await LocalNotifications.createChannel({ id: 'priority', name: 'Important (priority)', description: 'Bills, money due, budgets — pops up on screen', importance: 5, visibility: 0, vibration: true }).catch(() => {})
-    await LocalNotifications.createChannel({ id: 'general', name: 'Reminders', description: 'Daily log, water, weekly summary', importance: 3, visibility: 0 }).catch(() => {})
+    await LocalNotifications.createChannel({
+      id: 'priority',
+      name: 'Important (priority)',
+      description: 'Bills, money due, budgets — pops up on screen',
+      importance: 5,
+      visibility: 0,
+      vibration: true,
+    }).catch(() => {})
+    await LocalNotifications.createChannel({
+      id: 'general',
+      name: 'Reminders',
+      description: 'Daily log, water, weekly summary',
+      importance: 3,
+      visibility: 0,
+    }).catch(() => {})
   }
   return LocalNotifications
 }
@@ -191,14 +305,30 @@ export async function send(kind: NotifKind, title: string, body: string, opts: {
       const LN = await ln()
       const snd = await soundFor(kind, p)
       await LN.schedule({
-        notifications: [{ id: Math.floor(Date.now() % 2147483) + 9_000_000, title, body, interruptionLevel: level(k.ts), channelId: snd.channelId ?? (k.ts ? 'priority' : 'general'), sound: snd.sound, extra: { kind } }],
+        notifications: [
+          {
+            id: Math.floor(Date.now() % 2147483) + 9_000_000,
+            title,
+            body,
+            interruptionLevel: level(k.ts),
+            channelId: snd.channelId ?? (k.ts ? 'priority' : 'general'),
+            sound: snd.sound,
+            extra: { kind },
+          },
+        ],
       })
       return true
     }
     playTone(k.sound)
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false
     const reg = await navigator.serviceWorker?.getRegistration()
-    if (reg) await reg.showNotification(title, { body, icon: '/icon-192.png', badge: '/icon-192.png', tag: kind })
+    if (reg)
+      await reg.showNotification(title, {
+        body,
+        icon: '/icon-192.png',
+        badge: '/icon-192.png',
+        tag: kind,
+      })
     else new Notification(title, { body, icon: '/icon-192.png', tag: kind })
     return true
   } catch {
@@ -227,95 +357,200 @@ export function plan(d: AppData, p: NotifPrefs, now = new Date()): Planned[] {
   const fmt = (v: number) => `${cur} ${Math.round(v).toLocaleString()}`.trim()
   let n = 0
   const add = (x: Omit<Planned, 'id'>) => {
-    if (n >= 60) return
+    // iPhone keeps at most 64 waiting notifications: 50 here, the rest for water reminders
+    if (n >= 50) return
     if (!kindPref(p, x.kind).on) return
+    if (!x.repeat && !Number.isFinite(x.at.getTime())) return
     const at = kindPref(p, x.kind).ts ? x.at : afterQuiet(p, x.at)
-    if (!x.repeat && (at <= now || at > soon)) return
+    if (!x.repeat && (!Number.isFinite(at.getTime()) || at <= now || at > soon)) return
     out.push({ ...x, at, id: BASE + n++ })
   }
   // daily log reminder (repeats every day)
   const [dh, dm] = p.dailyAt.split(':').map(Number)
-  add({ kind: 'daily', at: now, repeat: { hour: Number.isFinite(dh) ? dh : 20, minute: dm || 0 }, title: '✍️ Have you entered your spendings?', body: "Add today's expenses now — it takes 5 seconds." })
+  add({
+    kind: 'daily',
+    at: now,
+    repeat: { hour: Number.isFinite(dh) ? dh : 20, minute: dm || 0 },
+    title: '✍️ Have you entered your spendings?',
+    body: "Add today's expenses now — it takes 5 seconds.",
+  })
   // weekly summary (repeats every week)
-  add({ kind: 'summary', at: now, repeat: { hour: 19, minute: 0, weekday: p.summaryDay + 1 }, title: 'Your week in money 📊', body: 'See where your money went this week.' })
+  add({
+    kind: 'summary',
+    at: now,
+    repeat: { hour: 19, minute: 0, weekday: p.summaryDay + 1 },
+    title: 'Your week in money 📊',
+    body: 'See where your money went this week.',
+  })
+  const safely = (fn: () => void) => {
+    try {
+      fn()
+    } catch {
+      /* skip this section, keep the rest */
+    }
+  }
   // friends: due dates
-  for (const person of d.people) {
-    if (person.archived) continue
-    const s = summarize(person, d.debts)
-    if (!s.balance) continue
-    for (const o of s.open) {
-      if (!o.debt.dueDate) continue
-      const cc = person.currency || cur
-      const amt = `${cc} ${Math.round(o.left).toLocaleString()}`
+  safely(() => {
+    for (const person of d.people) {
+      if (person.archived) continue
+      const s = summarize(person, d.debts)
+      if (!s.balance) continue
+      for (const o of s.open) {
+        if (!o.debt.dueDate) continue
+        const cc = person.currency || cur
+        const amt = `${cc} ${Math.round(o.left).toLocaleString()}`
+        add({
+          kind: 'friends',
+          at: at9(o.debt.dueDate),
+          title: s.balance > 0 ? `${person.name} should pay you back today` : `Pay back ${person.name} today`,
+          body: s.balance > 0 ? `${amt} is due today. Send a friendly reminder from Mony Note.` : `${amt} is due today.`,
+        })
+      }
+    }
+  })
+  // planned payments
+  safely(() => {
+    for (const x of d.planned) {
+      if (!x.active) continue
+      const kind: NotifKind = x.kind === 'subscription' || x.kind === 'card' || x.trial ? 'bills' : 'planned'
+      const card = x.kind === 'card' && x.cardId != null ? d.accounts.find((a) => a.id === x.cardId) : undefined
+      for (const r of reminderTexts(x, fmt, d.catMap, card ? cardOwed(card, d.txs) : undefined)) {
+        const at = at9(x.next)
+        at.setDate(at.getDate() - r.before)
+        add({ kind, at, title: r.title, body: r.body })
+      }
+    }
+  })
+  // subscriptions spotted in spending (not tracked yet): the evening before they renew
+  safely(() => {
+    const tracked = (name: string, amount: number) => d.planned.some((p) => (p.note ?? '').toLowerCase() === name.toLowerCase() && Math.abs(p.amount - amount) < Math.max(1, amount * 0.1))
+    for (const s of detectSubscriptions(d.txs)) {
+      if (tracked(s.name, s.amount)) continue
+      const day = new Date(`${s.next}T18:00`)
+      day.setDate(day.getDate() - 1)
       add({
-        kind: 'friends',
-        at: at9(o.debt.dueDate),
-        title: s.balance > 0 ? `${person.name} should pay you back today` : `Pay back ${person.name} today`,
-        body: s.balance > 0 ? `${amt} is due today. Send a friendly reminder from Mony Note.` : `${amt} is due today.`,
+        kind: 'bills',
+        at: day,
+        title: `${s.name} renews tomorrow`,
+        body: `About ${fmt(s.amount)} will be charged.`,
       })
     }
-  }
-  // planned payments
-  for (const x of d.planned) {
-    if (!x.active) continue
-    const kind: NotifKind = x.kind === 'subscription' || x.kind === 'card' || x.trial ? 'bills' : 'planned'
-    const card = x.kind === 'card' && x.cardId != null ? d.accounts.find((a) => a.id === x.cardId) : undefined
-    for (const r of reminderTexts(x, fmt, d.catMap, card ? cardOwed(card, d.txs) : undefined)) {
-      const at = at9(x.next)
-      at.setDate(at.getDate() - r.before)
-      add({ kind, at, title: r.title, body: r.body })
-    }
-  }
-  // subscriptions spotted in spending (not tracked yet): the evening before they renew
-  const tracked = (name: string, amount: number) => d.planned.some((p) => (p.note ?? '').toLowerCase() === name.toLowerCase() && Math.abs(p.amount - amount) < Math.max(1, amount * 0.1))
-  for (const s of detectSubscriptions(d.txs)) {
-    if (tracked(s.name, s.amount)) continue
-    const day = new Date(`${s.next}T18:00`)
-    day.setDate(day.getDate() - 1)
-    add({ kind: 'bills', at: day, title: `${s.name} renews tomorrow`, body: `About ${fmt(s.amount)} will be charged.` })
-  }
+  })
   // saving goals: a week before the deadline
-  for (const g of d.goals) {
-    if (g.done || !g.deadline) continue
-    const day = at9(g.deadline)
-    day.setDate(day.getDate() - 7)
-    add({ kind: 'goals', at: day, title: `${g.emoji} ${g.name}: one week left`, body: 'Check how close you are to your goal.' })
-  }
+  safely(() => {
+    for (const g of d.goals) {
+      if (g.done || !g.deadline) continue
+      const day = at9(g.deadline)
+      day.setDate(day.getDate() - 7)
+      add({
+        kind: 'goals',
+        at: day,
+        title: `${g.emoji} ${g.name}: one week left`,
+        body: 'Check how close you are to your goal.',
+      })
+    }
+  })
   return out
 }
 
 let lastKey = ''
 /** (re)schedule everything on the phone — cheap, runs when data or settings change */
-export async function scheduleAll(d: AppData) {
+export async function scheduleAll(d: AppData, force = false) {
   if (!isNative()) return
   const p = notifPrefs(d.settings)
   const list = plan(d, p)
   const key = JSON.stringify(list.map((x) => [x.at.getTime(), x.title, x.repeat, kindPref(p, x.kind).ts, kindPref(p, x.kind).sound]))
-  if (key === lastKey) return
-  lastKey = key
+  if (key === lastKey && !force) return
   const LN = await ln()
-  const pending = await LN.getPending().catch(() => ({ notifications: [] as { id: number }[] }))
+  // no permission yet: try again later (don't remember this list as done)
+  const perm = await LN.checkPermissions().catch(() => ({ display: 'denied' }))
+  if (perm.display !== 'granted') return
+  lastKey = key
+  const pending = await LN.getPending().catch(() => ({
+    notifications: [] as { id: number }[],
+  }))
   const mine = pending.notifications.filter((x) => x.id >= BASE && x.id < BASE + 1000).map((x) => ({ id: x.id }))
   if (mine.length) await LN.cancel({ notifications: mine }).catch(() => {})
   if (!list.length) return
   const sounds = new Map<NotifKind, Awaited<ReturnType<typeof soundFor>>>()
   for (const x of list) if (!sounds.has(x.kind)) sounds.set(x.kind, await soundFor(x.kind, p))
-  await LN.schedule({
-    notifications: list.map((x) => {
-      const ts = kindPref(p, x.kind).ts
-      const snd = sounds.get(x.kind)!
-      return {
-        id: x.id,
-        title: x.title,
-        body: x.body,
-        interruptionLevel: level(ts),
-        channelId: snd.channelId ?? (ts ? 'priority' : 'general'),
-        sound: snd.sound,
-        extra: { kind: x.kind },
-        schedule: x.repeat ? { on: { hour: x.repeat.hour, minute: x.repeat.minute, ...(x.repeat.weekday ? { weekday: x.repeat.weekday } : {}) } } : { at: x.at },
+  const items = list.map((x) => {
+    const ts = kindPref(p, x.kind).ts
+    const snd = sounds.get(x.kind)!
+    return {
+      id: x.id,
+      title: x.title,
+      body: x.body,
+      interruptionLevel: level(ts),
+      channelId: snd.channelId ?? (ts ? 'priority' : 'general'),
+      sound: snd.sound,
+      extra: { kind: x.kind },
+      schedule: x.repeat
+        ? {
+            on: {
+              hour: x.repeat.hour,
+              minute: x.repeat.minute,
+              ...(x.repeat.weekday ? { weekday: x.repeat.weekday } : {}),
+            },
+            allowWhileIdle: true,
+          }
+        : { at: x.at, allowWhileIdle: true },
+    }
+  })
+  let failed = 0
+  for (let i = 0; i < items.length; i += 10) {
+    const chunk = items.slice(i, i + 10)
+    try {
+      await LN.schedule({ notifications: chunk })
+    } catch {
+      // one bad item refuses the whole group: send them one by one
+      for (const one of chunk) await LN.schedule({ notifications: [one] }).catch(() => void failed++)
+    }
+  }
+  if (failed) lastKey = '' // try again on the next change / start
+  try {
+    localStorage.setItem('notif-last', JSON.stringify({ at: Date.now(), planned: items.length, failed }))
+  } catch {
+    /* ignore */
+  }
+}
+
+/** what is waiting on this phone right now (More → Notifications → Upcoming) */
+export async function upcomingReminders(): Promise<{ id: number; title: string; when: string }[]> {
+  if (!isNative()) return []
+  const LN = await ln()
+  const r = await LN.getPending().catch(() => ({
+    notifications: [] as {
+      id: number
+      title?: string
+      schedule?: {
+        at?: string | Date
+        on?: { hour?: number; minute?: number; weekday?: number }
       }
-    }),
-  }).catch(() => {})
+    }[],
+  }))
+  const days = ['', 'Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays']
+  const z = (n?: number) => String(n ?? 0).padStart(2, '0')
+  return r.notifications
+    .map((x) => {
+      const s = x.schedule
+      const at = s?.at ? new Date(s.at) : null
+      const when =
+        at && Number.isFinite(at.getTime())
+          ? at.toLocaleString(undefined, {
+              weekday: 'short',
+              month: 'short',
+              day: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+            })
+          : s?.on
+            ? `${s.on.weekday ? days[s.on.weekday] : 'Every day'} at ${z(s.on.hour)}:${z(s.on.minute)}`
+            : ''
+      return { id: x.id, title: x.title ?? '', when, sort: at?.getTime() ?? 0 }
+    })
+    .sort((a, b) => a.sort - b.sort)
+    .map(({ id, title, when }) => ({ id, title, when }))
 }
 
 /** water reminders follow the same Time Sensitive / priority choice */
@@ -323,7 +558,14 @@ export async function waterLevel() {
   const p = notifPrefs(Object.fromEntries((await db.settings.toArray()).map((s) => [s.key, s.value])))
   const k = kindPref(p, 'water')
   const snd = await soundFor('water', p)
-  return { on: k.on, ts: k.ts, level: level(k.ts), channelId: snd.channelId ?? (k.ts ? 'priority' : 'general'), sound: snd.sound }
+  return {
+    on: k.on,
+    ts: k.ts,
+    level: level(k.ts),
+    channelId: snd.channelId ?? (k.ts ? 'priority' : 'general'),
+    sound: snd.sound,
+  }
 }
 
-export const testNotify = (ts: boolean) => send(ts ? 'bills' : 'daily', ts ? '⏰ Time Sensitive test' : '🔔 Mony Note test', ts ? 'Important alerts look like this — even in Focus.' : 'Regular reminders look like this.', { force: true })
+export const testNotify = (ts: boolean) =>
+  send(ts ? 'bills' : 'daily', ts ? '⏰ Time Sensitive test' : '🔔 Mony Note test', ts ? 'Important alerts look like this — even in Focus.' : 'Regular reminders look like this.', { force: true })

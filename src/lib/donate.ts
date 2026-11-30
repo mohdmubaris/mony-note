@@ -98,6 +98,8 @@ export const PRO_PERKS: { e: string; t: string; s: string }[] = [
 ]
 
 export async function shouldAskForDonation(): Promise<boolean> {
+  // replaced by the Mony Note Pro subscription (More → Mony Note Pro): no more donation pop-ups
+  if (Date.now() > 0) return false
   if (await getSetting('pro', null)) return false
   const c = donationConfig()
   if (!c.enabled || !safeUrl(c.url)) return false

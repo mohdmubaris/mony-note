@@ -4,7 +4,7 @@
  */
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
 import { readFileSync } from 'node:fs'
-import { serverTimestamp } from 'firebase/firestore'
+import { serverTimestamp, Timestamp } from 'firebase/firestore'
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest'
 
 let env: RulesTestEnvironment
@@ -89,8 +89,8 @@ describe('shared spaces', () => {
   it('a member writes their own encrypted items', () => assertSucceeds(as('bob').doc('spaces/s1/items/i2').set({ owner: 'bob', v: 1, iv: 'a', ct: 'b', updatedAt: 2 })))
   it('items must be ciphertext-only (no extra plaintext fields)', () => assertFails(as('bob').doc('spaces/s1/items/i3').set({ owner: 'bob', v: 1, iv: 'a', ct: 'b', updatedAt: 2, amount: 50 })))
   it('invites cannot be read by apps (server checks them)', async () => {
-    await assertSucceeds(as('alice').doc('spaces/s1/invites/tok').set({ by: 'alice', maxUses: 1, uses: 0, expiresAt: new Date(Date.now() + 86400000) }))
-    await assertFails(as('alice').doc('spaces/s1/invites/tok').get())
+    await assertSucceeds(as('alice').doc('spaces/s1/invites/0123456789abcdef01234567').set({ by: 'alice', maxUses: 1, uses: 0, expiresAt: new Date(Date.now() + 86400000) }))
+    await assertFails(as('alice').doc('spaces/s1/invites/0123456789abcdef01234567').get())
   })
 })
 
@@ -116,15 +116,33 @@ describe('security audit: verified e-mail, rate limits, anonymous writes', () =>
   const minute = () => Math.floor(Date.now() / 60000)
   const report = { message: 'x', uid: 'alice', platform: 'web', version: '1', at: serverTimestamp() }
   it('crash reports: one per minute per user (id = uid_minute)', async () => {
-    await assertSucceeds(as('alice').doc(\`errors/alice_\${minute()}\`).set(report))
-    await assertFails(as('alice').doc(\`errors/alice_\${minute()}\`).set(report)) // same minute again
+    await assertSucceeds(as('alice').doc(`errors/alice_${minute()}`).set(report))
+    await assertFails(as('alice').doc(`errors/alice_${minute()}`).set(report)) // same minute again
   })
   it('crash reports with a random id are refused', () => assertFails(as('alice').doc('errors/random').set(report)))
-  it("crash reports can't use someone else's id", () => assertFails(as('alice').doc(\`errors/bob_\${minute()}\`).set({ ...report, uid: 'alice' })))
+  it("crash reports can't use someone else's id", () => assertFails(as('alice').doc(`errors/bob_${minute()}`).set({ ...report, uid: 'alice' })))
   it('feedback ids far from now are refused', () =>
-    assertFails(as('alice').doc(\`feedback/alice_\${minute() - 100}\`).set({ uid: 'alice', kind: 'idea', message: 'hi', status: 'open', rating: null, platform: 'web', version: '1', at: serverTimestamp() })))
+    assertFails(as('alice').doc(`feedback/alice_${minute() - 100}`).set({ uid: 'alice', kind: 'idea', message: 'hi', status: 'open', rating: null, platform: 'web', version: '1', at: serverTimestamp() })))
   it('feedback ratings must be 1–5', () =>
-    assertFails(as('alice').doc(\`feedback/alice_\${minute()}\`).set({ uid: 'alice', kind: 'idea', message: 'hi', status: 'open', rating: 99, platform: 'web', version: '1', at: serverTimestamp() })))
+    assertFails(as('alice').doc(`feedback/alice_${minute()}`).set({ uid: 'alice', kind: 'idea', message: 'hi', status: 'open', rating: 99, platform: 'web', version: '1', at: serverTimestamp() })))
   it('signed-out visitors cannot write donation clicks (quota abuse)', () =>
     assertFails(as(null).collection('donationClicks').add({ at: serverTimestamp(), platform: 'web', source: 'menu' })))
+})
+
+describe('free trial & Pro', () => {
+  const past = () => Timestamp.fromMillis(Date.now() - 86400000)
+  it('the app can write the trial start once', () => assertSucceeds(as('bob').doc('users/bob').set({ trialStart: past() }, { merge: true })))
+  it('…but never move it later (no trial reset)', async () => {
+    await assertSucceeds(as('bob').doc('users/bob').set({ trialStart: past() }, { merge: true }))
+    await assertFails(as('bob').doc('users/bob').set({ trialStart: Timestamp.fromMillis(Date.now() - 1000) }, { merge: true }))
+  })
+  it('a trial start in the future is refused', () => assertFails(as('alice').doc('users/alice').set({ trialStart: Timestamp.fromMillis(Date.now() + 864e7) }, { merge: true })))
+  it('users read their own Pro status', () => assertSucceeds(as('alice').doc('entitlements/alice').get()))
+  it("…but not someone else's", () => assertFails(as('bob').doc('entitlements/alice').get()))
+  it('nobody can give themselves Pro', () => assertFails(as('alice').doc('entitlements/alice').set({ lifetime: true })))
+  it('the owner (with 2-step) can grant Pro', () => assertSucceeds(owner().doc('entitlements/alice').set({ lifetime: true })))
+  it('staff without users.edit cannot', () => assertFails(staff(['content']).doc('entitlements/alice').set({ lifetime: true })))
+  it('plan settings are owner-only', () => assertFails(staff(['content']).doc('config/app').set({ plan: { price: '$0' } }, { merge: true })))
+  it('the payment link must be https', () => assertFails(owner().doc('config/app').set({ plan: { checkoutUrl: 'http://pay.evil.com' } }, { merge: true })))
+  it('the owner can save plan settings', () => assertSucceeds(owner().doc('config/app').set({ plan: { checkoutUrl: 'https://buy.stripe.com/x', price: '$1' } }, { merge: true })))
 })

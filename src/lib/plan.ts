@@ -1,0 +1,228 @@
+/**
+ * Free trial and Mony Note Pro.
+ *
+ * Everything is free during the trial. The trial ends when EITHER limit is reached:
+ *   - `trialDays` days after the first use (90 by default), or
+ *   - `freeEntries` recorded entries (500 by default).
+ * After that the app is locked until the account has Pro (a monthly subscription).
+ *
+ * Who has Pro is decided on the server: /entitlements/{uid} can only be written by the payment
+ * webhook or by an admin, never by the apps. The apps keep the last answer for offline use.
+ *
+ * The lock is only enforced while Pro is switched on in the admin panel AND a payment link is set,
+ * so nobody is ever locked out without a way to subscribe.
+ */
+import { db, getSetting, setSetting } from '../db'
+import type { Transaction } from '../types'
+import { authConfigured, fb, firebaseApp } from './auth'
+import { safeUrl } from './donate'
+
+export const DAY = 86400000
+
+export interface PlanConfig {
+  /** master switch (Admin → Pro plan) */
+  enabled: boolean
+  /** https link to the payment page (e.g. a Stripe Payment Link) */
+  checkoutUrl: string
+  /** https link where subscribers manage or cancel (optional) */
+  manageUrl: string
+  /** shown in the app, e.g. "$1" */
+  price: string
+  trialDays: number
+  freeEntries: number
+}
+export const DEFAULT_PLAN: PlanConfig = { enabled: true, checkoutUrl: '', manageUrl: '', price: '$1', trialDays: 90, freeEntries: 500 }
+
+/** the server's answer for this account, remembered on the device */
+export interface Entitlement {
+  /** Pro is paid until this moment (ms) */
+  proUntil?: number
+  lifetime?: boolean
+  /** first use of this account, from the server (cannot be reset by reinstalling) */
+  trialStart?: number
+  checkedAt?: number
+  uid?: string
+}
+
+/** People who unlocked "Pro for life" with a donation before subscriptions existed keep it. */
+export const LEGACY_PRO_BEFORE = Date.UTC(2026, 11, 15)
+export interface LegacyPro {
+  since: number
+  via?: string
+}
+
+export interface PlanInput {
+  now: number
+  cfg: PlanConfig
+  /** first use on this device (ms) */
+  trialStart: number
+  /** createdAt of every entry (ms; missing = old entry) */
+  entryTimes: (number | undefined)[]
+  ent?: Entitlement | null
+  legacy?: LegacyPro | null
+}
+export interface PlanState {
+  status: 'pro' | 'trial' | 'locked'
+  /** why the trial ended */
+  reason?: 'time' | 'entries'
+  lifetime: boolean
+  proUntil?: number
+  trialStart: number
+  trialEnds: number
+  daysLeft: number
+  entries: number
+  entriesLeft: number
+  /** false while Pro cannot be bought yet (switched off, or no payment link) */
+  enforced: boolean
+}
+
+/** a few days of patience when a renewal is late or the phone was offline */
+export const GRACE = 3 * DAY
+
+export function cleanPlan(c?: Partial<PlanConfig> | null): PlanConfig {
+  const x = { ...DEFAULT_PLAN, ...(c ?? {}) }
+  const int = (v: unknown, def: number, min: number, max: number) => (Number.isFinite(Number(v)) ? Math.min(max, Math.max(min, Math.round(Number(v)))) : def)
+  return {
+    enabled: x.enabled !== false,
+    checkoutUrl: safeUrl(x.checkoutUrl) ?? '',
+    manageUrl: safeUrl(x.manageUrl) ?? '',
+    price: String(x.price || DEFAULT_PLAN.price).slice(0, 12),
+    trialDays: int(x.trialDays, DEFAULT_PLAN.trialDays, 1, 3650),
+    freeEntries: int(x.freeEntries, DEFAULT_PLAN.freeEntries, 1, 1_000_000),
+  }
+}
+
+export function planState(i: PlanInput): PlanState {
+  const cfg = i.cfg
+  // the earliest known start wins: reinstalling or a second device never restarts the trial
+  const start = Math.min(i.trialStart, i.ent?.trialStart && i.ent.trialStart > 0 ? i.ent.trialStart : Infinity)
+  const trialEnds = start + cfg.trialDays * DAY
+  // entries recorded before the trial started (people who used the app before Pro existed) do not count
+  const entries = i.entryTimes.filter((t) => t == null || t >= start - DAY).length
+  const daysLeft = Math.max(0, Math.ceil((trialEnds - i.now) / DAY))
+  const entriesLeft = Math.max(0, cfg.freeEntries - entries)
+  const enforced = cfg.enabled && !!cfg.checkoutUrl
+  const base = { trialStart: start, trialEnds, daysLeft, entries, entriesLeft, enforced }
+
+  const legacy = !!i.legacy && i.legacy.since > 0 && i.legacy.since < LEGACY_PRO_BEFORE
+  if (i.ent?.lifetime || legacy) return { ...base, status: 'pro', lifetime: true }
+  if (i.ent?.proUntil && i.ent.proUntil + GRACE > i.now) return { ...base, status: 'pro', lifetime: false, proUntil: i.ent.proUntil }
+
+  const reason = i.now >= trialEnds ? 'time' : entries >= cfg.freeEntries ? 'entries' : undefined
+  if (reason && enforced) return { ...base, status: 'locked', reason, lifetime: false }
+  return { ...base, status: 'trial', reason, lifetime: false }
+}
+
+/** "62 days or 380 entries left" */
+export function trialText(p: PlanState) {
+  const d = `${p.daysLeft} day${p.daysLeft === 1 ? '' : 's'}`
+  const e = `${p.entriesLeft} entr${p.entriesLeft === 1 ? 'y' : 'ies'}`
+  return `${d} or ${e} left`
+}
+
+// ───────────────────────── config (from the admin panel, remembered for offline use) ─────────────────────────
+export function planConfig(): PlanConfig {
+  try {
+    return cleanPlan(JSON.parse(localStorage.getItem('plan-cfg') ?? '{}'))
+  } catch {
+    return DEFAULT_PLAN
+  }
+}
+export function cachePlanConfig(c?: Partial<PlanConfig> | null) {
+  if (c) localStorage.setItem('plan-cfg', JSON.stringify(c))
+  window.dispatchEvent(new Event('mony-plan'))
+}
+
+// ───────────────────────── this device ─────────────────────────
+/** The trial starts the first time this version runs (so people who already used the app get the full trial too). */
+export async function ensureTrialStart(): Promise<number> {
+  let t = await getSetting<number | null>('trialStart', null)
+  if (!t || t > Date.now()) {
+    t = Date.now()
+    await setSetting('trialStart', t)
+  }
+  return t
+}
+
+/** Plan state straight from the database (used by the small desktop windows and before saving quick entries). */
+export async function currentPlan(now = Date.now()): Promise<PlanState> {
+  const [trialStart, ent, legacy, times] = await Promise.all([
+    ensureTrialStart(),
+    getSetting<Entitlement | null>('entitlement', null),
+    getSetting<LegacyPro | null>('pro', null),
+    db.transactions.toArray().then((l) => l.map((t) => t.createdAt as number | undefined)),
+  ])
+  return planState({ now, cfg: planConfig(), trialStart, entryTimes: times, ent, legacy })
+}
+
+/** Plan state from data that is already loaded (the main window re-renders live). */
+export function planFromData(settings: Record<string, unknown>, txs: Pick<Transaction, 'createdAt'>[], cfg: PlanConfig, now = Date.now()): PlanState {
+  return planState({
+    now,
+    cfg,
+    trialStart: (settings.trialStart as number) || now,
+    entryTimes: txs.map((t) => t.createdAt as number | undefined),
+    ent: settings.entitlement as Entitlement | null,
+    legacy: settings.pro as LegacyPro | null,
+  })
+}
+
+// ───────────────────────── the server's answer ─────────────────────────
+const ms = (v: unknown): number | undefined => {
+  if (v == null) return undefined
+  if (typeof v === 'number') return v
+  const t = v as { toMillis?: () => number }
+  return typeof t.toMillis === 'function' ? t.toMillis() : undefined
+}
+
+/**
+ * Asks the server whether this account has Pro and when its trial started, and remembers the answer.
+ * Returns null for guests or when offline (the remembered answer stays).
+ */
+export async function refreshEntitlement(): Promise<Entitlement | null> {
+  if (!authConfigured) return null
+  try {
+    const { auth } = await fb()
+    await auth.authStateReady()
+    const uid = auth.currentUser?.uid
+    if (!uid) {
+      // signed out: Pro belongs to the account, not to the device
+      if (await getSetting('entitlement', null)) await setSetting('entitlement', null)
+      return null
+    }
+    const [app, m] = await Promise.all([firebaseApp(), import('firebase/firestore')])
+    const store = m.getFirestore(app)
+    const [e, u] = await Promise.all([m.getDoc(m.doc(store, 'entitlements', uid)), m.getDoc(m.doc(store, 'users', uid))])
+    const local = await ensureTrialStart()
+    let trialStart = ms(u.data()?.trialStart)
+    if (!trialStart) {
+      // first time for this account: the server keeps the start (it can be written once and never changed)
+      trialStart = local
+      await m.setDoc(m.doc(store, 'users', uid), { trialStart: m.Timestamp.fromMillis(Math.min(local, Date.now())) }, { merge: true }).catch(() => {})
+    }
+    const ent: Entitlement = { uid, proUntil: ms(e.data()?.proUntil), lifetime: e.data()?.lifetime === true, trialStart, checkedAt: Date.now() }
+    await setSetting('entitlement', ent)
+    return ent
+  } catch {
+    return null
+  }
+}
+
+/** The payment page for the signed-in account. The account id travels with it so the payment unlocks the right account. */
+export async function checkoutLink(): Promise<string | null> {
+  const url = safeUrl(planConfig().checkoutUrl)
+  if (!url || !authConfigured) return null
+  const { auth } = await fb()
+  await auth.authStateReady()
+  const uid = auth.currentUser?.uid
+  if (!uid) return null
+  const u = new URL(url)
+  u.searchParams.set('client_reference_id', uid)
+  return u.toString()
+}
+
+export function openExternal(url: string) {
+  const el = (window as unknown as { electron?: { openExternal: (u: string) => void } }).electron
+  if (el) el.openExternal(url)
+  else window.open(url, '_blank', 'noopener,noreferrer')
+}

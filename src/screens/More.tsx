@@ -1,17 +1,22 @@
 import { siteUrl } from '../lib/ledger'
 import { openWater } from '../components/Water'
 import { motion } from 'framer-motion'
-import { Reveal, Row, Screen } from '../components/ui'
+import { Reveal, Row, Screen, Toggle } from '../components/ui'
 import { setSetting } from '../db'
 import { useUI, type AppData } from '../store'
-import { waterSettings } from '../lib/water'
+import { saveWater, waterSettings } from '../lib/water'
 import { upcoming as upcomingBills } from '../lib/bills'
+import { planConfig, planFromData } from '../lib/plan'
+import { planLine } from './Pro'
 import { Avatar, type Profile, type Session } from './Profile'
 
 export function More({ d }: { d: AppData }) {
   const { push, toast } = useUI()
   const profile = (d.settings.profile as Profile) ?? {}
   const session = d.settings.session as Session | undefined
+  const water = waterSettings(d.settings)
+  const planCfg = planConfig()
+  const plan = planFromData(d.settings, d.txs, planCfg)
   const share = async () => {
     const data = { title: 'Mony Note', text: 'Track every coin — Mony Note', url: siteUrl() }
     if (navigator.share) await navigator.share(data).catch(() => {})
@@ -28,7 +33,7 @@ export function More({ d }: { d: AppData }) {
           <div className="grow" style={{ minWidth: 0 }}>
             <div style={{ fontSize: 19, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{profile.name || 'Set up your profile'}</span>
-              {!!d.settings.pro && <span className="pro-badge">👑 PRO</span>}
+              {plan.status === 'pro' && <span className="pro-badge">👑 PRO</span>}
             </div>
             <div className="muted" style={{ fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {session?.mode === 'account' ? profile.email ?? 'Signed in' : 'Guest · tap to sign in or edit'}
@@ -69,18 +74,16 @@ export function More({ d }: { d: AppData }) {
       <Reveal>
         <motion.button
           whileTap={{ scale: 0.98 }}
-          onClick={() => push('donate')}
+          onClick={() => push('pro')}
           className="card hstack mt"
-          style={{ width: '100%', textAlign: 'left', gap: 14, background: 'linear-gradient(135deg, color-mix(in srgb, var(--brand-1) 30%, var(--card)), color-mix(in srgb, var(--brand-2) 26%, var(--card)))' }}
+          style={{ width: '100%', textAlign: 'left', gap: 14, background: 'linear-gradient(135deg, color-mix(in srgb, #ffd60a 24%, var(--card)), color-mix(in srgb, var(--brand-2) 22%, var(--card)))' }}
         >
-          <motion.span animate={{ scale: [1, 1.15, 1] }} transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }} style={{ fontSize: 34 }}>
-            ❤️
+          <motion.span animate={{ rotate: [0, -8, 8, 0] }} transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }} style={{ fontSize: 34 }}>
+            👑
           </motion.span>
           <div className="grow">
-            <div style={{ fontSize: 19, fontWeight: 750 }}>{d.settings.pro ? 'Thank you, Pro supporter' : 'Get Pro, free for life'}</div>
-            <div className="muted" style={{ fontSize: 14 }}>
-              {d.settings.pro ? 'Your donation keeps Mony Note free for everyone.' : 'Donate any amount from $1 to unlock Pro forever.'}
-            </div>
+            <div style={{ fontSize: 19, fontWeight: 750 }}>{plan.status === 'pro' ? 'You are Pro' : `Mony Note Pro · ${planCfg.price} / month`}</div>
+            <div className="muted" style={{ fontSize: 14 }}>{planLine(plan, planCfg)}</div>
           </div>
           <span style={{ color: 'var(--text-3)' }}>›</span>
         </motion.button>
@@ -127,7 +130,24 @@ export function More({ d }: { d: AppData }) {
         />
         <Row icon="trend" color="#30D158" title={<>Investments <span className="new-tag">NEW</span></>} sub="Stocks, gold, funds, deposits & ideas" chevron onClick={() => push('investments')} />
         <Row emoji="⚡" color="#FF9F0A" title={<>Quick add shortcuts <span className="new-tag">NEW</span></>} sub="Back Tap, Siri, widget, Quick Settings tile…" chevron onClick={() => push('quickadd')} />
-        <Row emoji="💧" color="#0A84FF" title={<>Water tracker <span className="new-tag">NEW</span></>} sub={waterSettings(d.settings).show ? 'Daily goal, reminders & streak' : 'Off · tap to turn on'} chevron onClick={openWater} />
+        {/* water: tap the text to open the tracker, the switch turns the whole tracker on / off */}
+        <div className="row">
+          <span className="ico">💧</span>
+          <button className="main" style={{ textAlign: 'left' }} onClick={openWater}>
+            <div className="title">Water tracker <span className="new-tag">NEW</span></div>
+            <div className="sub">{water.show ? 'Daily goal, reminders & streak' : 'Off'}</div>
+          </button>
+          <div className="end">
+            <Toggle
+              label="Water tracker"
+              on={water.show}
+              onChange={async (show) => {
+                await saveWater(show ? { show, reminders: { ...water.reminders, on: water.remindersWere ?? water.reminders.on }, remindersWere: undefined } : { show, reminders: { ...water.reminders, on: false }, remindersWere: water.reminders.on })
+                toast(show ? 'Water tracker is on' : 'Water tracker is off', '💧')
+              }}
+            />
+          </div>
+        </div>
         <Row icon="bell" color="#FF9F0A" title={<>Notifications <span className="new-tag">NEW</span></>} sub="Your alerts · ⚙️ Time Sensitive, quiet hours" chevron onClick={() => push('alerts')} />
         <Row icon="budgets" color="#FF2D55" title="Widgets" sub={d.widgets.length ? `${d.widgets.length} widgets · create & customize` : 'Create & customize home widgets'} chevron onClick={() => push('widgets')} />
         <Row icon="bank" color="#5E5CE6" title="Accounts" sub={`${d.accounts.filter((a) => !a.archived).length} wallets, banks & savings`} chevron onClick={() => push('accounts')} />

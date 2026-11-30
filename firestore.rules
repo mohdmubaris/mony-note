@@ -40,13 +40,24 @@ service cloud.firestore {
         && math.abs(int(parts[1]) - math.floor(request.time.toMillis() / 60000)) <= 10;
     }
 
+    // ── Pro subscription: who has paid, until when. Only the owner (admin dashboard) or a server can write. ──
+    match /entitlements/{uid} {
+      allow read: if isSelf(uid) || can('users.view');
+      allow write: if isOwner() || can('users.edit');
+    }
+
     // ── Users: public profile + usage counters (NO money amounts) ──
     match /users/{uid} {
       allow read: if isSelf(uid) || can('users.view');
       // only these fields, only on your own doc; role/plan/disabled are server-only
       allow create, update: if isSelf(uid)
-        && request.resource.data.keys().hasOnly(['name', 'email', 'country', 'platform', 'version', 'lastActiveAt', 'createdAt', 'stats', 'disabled', 'pro'])
+        && request.resource.data.keys().hasOnly(['name', 'email', 'country', 'platform', 'version', 'lastActiveAt', 'createdAt', 'stats', 'disabled', 'pro', 'trialStart'])
         && (!('pro' in request.resource.data) || request.resource.data.pro is bool)
+        // free-trial start: written once by the app, never moved later (reinstalling can't restart the trial)
+        && (!('trialStart' in request.resource.data)
+            || (request.resource.data.trialStart is timestamp && request.resource.data.trialStart <= request.time))
+        && (resource == null || !('trialStart' in resource.data)
+            || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['trialStart']))
         && !request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys().hasAny(['disabled'])
         && (!('name' in request.resource.data) || request.resource.data.name == null || str(request.resource.data.name, 80))
         && (!('email' in request.resource.data) || request.resource.data.email == null || str(request.resource.data.email, 120))
@@ -54,7 +65,8 @@ service cloud.firestore {
       allow delete: if isSelf(uid);
 
       // Private financial data (synced copy, encrypted backup). Staff and owner can NOT read it.
-      match /{private=**} {
+      // {coll}/{rest=**}: sub-collections only. ({private=**} also matched users/{uid} itself, skipping the field checks above.)
+      match /{coll}/{rest=**} {
         allow read, write: if isSelf(uid) && verifiedOrSocial();
       }
     }
@@ -106,7 +118,11 @@ service cloud.firestore {
         && (!('stores' in request.resource.data)
             || (httpsOrEmpty(request.resource.data.stores.get('ios', '')) && httpsOrEmpty(request.resource.data.stores.get('android', ''))))
         // investment suggestions (shown on the Investments screen); links are checked again by the app
-        && (!('invest' in request.resource.data) || (request.resource.data.invest is list && request.resource.data.invest.size() <= 12));
+        && (!('invest' in request.resource.data) || (request.resource.data.invest is list && request.resource.data.invest.size() <= 12))
+        // trial + Pro settings: owner only, payment links must be https
+        && (resource == null || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['plan']) || isOwner())
+        && (!('plan' in request.resource.data)
+            || (httpsOrEmpty(request.resource.data.plan.get('checkoutUrl', '')) && httpsOrEmpty(request.resource.data.plan.get('manageUrl', ''))));
     }
     function httpsOrEmpty(v) { return v == null || v == '' || (v is string && v.size() <= 500 && v.matches('^https://[^\\s]+$')); }
     match /config/public { allow read: if true; allow write: if isOwner(); }

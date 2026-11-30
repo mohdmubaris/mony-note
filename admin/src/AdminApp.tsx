@@ -7,12 +7,14 @@ import { authConfigured, getSource, MfaRequired, PERMS, type Admin, type AppConf
 import { IntegrationsPage } from './integrations'
 import { Donations, MfaCard, PrivacyRequests, Push, ReportsCard, SmsFormats } from './pages2'
 import { AppLinks, InAppNotices } from './pages3'
+import { ProPlan } from './pro'
 
-type Page = 'dashboard' | 'users' | 'support' | 'errors' | 'content' | 'sms' | 'push' | 'notices' | 'apps' | 'donations' | 'privacy' | 'staff' | 'audit' | 'security' | 'integrations'
+type Page = 'pro' | 'dashboard' | 'users' | 'support' | 'errors' | 'content' | 'sms' | 'push' | 'notices' | 'apps' | 'donations' | 'privacy' | 'staff' | 'audit' | 'security' | 'integrations'
 const NAV: { id: Page; label: string; icon: IconName; perm?: Perm; owner?: boolean }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: 'overview', perm: 'analytics' },
   { id: 'users', label: 'Users', icon: 'globe', perm: 'users.view' },
-  { id: 'donations', label: 'Donations', icon: 'sparkle', owner: true },
+  { id: 'pro', label: 'Pro plan', icon: 'sparkle', owner: true },
+  { id: 'donations', label: 'Donations (old)', icon: 'sparkle', owner: true },
   { id: 'support', label: 'Support', icon: 'message', perm: 'support' },
   { id: 'errors', label: 'Errors', icon: 'bolt', perm: 'errors' },
   { id: 'content', label: 'Announcements', icon: 'bell', perm: 'content' },
@@ -293,6 +295,7 @@ function Shell({ src, me, theme, setTheme, onOut }: { src: Source; me: Admin; th
             {page === 'sms' && <SmsFormats src={src} />}
             {page === 'push' && <Push src={src} />}
             {page === 'donations' && <Donations src={src} />}
+            {page === 'pro' && <ProPlan src={src} />}
             {page === 'notices' && <InAppNotices src={src} />}
             {page === 'apps' && <AppLinks src={src} />}
             {page === 'privacy' && <PrivacyRequests src={src} />}

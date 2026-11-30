@@ -57,6 +57,35 @@ export function summarize(person: Person, debts: Debt[]): PersonSummary {
   return { person, balance, open, nextDue: dues[0], overdue, lastActivity: list[list.length - 1]?.date, count: list.length }
 }
 
+/** What I get / give in ONE currency (amounts are never mixed across currencies) */
+export interface CurTotal {
+  cur: string
+  get: number
+  give: number
+  net: number
+  overdueGet: number
+  overdueGive: number
+}
+
+/** One line per currency, my main currency first, then the biggest amounts */
+export function totalsByCurrency(rows: PersonSummary[]): CurTotal[] {
+  const map = new Map<string, CurTotal>()
+  for (const r of rows) {
+    if (!r.balance) continue
+    const cur = curOf(r.person)
+    const t = map.get(cur) ?? { cur, get: 0, give: 0, net: 0, overdueGet: 0, overdueGive: 0 }
+    if (r.balance > 0) (t.get += r.balance), (t.overdueGet += r.overdue)
+    else (t.give -= r.balance), (t.overdueGive += r.overdue)
+    map.set(cur, t)
+  }
+  const base = getCurrency()
+  return [...map.values()]
+    .map((t) => ({ cur: t.cur, get: round(t.get), give: round(t.give), net: round(t.get - t.give), overdueGet: round(t.overdueGet), overdueGive: round(t.overdueGive) }))
+    .sort((a, b) => Number(b.cur === base) - Number(a.cur === base) || b.get + b.give - (a.get + a.give))
+}
+/** "AED 1,628 · INR 10,000" */
+export const curText = (list: { cur: string; v: number }[], decimals = 2) => list.filter((x) => x.v > 0).map((x) => `${x.cur} ${num(x.v, decimals)}`).join(' · ')
+
 export function summarizeAll(people: Person[], debts: Debt[]) {
   const rows = people.filter((p) => !p.archived).map((p) => summarize(p, debts))
   // friends can use different currencies → totals in my main currency
@@ -64,7 +93,10 @@ export function summarizeAll(people: Person[], debts: Debt[]) {
   const give = rows.filter((r) => r.balance < 0).reduce((s, r) => s - inBase(r.balance, r.person), 0)
   const overdueGet = rows.filter((r) => r.balance > 0).reduce((s, r) => s + inBase(r.overdue, r.person), 0)
   const overdueGive = rows.filter((r) => r.balance < 0).reduce((s, r) => s + inBase(r.overdue, r.person), 0)
-  return { rows, get: round(get), give: round(give), net: round(get - give), overdueGet, overdueGive }
+  const byCur = totalsByCurrency(rows)
+  // more than one currency (or one that is not my main one): show them apart instead of one converted sum
+  const mixed = byCur.length > 1 || (byCur.length === 1 && byCur[0].cur !== getCurrency())
+  return { rows, get: round(get), give: round(give), net: round(get - give), overdueGet, overdueGive, byCur, mixed }
 }
 
 /** Amounts I owe with a due date (used as upcoming bills in Safe-to-Spend) */

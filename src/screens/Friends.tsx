@@ -9,7 +9,7 @@ import { dayKey, num, prettyDay, todayISO, toLocalISO } from '../lib/format'
 import { convertSync, POPULAR_CURRENCIES } from '../lib/fx'
 import { getCurrency } from '../lib/format'
 import { CurrencyPick } from './Investments'
-import { curOf, deleteDebt, initials, PERSON_COLORS, saveDebt, sendReminder, settleUp, summarize, summarizeAll, type PersonSummary } from '../lib/ledger'
+import { curOf, curText, deleteDebt, initials, PERSON_COLORS, saveDebt, sendReminder, settleUp, summarize, summarizeAll, type CurTotal, type PersonSummary } from '../lib/ledger'
 import { useUI, type AppData } from '../store'
 import { ScreenWidgets } from './Widgets'
 import type { Debt, Person } from '../types'
@@ -87,17 +87,13 @@ export function Friends({ d }: { d: AppData }) {
           <div className="grid-2" style={{ gap: 14 }}>
             <button className="led-tot" onClick={() => setFilter(filter === 'get' ? 'all' : 'get')} style={{ outline: filter === 'get' ? '2px solid var(--green)' : 'none' }}>
               <span className="muted">You'll get</span>
-              <b style={{ color: 'var(--green)' }}>
-                <Amount value={sum.get} />
-              </b>
-              {sum.overdueGet > 0 && <small style={{ color: 'var(--red)' }}>⏰ {num(sum.overdueGet)} overdue</small>}
+              <CurLines list={sum.byCur} side="get" mixed={sum.mixed} total={sum.get} color="var(--green)" />
+              {!sum.mixed && sum.overdueGet > 0 && <small style={{ color: 'var(--red)' }}>⏰ {num(sum.overdueGet)} overdue</small>}
             </button>
             <button className="led-tot" onClick={() => setFilter(filter === 'give' ? 'all' : 'give')} style={{ outline: filter === 'give' ? '2px solid var(--red)' : 'none' }}>
               <span className="muted">You'll give</span>
-              <b style={{ color: 'var(--red)' }}>
-                <Amount value={sum.give} />
-              </b>
-              {sum.overdueGive > 0 && <small style={{ color: 'var(--red)' }}>⏰ {num(sum.overdueGive)} overdue</small>}
+              <CurLines list={sum.byCur} side="give" mixed={sum.mixed} total={sum.give} color="var(--red)" />
+              {!sum.mixed && sum.overdueGive > 0 && <small style={{ color: 'var(--red)' }}>⏰ {num(sum.overdueGive)} overdue</small>}
             </button>
           </div>
           {sum.get + sum.give > 0 && (
@@ -106,9 +102,19 @@ export function Friends({ d }: { d: AppData }) {
                 <motion.i initial={{ width: 0 }} animate={{ width: `${(sum.get / (sum.get + sum.give)) * 100}%` }} transition={{ duration: 0.8 }} style={{ background: 'var(--green)' }} />
                 <motion.i initial={{ width: 0 }} animate={{ width: `${(sum.give / (sum.get + sum.give)) * 100}%` }} transition={{ duration: 0.8 }} style={{ background: 'var(--red)' }} />
               </div>
-              <div className="muted center" style={{ fontSize: 13.5, marginTop: 8 }}>
-                Net: <b style={{ color: sum.net >= 0 ? 'var(--green)' : 'var(--red)' }}><Amount value={sum.net} sign animated={false} /></b> {sum.net >= 0 ? 'in your favour' : 'you owe overall'}
-              </div>
+              {sum.mixed ? (
+                <div className="led-nets">
+                  {sum.byCur.map((t) => (
+                    <div key={t.cur} className="muted">
+                      Net {t.cur}: <b style={{ color: t.net >= 0 ? 'var(--green)' : 'var(--red)' }}><Amount value={t.net} sign animated={false} currency={t.cur} /></b> {t.net >= 0 ? 'in your favour' : 'you owe'}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="muted center" style={{ fontSize: 13.5, marginTop: 8 }}>
+                  Net: <b style={{ color: sum.net >= 0 ? 'var(--green)' : 'var(--red)' }}><Amount value={sum.net} sign animated={false} /></b> {sum.net >= 0 ? 'in your favour' : 'you owe overall'}
+                </div>
+              )}
             </>
           )}
         </div>
@@ -752,6 +758,38 @@ export function PersonSheet({ person, onClose, onCreated, onDeleted }: { person:
   )
 }
 
+/** The amount of one side ("get" / "give"): one line per currency when friends use different currencies */
+function CurLines({ list, side, mixed, total, color }: { list: CurTotal[]; side: 'get' | 'give'; mixed: boolean; total: number; color: string }) {
+  if (!mixed)
+    return (
+      <b style={{ color }}>
+        <Amount value={total} />
+      </b>
+    )
+  const rows = list.filter((t) => t[side] > 0)
+  if (!rows.length)
+    return (
+      <b style={{ color }}>
+        <Amount value={0} />
+      </b>
+    )
+  return (
+    <span className="cur-lines">
+      {rows.map((t) => {
+        const od = side === 'get' ? t.overdueGet : t.overdueGive
+        return (
+          <span key={t.cur} className="cur-line">
+            <b style={{ color }}>
+              <Amount value={t[side]} currency={t.cur} />
+            </b>
+            {od > 0 && <small style={{ color: 'var(--red)' }}>⏰ {num(od)} overdue</small>}
+          </span>
+        )
+      })}
+    </span>
+  )
+}
+
 /** Small summary card for the Overview tab */
 export function LedgerCard({ d }: { d: AppData }) {
   const { setTab } = useUI()
@@ -762,18 +800,22 @@ export function LedgerCard({ d }: { d: AppData }) {
       <div className="grid-2">
         <div>
           <div className="muted" style={{ fontSize: 13.5 }}>You'll get</div>
-          <div style={{ fontSize: 22, fontWeight: 750, color: 'var(--green)' }}>
-            <Amount value={sum.get} />
+          <div style={{ fontSize: 22, fontWeight: 750 }}>
+            <CurLines list={sum.byCur} side="get" mixed={sum.mixed} total={sum.get} color="var(--green)" />
           </div>
         </div>
         <div>
           <div className="muted" style={{ fontSize: 13.5 }}>You'll give</div>
-          <div style={{ fontSize: 22, fontWeight: 750, color: 'var(--red)' }}>
-            <Amount value={sum.give} />
+          <div style={{ fontSize: 22, fontWeight: 750 }}>
+            <CurLines list={sum.byCur} side="give" mixed={sum.mixed} total={sum.give} color="var(--red)" />
           </div>
         </div>
       </div>
-      {sum.overdueGet + sum.overdueGive > 0 && <div style={{ marginTop: 10, color: 'var(--red)', fontSize: 13.5, fontWeight: 600 }}>⏰ Overdue: {num(sum.overdueGet + sum.overdueGive)}</div>}
+      {sum.overdueGet + sum.overdueGive > 0 && (
+        <div style={{ marginTop: 10, color: 'var(--red)', fontSize: 13.5, fontWeight: 600 }}>
+          ⏰ Overdue: {sum.mixed ? curText(sum.byCur.map((t) => ({ cur: t.cur, v: t.overdueGet + t.overdueGive }))) : num(sum.overdueGet + sum.overdueGive)}
+        </div>
+      )}
       <div className="hstack" style={{ marginTop: 12, gap: -6 }}>
         {sum.rows
           .filter((r) => r.balance !== 0)
