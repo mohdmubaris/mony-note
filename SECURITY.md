@@ -1,4 +1,4 @@
-# Mony Note: Security & Privacy
+# Money Note: Security & Privacy
 
 ## Who can access what
 

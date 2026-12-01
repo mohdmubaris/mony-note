@@ -38,14 +38,14 @@ export async function exportBackup(includePhotos = false) {
 const RESTORE_SKIP = new Set(['pin', 'session', 'fx', 'vaultKey', 'vaultSalt', 'vault', 'icloudDir', 'icloudAuto', 'permsDone', 'seeded'])
 
 export async function restoreBackup(file: File) {
-  if (file.size > 60 * 1024 * 1024) throw new Error('This file is too large to be a Mony Note backup')
+  if (file.size > 60 * 1024 * 1024) throw new Error('This file is too large to be a Money Note backup')
   let j: { app?: string; data?: Record<string, unknown> }
   try {
     j = JSON.parse(await file.text())
   } catch {
-    throw new Error('This is not a Mony Note backup file')
+    throw new Error('This is not a Money Note backup file')
   }
-  if (j?.app !== 'mony-note' || !j.data || typeof j.data !== 'object') throw new Error('This is not a Mony Note backup file')
+  if (j?.app !== 'mony-note' || !j.data || typeof j.data !== 'object') throw new Error('This is not a Money Note backup file')
   const data = j.data
   // only plain records, and never this device's sign-in / lock / keys
   const rowsOf = (t: string) => {
@@ -119,7 +119,7 @@ function parseCSV(text: string): string[][] {
   return rows.filter((r) => r.some((c) => c.trim()))
 }
 
-/** Imports a CSV with at least Date + Amount columns (Mony Note export, or most bank statements) */
+/** Imports a CSV with at least Date + Amount columns (Money Note export, or most bank statements) */
 export async function importCSV(file: File) {
   const rows = parseCSV(await file.text())
   if (rows.length < 2) throw new Error('The file has no rows')

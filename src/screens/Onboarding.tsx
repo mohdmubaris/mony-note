@@ -31,7 +31,7 @@ export function Splash() {
         <Logo size={124} animated />
       </div>
       <div style={{ marginTop: 34, display: 'flex', gap: 1, fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 36, letterSpacing: '-0.03em' }}>
-        {'Mony Note'.split('').map((ch, i) => (
+        {'Money Note'.split('').map((ch, i) => (
           <motion.span key={i} initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.7 + i * 0.04, type: 'spring', stiffness: 300, damping: 20 }}>
             {ch === ' ' ? ' ' : ch}
           </motion.span>
@@ -54,7 +54,7 @@ const SLIDES = [
   },
   {
     title: 'Bank messages, recorded for you',
-    text: 'When your bank sends an SMS or email, Mony Note catches it. Just tap what it was for.',
+    text: 'When your bank sends an SMS or email, Money Note catches it. Just tap what it was for.',
     art: <ArtCapture />,
     color: '#0A84FF',
   },
@@ -94,7 +94,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     <motion.div className="fullscreen" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, x: -60 }} transition={{ duration: 0.4 }} style={{ zIndex: 550, display: 'flex', flexDirection: 'column' }}>
       <div className="hstack" style={{ justifyContent: 'space-between', padding: 'calc(var(--safe-t) + 16px) 20px 0' }}>
         <div className="hstack" style={{ gap: 10, fontWeight: 750, fontSize: 18 }}>
-          <Logo size={32} /> Mony Note
+          <Logo size={32} /> Money Note
         </div>
         {i < SLIDES.length - 1 && (
           <button className="pill-btn" style={{ padding: '0 18px', height: 38 }} onClick={onDone}>
@@ -382,7 +382,7 @@ export function Permissions({ currency, hasData, onDone }: { currency: string; h
       <div className="perms-inner">
         <Logo size={56} />
         <h1>Almost ready</h1>
-        <p className="muted">Two quick permissions make Mony Note fit you. You can change them anytime in Settings.</p>
+        <p className="muted">Two quick permissions make Money Note fit you. You can change them anytime in Settings.</p>
 
         <motion.div className="perm-card" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 }}>
           <span className="perm-ic" style={{ background: 'var(--blue)' }}>📍</span>
@@ -429,7 +429,7 @@ export function Permissions({ currency, hasData, onDone }: { currency: string; h
             <span>Bills due, budget alerts, friends who owe you and your weekly summary. No spam.</span>
             {notif === 'granted' && <span className="perm-result" style={{ color: 'var(--green)' }}>✓ Notifications on</span>}
             {notif === 'denied' && <span className="perm-result" style={{ color: 'var(--orange)' }}>Blocked. Turn them on in your phone's settings anytime.</span>}
-            {notif === 'unsupported' && <span className="perm-result" style={{ color: 'var(--text-2)' }}>On iPhone: add Mony Note to your Home Screen (Share → Add to Home Screen) or install the app to get notifications.</span>}
+            {notif === 'unsupported' && <span className="perm-result" style={{ color: 'var(--text-2)' }}>On iPhone: add Money Note to your Home Screen (Share → Add to Home Screen) or install the app to get notifications.</span>}
           </div>
           {(notif === 'default' || notif === 'busy') && (
             <button className="btn sm primary" disabled={notif === 'busy'} onClick={askNotif}>
@@ -438,7 +438,7 @@ export function Permissions({ currency, hasData, onDone }: { currency: string; h
           )}
         </motion.div>
 
-        <p className="perm-privacy">🔒 No tracking. Mony Note never follows you across other apps or websites, never sells your data.</p>
+        <p className="perm-privacy">🔒 No tracking. Money Note never follows you across other apps or websites, never sells your data.</p>
 
         <motion.button whileTap={{ scale: 0.97 }} className="btn primary block" style={{ height: 56, fontSize: 18 }} onClick={onDone}>
           Continue <Icon name="chev" size={20} stroke={2.6} />

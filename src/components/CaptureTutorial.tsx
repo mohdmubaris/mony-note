@@ -16,7 +16,7 @@ export function PopupPreview({ d }: { d: AppData }) {
   return (
     <motion.div className="np" initial={{ y: -18, opacity: 0, scale: 0.97 }} animate={{ y: 0, opacity: 1, scale: 1 }} transition={{ type: 'spring', stiffness: 320, damping: 24, delay: 0.15 }}>
       <div className="np-head">
-        <span className="np-app">🪙</span> Mony Note · now
+        <span className="np-app">🪙</span> Money Note · now
       </div>
       <div className="np-title">{getCurrency()} 45.50 at Carrefour</div>
       <div className="np-text">What was it for? Tap a category to add it</div>
@@ -59,7 +59,7 @@ export function AndroidCaptureSteps({ d, onDone }: { d: AppData; onDone?: () => 
         <Check on={st.notifications} />
         <div className="grow">
           <div className="ct-t">1 · Allow notifications</div>
-          <div className="ct-s">So Mony Note can show the pop-up.</div>
+          <div className="ct-s">So Money Note can show the pop-up.</div>
         </div>
         {!st.notifications && (
           <button className="btn sm primary" onClick={async () => (await askNotifications(), refresh())}>
@@ -72,7 +72,7 @@ export function AndroidCaptureSteps({ d, onDone }: { d: AppData; onDone?: () => 
         <div className="grow">
           <div className="ct-t">2 · Allow notification access</div>
           <div className="ct-s">
-            In the next screen, switch on <b>Mony Note</b>. It reads only money messages, on your phone; nothing is uploaded.
+            In the next screen, switch on <b>Money Note</b>. It reads only money messages, on your phone; nothing is uploaded.
           </div>
         </div>
         {!st.listener && (
@@ -154,7 +154,7 @@ export function CaptureTutorial({ d, open, onClose }: { d: AppData; open: boolea
           <motion.div key="intro" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }}>
             <PopupPreview d={d} />
             <p className="ct-lead">
-              When your bank sends an SMS, email or app alert, Mony Note asks <b>what it was for</b>. Tap a category and the payment is added, even when the app is closed.
+              When your bank sends an SMS, email or app alert, Money Note asks <b>what it was for</b>. Tap a category and the payment is added, even when the app is closed.
             </p>
             <ul className="ct-points">
               <li>⚡ One tap, no typing</li>

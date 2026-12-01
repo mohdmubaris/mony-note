@@ -8,7 +8,7 @@
 import { getSetting, setSetting } from '../db'
 import { backupJson, download } from './data'
 
-const FILE = 'Mony Note backup.json'
+const FILE = 'Money Note backup.json'
 
 type DirHandle = FileSystemDirectoryHandle & {
   queryPermission?: (o: { mode: 'readwrite' }) => Promise<PermissionState>
@@ -37,13 +37,13 @@ export async function saveToICloud(includePhotos = false): Promise<'shared' | 's
   try {
     // phones/tablets: the share sheet has "Save to Files" → iCloud Drive
     if ((isApple() || !w().showSaveFilePicker) && navigator.canShare?.({ files: [file] })) {
-      await navigator.share({ files: [file], title: 'Mony Note backup' })
+      await navigator.share({ files: [file], title: 'Money Note backup' })
       await setSetting('lastBackup', Date.now())
       return 'shared'
     }
     // computers: choose the iCloud Drive folder in the save dialog
     if (w().showSaveFilePicker) {
-      const fh = await w().showSaveFilePicker!({ suggestedName: FILE, id: 'mony-icloud', types: [{ description: 'Mony Note backup', accept: { 'application/json': ['.json'] } }] })
+      const fh = await w().showSaveFilePicker!({ suggestedName: FILE, id: 'mony-icloud', types: [{ description: 'Money Note backup', accept: { 'application/json': ['.json'] } }] })
       await writeTo(fh, text)
       await setSetting('lastBackup', Date.now())
       return 'saved'

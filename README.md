@@ -1,4 +1,4 @@
-# Mony Note
+# Money Note
 
 **Guides:** [Firebase, sign-in & admin setup](docs/FIREBASE-SETUP.md) · [Android APK & iPhone app via GitHub](docs/MOBILE-APPS.md) · [Security](SECURITY.md)
 
@@ -86,7 +86,7 @@ The OCR engine and English language data (~7 MB) are copied into `public/ocr` by
 
 ```powershell
 npm run desktop          # run the Windows app from source
-npm run desktop:build    # → release/Mony Note-Setup-1.0.0.exe and Mony Note-Portable-1.0.0.exe
+npm run desktop:build    # → release/Money Note-Setup-1.0.0.exe and Money Note-Portable-1.0.0.exe
 ```
 
 Tray icon (quick add, scan receipt), floating **desktop widget** (shows your pinned widgets, live), start with Windows, minimise to tray, single instance, remembers window size. Shares the same private on-device data model as the web app.

@@ -1,4 +1,4 @@
-// Core data model for Mony Note. Everything is stored locally (IndexedDB) first.
+// Core data model for Money Note. Everything is stored locally (IndexedDB) first.
 
 /**
  * Every money movement has one of these types.

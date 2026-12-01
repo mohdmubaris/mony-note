@@ -66,7 +66,7 @@ export async function runAutoNotices(d: AppData) {
       key: 'welcome',
       kind: 'welcome',
       icon: '👋',
-      title: 'Welcome to Mony Note',
+      title: 'Welcome to Money Note',
       body: 'Add your first transaction with the + button. Then set your daily spending so you always know what is safe to spend.',
       action: { safeSetup: true },
       at: firstOpen,
@@ -74,7 +74,7 @@ export async function runAutoNotices(d: AppData) {
 
     // 2) Safe-to-Spend not set up after a day
     if (!d.settings.safeSetupDone && ageDays > 1)
-      await addNotice({ key: 'safe-setup', kind: 'tip', icon: '💡', title: 'Know what you can spend today', body: 'Set your spending money once (10 seconds). Mony Note then shows a daily safe-to-spend number.', action: { safeSetup: true } }, { system: true })
+      await addNotice({ key: 'safe-setup', kind: 'tip', icon: '💡', title: 'Know what you can spend today', body: 'Set your spending money once (10 seconds). Money Note then shows a daily safe-to-spend number.', action: { safeSetup: true } }, { system: true })
 
     // 3) nothing recorded today (evening)
     const todays = d.txs.filter((x) => dayKey(x.date) === today)

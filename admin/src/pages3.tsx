@@ -34,7 +34,7 @@ export function InAppNotices({ src }: { src: Source }) {
   useEffect(() => void load(), [])
   const post = async () => {
     if (!okUrl(n.url)) return flash('⚠️ The link must start with https://')
-    if (!(await confirmDialog({ title: 'Post to every app?', text: `“${n.title}” appears in everyone's notification center the next time they open Mony Note.`, ok: 'Post' }))) return
+    if (!(await confirmDialog({ title: 'Post to every app?', text: `“${n.title}” appears in everyone's notification center the next time they open Money Note.`, ok: 'Post' }))) return
     setBusy(true)
     try {
       await src.postNotice(n)
@@ -147,7 +147,7 @@ export function AppLinks({ src }: { src: Source }) {
         <div className="card">
           <b>📱 App store links</b>
           <p className="muted" style={{ fontSize: 13.5, margin: '4px 0 12px', lineHeight: 1.5 }}>
-            People using the website on an iPhone or Android phone see a small banner: <i>“Mony Note is better in the app”</i> with a Get button. If they already have the app, it offers to open it. Leave empty to hide the banner.
+            People using the website on an iPhone or Android phone see a small banner: <i>“Money Note is better in the app”</i> with a Get button. If they already have the app, it offers to open it. Leave empty to hide the banner.
           </p>
           <div className="field">
             <label>App Store (iPhone)</label>
@@ -168,7 +168,7 @@ export function AppLinks({ src }: { src: Source }) {
           <div className="glass" style={{ marginTop: 10, borderRadius: 18, padding: 10, display: 'flex', alignItems: 'center', gap: 10, boxShadow: 'none' }}>
             <img src="/icon-192.png" width={40} height={40} style={{ borderRadius: 10 }} alt="" />
             <div className="grow" style={{ minWidth: 0 }}>
-              <b style={{ fontSize: 14 }}>Mony Note is better in the app</b>
+              <b style={{ fontSize: 14 }}>Money Note is better in the app</b>
               <div className="muted" style={{ fontSize: 12 }}>Faster, widgets, auto bank SMS</div>
             </div>
             <span className="btn sm primary">Get</span>

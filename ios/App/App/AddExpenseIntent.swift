@@ -3,7 +3,7 @@ import Foundation
 
 // "Add expense" / "Add income" for Siri, Shortcuts, Back Tap, the Action Button and home-screen shortcuts.
 // Asks: How much? → Which category? → Note (optional) — then saves without opening the app.
-// The entry waits on the phone and is added to Mony Note the next time the app opens.
+// The entry waits on the phone and is added to Money Note the next time the app opens.
 
 enum QuickStore {
     static let pendingKey = "mony.quick.pending"
@@ -50,7 +50,7 @@ struct IncomeCategories: DynamicOptionsProvider {
 @available(iOS 16.0, *)
 struct AddExpenseIntent: AppIntent {
     static var title: LocalizedStringResource = "Add expense"
-    static var description = IntentDescription("Record a spending in Mony Note in seconds, without opening the app.")
+    static var description = IntentDescription("Record a spending in Money Note in seconds, without opening the app.")
     static var openAppWhenRun: Bool = false
 
     @Parameter(title: "Amount", requestValueDialog: IntentDialog("How much did you spend?"))
@@ -73,7 +73,7 @@ struct AddExpenseIntent: AppIntent {
 @available(iOS 16.0, *)
 struct AddIncomeIntent: AppIntent {
     static var title: LocalizedStringResource = "Add income"
-    static var description = IntentDescription("Record money you received in Mony Note, without opening the app.")
+    static var description = IntentDescription("Record money you received in Money Note, without opening the app.")
     static var openAppWhenRun: Bool = false
 
     @Parameter(title: "Amount", requestValueDialog: IntentDialog("How much did you receive?"))
@@ -93,12 +93,12 @@ struct AddIncomeIntent: AppIntent {
     }
 }
 
-/// For Shortcuts automations: "When I get a message from my bank → Save bank message in Mony Note".
+/// For Shortcuts automations: "When I get a message from my bank → Save bank message in Money Note".
 /// No links to build: the automation passes the message, this asks "What was it for?" in a pop-up and saves it.
 @available(iOS 16.0, *)
 struct SaveBankMessageIntent: AppIntent {
     static var title: LocalizedStringResource = "Save bank message"
-    static var description = IntentDescription("Reads a bank SMS or email (amount, shop, card), asks what it was for and adds it to Mony Note — without opening the app.")
+    static var description = IntentDescription("Reads a bank SMS or email (amount, shop, card), asks what it was for and adds it to Money Note — without opening the app.")
     static var openAppWhenRun: Bool = false
 
     @Parameter(title: "Message", description: "The bank SMS or email text", requestValueDialog: IntentDialog("Paste the bank message"))
@@ -108,7 +108,7 @@ struct SaveBankMessageIntent: AppIntent {
     var category: String?
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Save \(\.$message) in Mony Note as \(\.$category)")
+        Summary("Save \(\.$message) in Money Note as \(\.$category)")
     }
 
     func perform() async throws -> some IntentResult & ProvidesDialog {

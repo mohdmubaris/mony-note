@@ -30,7 +30,7 @@ function Hearts() {
   )
 }
 
-// ───────────────────────── Support / donate screen (More → Support Mony Note) ─────────────────────────
+// ───────────────────────── Support / donate screen (More → Support Money Note) ─────────────────────────
 export function DonateScreen() {
   const { toast, push } = useUI()
   const c = donationConfig()
@@ -56,7 +56,7 @@ export function DonateScreen() {
     toast('Pro unlocked for life. Thank you! 👑', '❤️')
   }
   const share = async () => {
-    const data = { title: 'Mony Note', text: 'A free, private money tracker I use every day', url: siteUrl() }
+    const data = { title: 'Money Note', text: 'A free, private money tracker I use every day', url: siteUrl() }
     if (navigator.share) await navigator.share(data).catch(() => {})
     else {
       await navigator.clipboard.writeText(data.url)
@@ -64,7 +64,7 @@ export function DonateScreen() {
     }
   }
   return (
-    <Screen title="Support Mony Note" back pushed>
+    <Screen title="Support Money Note" back pushed>
       <motion.div className="card center" style={{ position: 'relative', overflow: 'hidden', padding: '34px 24px', background: 'linear-gradient(160deg, color-mix(in srgb, var(--brand-1) 32%, var(--card)), color-mix(in srgb, var(--brand-2) 24%, var(--card)))' }} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
         <Hearts />
         <motion.div animate={{ scale: [1, 1.12, 1] }} transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }} style={{ fontSize: 64, position: 'relative' }}>
@@ -278,7 +278,7 @@ export function CloudBackup({ d }: { d: AppData }) {
           {cloud && <Row icon="download" color="#5E5CE6" title="Restore your cloud backup" sub={`Found a backup from ${new Date(cloud.updatedAt).toLocaleDateString()}`} chevron onClick={() => setSheet('restore')} />}
         </div>
       )}
-      <p className="note">🔐 Your data is encrypted on this device before upload. Nobody — not even Mony Note — can read it. If you forget the passphrase, the cloud copy can't be recovered.</p>
+      <p className="note">🔐 Your data is encrypted on this device before upload. Nobody — not even Money Note — can read it. If you forget the passphrase, the cloud copy can't be recovered.</p>
 
       <Sheet open={!!sheet} onClose={() => (setSheet(null), setErr(null))} title={sheet === 'restore' ? 'Restore backup' : 'Encrypted backup'}>
         <p className="muted" style={{ marginTop: 0, lineHeight: 1.5 }}>

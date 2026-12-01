@@ -75,7 +75,7 @@ public class MonyCapturePlugin extends Plugin {
         call.resolve(r);
     }
 
-    /** opens Android's "Notification access" page, with Mony Note highlighted where supported */
+    /** opens Android's "Notification access" page, with Money Note highlighted where supported */
     @PluginMethod
     public void openListenerSettings(PluginCall call) {
         Intent i;
@@ -94,7 +94,7 @@ public class MonyCapturePlugin extends Plugin {
         call.resolve();
     }
 
-    /** Mony Note's "App info" page (Android 13+: ⋮ → "Allow restricted settings" for apps installed from a file) */
+    /** Money Note's "App info" page (Android 13+: ⋮ → "Allow restricted settings" for apps installed from a file) */
     @PluginMethod
     public void openAppInfo(PluginCall call) {
         Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + getContext().getPackageName()));
@@ -158,7 +158,7 @@ public class MonyCapturePlugin extends Plugin {
     public void pickTone(PluginCall call) {
         Intent i = new Intent(RingtoneManager.ACTION_RINGTONE_PICKER);
         i.putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_NOTIFICATION | RingtoneManager.TYPE_RINGTONE | RingtoneManager.TYPE_ALARM);
-        i.putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Sound for Mony Note");
+        i.putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Sound for Money Note");
         i.putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true);
         i.putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false);
         String cur = call.getString("current");
@@ -270,7 +270,7 @@ public class MonyCapturePlugin extends Plugin {
             String cur = call.getString("currency", "");
             double amount = call.getDouble("amount", 45.5);
             item.put("id", CaptureStore.nextId(getContext()));
-            item.put("text", "Purchase of " + cur + " " + amount + " with card ending 1234 at Coffee House. (Sample from Mony Note)");
+            item.put("text", "Purchase of " + cur + " " + amount + " with card ending 1234 at Coffee House. (Sample from Money Note)");
             item.put("source", "sms");
             item.put("pkg", "sample");
             item.put("at", System.currentTimeMillis());

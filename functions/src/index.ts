@@ -1,5 +1,5 @@
 /**
- * Mony Note – Cloud Functions (server side, Admin SDK).
+ * Money Note – Cloud Functions (server side, Admin SDK).
  * These are the ONLY places where staff roles can be granted or removed.
  * Every call re-checks the caller's role on the server; the apps cannot fake it.
  */
@@ -204,8 +204,8 @@ async function mailReport(to: string) {
   await db.collection('mail').add({
     to,
     message: {
-      subject: `Mony Note weekly: ${r.active} active · ${r.newUsers} new users`,
-      html: `<div style="font-family:system-ui,sans-serif"><h2>Mony Note — last 7 days</h2><table>${row('Total users', r.total)}${row('New users', r.newUsers)}${row('Active users', r.active)}${row('Errors', r.errors)}${row('Open tickets', r.openTickets)}${row('Avg rating', r.avgRating ? r.avgRating.toFixed(1) + ' ★' : '—')}${row('Donate taps', r.donationTaps)}</table></div>`,
+      subject: `Money Note weekly: ${r.active} active · ${r.newUsers} new users`,
+      html: `<div style="font-family:system-ui,sans-serif"><h2>Money Note — last 7 days</h2><table>${row('Total users', r.total)}${row('New users', r.newUsers)}${row('Active users', r.active)}${row('Errors', r.errors)}${row('Open tickets', r.openTickets)}${row('Avg rating', r.avgRating ? r.avgRating.toFixed(1) + ' ★' : '—')}${row('Donate taps', r.donationTaps)}</table></div>`,
     },
   })
   return r

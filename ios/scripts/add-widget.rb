@@ -1,4 +1,4 @@
-# Adds the home-screen widget (WidgetKit extension) and Mony Note's native plugin files to the
+# Adds the home-screen widget (WidgetKit extension) and Money Note's native plugin files to the
 # Xcode project. Runs on the GitHub Mac before building (the project lives on Windows, so it is
 # edited here with the `xcodeproj` gem instead of in Xcode). Safe to run more than once.
 require 'xcodeproj'

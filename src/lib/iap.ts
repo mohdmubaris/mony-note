@@ -1,9 +1,9 @@
 /**
- * Mony Note Pro through the App Store and Google Play (RevenueCat checks the receipts — no server of our own needed).
+ * Money Note Pro through the App Store and Google Play (RevenueCat checks the receipts — no server of our own needed).
  *
  *   • Monthly and Yearly are sold in the iPhone / Android apps (products "mony_pro_monthly", "mony_pro_yearly",
  *     both unlocking the RevenueCat entitlement "pro").
- *   • The purchase is tied to the Mony Note account (RevenueCat app user id = Firebase uid), so the website and the
+ *   • The purchase is tied to the Money Note account (RevenueCat app user id = Firebase uid), so the website and the
  *     Windows app see it too: they ask RevenueCat for that account's subscription.
  *   • Pro for life is never sold: it is only given from the admin dashboard (entitlements/{uid}.lifetime).
  *

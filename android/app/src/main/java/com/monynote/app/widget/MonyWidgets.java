@@ -68,7 +68,7 @@ public final class MonyWidgets {
     static void fillSafe(RemoteViews v, JSONObject d) {
         JSONObject safe = d.optJSONObject("safe");
         if (safe == null) {
-            v.setTextViewText(R.id.w_safe_value, "Open Mony Note");
+            v.setTextViewText(R.id.w_safe_value, "Open Money Note");
             v.setTextViewText(R.id.w_safe_sub, "to set up your widget");
             v.setProgressBar(R.id.w_safe_bar, 100, 0, false);
             return;
@@ -121,7 +121,7 @@ public final class MonyWidgets {
                 if (w == null) {
                     v.setTextViewText(R.id.w_water_value, "Turn on in app");
                     v.setProgressBar(R.id.w_water_bar, 100, 0, false);
-                    v.setTextViewText(R.id.w_water_add, "Open Mony Note");
+                    v.setTextViewText(R.id.w_water_add, "Open Money Note");
                     v.setOnClickPendingIntent(R.id.w_water_add, open(c, "water", 702));
                     m.updateAppWidget(id, v);
                     continue;
@@ -263,7 +263,7 @@ public final class MonyWidgets {
             int[] rows = {R.id.w_r1, R.id.w_r2, R.id.w_r3};
             for (int id : ids) {
                 RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_today);
-                v.setTextViewText(R.id.w_today_value, t != null ? t.optString("spent") : "Open Mony Note");
+                v.setTextViewText(R.id.w_today_value, t != null ? t.optString("spent") : "Open Money Note");
                 v.setTextViewText(R.id.w_today_sub, t != null ? t.optInt("count") + " item(s) · avg " + t.optString("avg") + "/day" : "");
                 for (int i = 0; i < rows.length; i++) {
                     JSONObject x = r != null ? r.optJSONObject(i) : null;

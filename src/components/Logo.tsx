@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion'
 
-/** Mony Note logo: flat 2-color wallet mark. `animated` plays a simple pop-in. */
+/** Money Note logo: flat 2-color wallet mark. `animated` plays a simple pop-in. */
 export function Logo({ size = 96, animated = false }: { size?: number; animated?: boolean }) {
   return (
     <motion.svg
@@ -10,7 +10,7 @@ export function Logo({ size = 96, animated = false }: { size?: number; animated?
       initial={animated ? { scale: 0.6, opacity: 0 } : false}
       animate={{ scale: 1, opacity: 1 }}
       transition={{ type: 'spring', stiffness: 260, damping: 18 }}
-      aria-label="Mony Note"
+      aria-label="Money Note"
       role="img"
     >
       <rect width="512" height="512" rx="120" fill="#0A84FF" />

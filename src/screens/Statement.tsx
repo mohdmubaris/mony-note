@@ -12,7 +12,7 @@ export function StatementView() {
   const [st, setSt] = useState<Statement | null | undefined>(undefined)
   useEffect(() => {
     readStatement(location.hash).then(setSt)
-    document.title = 'Money history · Mony Note'
+    document.title = 'Money history · Money Note'
   }, [])
   const money = (v: number) => `${st?.c ?? ''} ${Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 })}`.trim()
   const day = (d: string) => new Date(d + 'T00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
@@ -78,7 +78,7 @@ export function StatementView() {
         </div>
       </motion.div>
       <a className="stmt-cta" href="/">
-        Track your own money for free with <b>Mony Note</b> →
+        Track your own money for free with <b>Money Note</b> →
       </a>
     </div>
   )

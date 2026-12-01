@@ -8,7 +8,7 @@ import java.util.Locale;
 import org.json.JSONObject;
 
 /**
- * Runs in the background once the user allows "Notification access" for Mony Note.
+ * Runs in the background once the user allows "Notification access" for Money Note.
  * Looks at new notifications from SMS, e-mail and banking/payment apps; when one is a money movement,
  * it keeps it on the phone and shows the "what was it for?" pop-up. Nothing is uploaded.
  */

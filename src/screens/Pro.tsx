@@ -87,7 +87,7 @@ function Subscribe({ plan, cfg, session, onChanged }: { plan: PlanState; cfg: Pl
     const e = await restore(uid).catch(() => null)
     setBusy(null)
     if (e) onChanged?.()
-    else setMsg('No Mony Note Pro purchase found for this Apple ID / Google account.')
+    else setMsg('No Money Note Pro purchase found for this Apple ID / Google account.')
   }
   const payOnWeb = async () => {
     setMsg(null)
@@ -143,7 +143,7 @@ function Subscribe({ plan, cfg, session, onChanged }: { plan: PlanState; cfg: Pl
   return (
     <>
       <div className="card mt" style={{ lineHeight: 1.55 }}>
-        <b>📱 Get Pro in the Mony Note app</b>
+        <b>📱 Get Pro in the Money Note app</b>
         <p className="muted" style={{ margin: '4px 0 0', fontSize: 14 }}>
           Subscribe in the iPhone or Android app ({cfg.price} / month or {cfg.yearlyPrice} / year), signed in with {isAccount ? 'this same account' : 'your account'}. Pro then unlocks here too.
         </p>
@@ -183,7 +183,7 @@ function Included() {
   )
 }
 
-// ───────────────────────── More → Mony Note Pro ─────────────────────────
+// ───────────────────────── More → Money Note Pro ─────────────────────────
 export function ProScreen({ d, plan }: { d: AppData; plan: PlanState }) {
   const { push, toast } = useUI()
   const cfg = planConfig()
@@ -193,14 +193,14 @@ export function ProScreen({ d, plan }: { d: AppData; plan: PlanState }) {
   const usedEntries = cfg.adFreeEntries ? Math.min(1, plan.entries / cfg.adFreeEntries) : 1
   const usedLimit = Math.min(1, plan.entries / cfg.limitEntries)
   return (
-    <Screen title="Mony Note Pro" back pushed>
+    <Screen title="Money Note Pro" back pushed>
       <motion.div className={`card pro-card${pro ? ' on' : ''}`} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
         <div className="hstack" style={{ gap: 12, marginBottom: 12 }}>
           <motion.span className="pro-crown" animate={{ rotate: [0, -8, 8, 0] }} transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}>
             👑
           </motion.span>
           <div className="grow">
-            <div style={{ fontSize: 19, fontWeight: 800 }}>{pro ? 'You are Pro' : 'Mony Note Pro'}</div>
+            <div style={{ fontSize: 19, fontWeight: 800 }}>{pro ? 'You are Pro' : 'Money Note Pro'}</div>
             <div className="muted" style={{ fontSize: 14 }}>{planLine(plan, cfg)}</div>
           </div>
         </div>
@@ -211,7 +211,7 @@ export function ProScreen({ d, plan }: { d: AppData; plan: PlanState }) {
         <div className="card mt">
           <b>Your free plan</b>
           <p className="muted" style={{ margin: '4px 0 12px', fontSize: 14, lineHeight: 1.5 }}>
-            No ads for your first {cfg.adFreeEntries} entries or {cfg.adFreeDays} days, whichever comes first. After that Mony Note stays free with ads. From {cfg.limitEntries} entries, Pro is needed to add more. You can always open, edit and export everything you have.
+            No ads for your first {cfg.adFreeEntries} entries or {cfg.adFreeDays} days, whichever comes first. After that Money Note stays free with ads. From {cfg.limitEntries} entries, Pro is needed to add more. You can always open, edit and export everything you have.
           </p>
           {plan.status === 'trial' ? (
             <>
@@ -225,7 +225,7 @@ export function ProScreen({ d, plan }: { d: AppData; plan: PlanState }) {
 
       <Subscribe plan={plan} cfg={cfg} session={session} onChanged={() => toast('Pro is active. Thank you!', '👑')} />
 
-      {!pro && <p className="note center">Monthly or yearly: no ads and unlimited entries. Pro for life is only given by Mony Note — if you have it, it stays forever.</p>}
+      {!pro && <p className="note center">Monthly or yearly: no ads and unlimited entries. Pro for life is only given by Money Note — if you have it, it stays forever.</p>}
 
       <div className="section-title sm">More</div>
       <div className="list">
@@ -250,7 +250,7 @@ function Meter({ label, text, used }: { label: string; text: string; used: numbe
   )
 }
 
-/** The free entries are used up: say so and open Mony Note Pro */
+/** The free entries are used up: say so and open Money Note Pro */
 export function limitReached(ui: { toast: (m: string, e?: string) => void; push: (n: 'pro') => void }) {
   ui.toast(`You've used your ${planConfig().limitEntries} free entries. Get Pro to add more`, '👑')
   ui.push('pro')
@@ -262,7 +262,7 @@ export function LockedMini() {
     <div className="locked-mini">
       <span style={{ fontSize: 26 }}>👑</span>
       <b>{planConfig().limitEntries} free entries used</b>
-      <span className="muted">Open Mony Note to get Pro and add more.</span>
+      <span className="muted">Open Money Note to get Pro and add more.</span>
     </div>
   )
 }

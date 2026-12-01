@@ -2,7 +2,7 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-// Mony Note home-screen & lock-screen widgets.
+// Money Note home-screen & lock-screen widgets.
 // The app writes a ready-to-show summary into the shared App Group (see MonyWidgetsPlugin.swift);
 // these widgets only display it, so they use no battery and work while the app is closed.
 
@@ -127,9 +127,9 @@ struct Bar: View {
 struct NeedsApp: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("🪙 Mony Note").font(.caption).foregroundColor(dim)
+            Text("🪙 Money Note").font(.caption).foregroundColor(dim)
             Spacer()
-            Text("Open Mony Note").font(.headline).foregroundColor(.white)
+            Text("Open Money Note").font(.headline).foregroundColor(.white)
             Text("to show your money here").font(.caption2).foregroundColor(dim)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -251,7 +251,7 @@ struct WaterView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("💧 Water").font(.caption).foregroundColor(dim)
                 Spacer()
-                Text("Turn on water tracking in Mony Note").font(.footnote).foregroundColor(.white)
+                Text("Turn on water tracking in Money Note").font(.footnote).foregroundColor(.white)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -290,7 +290,7 @@ struct SummaryWidget: Widget {
         StaticConfiguration(kind: "MonySummary", provider: Provider()) { e in
             SummaryView(e: e).widgetBackground().widgetURL(URL(string: "monynote://open"))
         }
-        .configurationDisplayName("Mony Note")
+        .configurationDisplayName("Money Note")
         .description("Safe to spend, balance, today and this month, with a quick + button.")
         .supportedFamilies([.systemMedium, .systemLarge])
     }
@@ -440,7 +440,7 @@ struct FavoritesView: View {
         VStack(alignment: .leading, spacing: 8) {
             Header(icon: "⭐", title: "Tap a category to add")
             if favs.isEmpty {
-                EmptyHint(text: "Open Mony Note once to load your categories")
+                EmptyHint(text: "Open Money Note once to load your categories")
             } else {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 10) {
                     ForEach(favs, id: \.id) { c in
@@ -536,7 +536,7 @@ struct TodayView: View {
                 }
             }
         } else {
-            EmptyHint(text: "Open Mony Note to show today's spending")
+            EmptyHint(text: "Open Money Note to show today's spending")
         }
     }
 }
@@ -549,7 +549,7 @@ struct BudgetsView: View {
         let bs = Array((e.s?.budgets ?? []).prefix(family == .systemLarge ? 4 : 2))
         VStack(alignment: .leading, spacing: 8) {
             Header(icon: "🎯", title: "Budgets")
-            if bs.isEmpty { EmptyHint(text: "Create a budget in Mony Note") }
+            if bs.isEmpty { EmptyHint(text: "Create a budget in Money Note") }
             ForEach(Array(bs.enumerated()), id: \.offset) { _, b in
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
@@ -635,7 +635,7 @@ struct FriendsView: View {
                 Text(f.give).font(.system(size: 16, weight: .bold, design: .rounded)).foregroundColor(red).lineLimit(1).minimumScaleFactor(0.6).rolling()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-        } else { EmptyHint(text: "Open Mony Note to show your friends ledger") }
+        } else { EmptyHint(text: "Open Money Note to show your friends ledger") }
     }
 }
 
@@ -657,7 +657,7 @@ struct GoalView: View {
                 Text("\(g.saved) of \(g.target)").font(.system(size: 10)).foregroundColor(dim).lineLimit(1).minimumScaleFactor(0.6)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else { EmptyHint(text: "Create a saving goal in Mony Note") }
+        } else { EmptyHint(text: "Create a saving goal in Money Note") }
     }
 }
 
@@ -846,7 +846,7 @@ struct MyWidgetQuery: EntityQuery {
 @available(iOSApplicationExtension 17.0, *)
 struct PickMyWidget: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "Choose widget"
-    static var description = IntentDescription("Pick one of the widgets you made in Mony Note.")
+    static var description = IntentDescription("Pick one of the widgets you made in Money Note.")
     @Parameter(title: "Widget") var widget: MyWidgetEntity?
 }
 
@@ -884,7 +884,7 @@ struct MyWidgetView: View {
                 Text("🧩 My widget").font(.caption).foregroundColor(dim)
                 Spacer()
                 Text("Make a widget").font(.headline).foregroundColor(.white)
-                Text("Mony Note → More → Widgets → +").font(.caption2).foregroundColor(dim)
+                Text("Money Note → More → Widgets → +").font(.caption2).foregroundColor(dim)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -954,7 +954,7 @@ struct MyWidget: Widget {
                 .widgetURL(URL(string: e.w?.url ?? "monynote://open"))
         }
         .configurationDisplayName("My widget")
-        .description("Any widget you designed in Mony Note. Long-press → Edit Widget to choose which.")
+        .description("Any widget you designed in Money Note. Long-press → Edit Widget to choose which.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
@@ -995,7 +995,7 @@ extension Summary {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         water = try? c.decodeIfPresent(Water.self, forKey: .water)
-        safe = (try? c.decode(Safe.self, forKey: .safe)) ?? Safe(value: "—", sub: "Open Mony Note once", tone: "good", progress: 0)
+        safe = (try? c.decode(Safe.self, forKey: .safe)) ?? Safe(value: "—", sub: "Open Money Note once", tone: "good", progress: 0)
         balance = (try? c.decode(String.self, forKey: .balance)) ?? "—"
         today = (try? c.decode(String.self, forKey: .today)) ?? "—"
         month = (try? c.decode(String.self, forKey: .month)) ?? "—"
@@ -1117,7 +1117,7 @@ struct LockWaterView: View {
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 2) {
                 Text("💧 Water").font(.caption2)
-                Text(w?.text ?? "Turn on in Mony Note").font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+                Text(w?.text ?? "Turn on in Money Note").font(.headline).lineLimit(1).minimumScaleFactor(0.7)
                 if let w = w { Gauge(value: min(1, w.pct)) { EmptyView() }.gaugeStyle(.accessoryLinearCapacity) }
                 Text(w.map { "Tap: +\($0.quick) \($0.unit)" } ?? "").font(.caption2)
             }
@@ -1164,7 +1164,7 @@ struct LockBillView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text("🧾 Next payment").font(.caption2)
                 Text(b.map { "\($0.emoji) \($0.name)" } ?? "Nothing due").font(.headline).lineLimit(1)
-                Text(b.map { "\($0.when) · \($0.amount)" } ?? "Add bills in Mony Note").font(.caption2).lineLimit(1)
+                Text(b.map { "\($0.when) · \($0.amount)" } ?? "Add bills in Money Note").font(.caption2).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -1231,7 +1231,7 @@ struct LockMonyWidgets: WidgetBundle {
 // ═════════ Enter money right inside the widget — the app never opens ═════════
 // iPhone widgets can't show a text box, so the "Quick entry" widget has its own keypad (iOS 17 interactive widgets).
 // Every key is a tiny action that runs in the background; Save puts the entry in the shared queue and
-// Mony Note adds it the next time it opens.
+// Money Note adds it the next time it opens.
 
 enum Pad {
     static var d: UserDefaults? { MonyShared.defaults }
@@ -1334,7 +1334,7 @@ struct PadSaveIntent: AppIntent {
 @available(iOS 17.0, *)
 struct LogWaterIntent: AppIntent {
     static var title: LocalizedStringResource = "Log a glass of water"
-    static var description = IntentDescription("Adds a glass of water in Mony Note without opening the app.")
+    static var description = IntentDescription("Adds a glass of water in Money Note without opening the app.")
     static var openAppWhenRun: Bool = false
     @Parameter(title: "Millilitres", default: 250) var ml: Int
     init() {}
@@ -1475,7 +1475,7 @@ struct PadWidget: Widget {
 }
 
 // ═════════ Control Center & Lock Screen buttons (iOS 18) ═════════
-// These run Mony Note's actions in a system pop-up — "How much?" → "Which category?" — without opening the app.
+// These run Money Note's actions in a system pop-up — "How much?" → "Which category?" — without opening the app.
 
 struct WidgetExpenseCats: DynamicOptionsProvider {
     func results() async throws -> [String] {
@@ -1493,7 +1493,7 @@ struct WidgetIncomeCats: DynamicOptionsProvider {
 @available(iOS 18.0, *)
 struct ControlSpendIntent: AppIntent {
     static var title: LocalizedStringResource = "Add expense"
-    static var description = IntentDescription("Asks how much, which category and a note — without opening Mony Note.")
+    static var description = IntentDescription("Asks how much, which category and a note — without opening Money Note.")
     static var openAppWhenRun: Bool = false
     static var isDiscoverable: Bool = false
     @Parameter(title: "Amount", requestValueDialog: IntentDialog("How much did you spend?")) var amount: Double
@@ -1529,7 +1529,7 @@ struct SpendControl: ControlWidget {
             }
         }
         .displayName("Add expense")
-        .description("Asks how much and which category in a pop-up. Mony Note stays closed.")
+        .description("Asks how much and which category in a pop-up. Money Note stays closed.")
     }
 }
 

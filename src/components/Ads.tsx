@@ -4,7 +4,7 @@
  *  - iPhone / Android: an AdMob banner above the tab bar (needs VITE_ADMOB_IOS_BANNER / VITE_ADMOB_ANDROID_BANNER).
  *    Consent (GDPR / UMP) and Apple's tracking prompt are asked first; without consent only non-personalised ads.
  *  - Website: a Google AdSense unit (needs VITE_ADSENSE_CLIENT + VITE_ADSENSE_SLOT).
- *  - Windows app, or when no ad ids are set: a small "Mony Note Pro" banner of our own
+ *  - Windows app, or when no ad ids are set: a small "Money Note Pro" banner of our own
  *    (AdSense is not allowed inside desktop apps).
  */
 import { Capacitor } from '@capacitor/core'
@@ -106,7 +106,7 @@ function AdSenseUnit() {
 
 // ───────── our own banner (Windows, or before ad ids are set) ─────────
 const HOUSE = [
-  { e: '👑', t: 'Go ad-free with Mony Note Pro', s: 'No ads and unlimited entries' },
+  { e: '👑', t: 'Go ad-free with Money Note Pro', s: 'No ads and unlimited entries' },
   { e: '♾️', t: 'Unlimited entries with Pro', s: 'Monthly or yearly, cancel any time' },
   { e: '🚫', t: 'Tired of ads?', s: 'Pro removes them everywhere' },
 ]
@@ -115,7 +115,7 @@ function HouseAd() {
   const [i] = useState(() => Math.floor(Math.random() * HOUSE.length))
   const h = HOUSE[i]
   return (
-    <motion.button className="ad-bar ad-house" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} onClick={() => push('pro')} aria-label={`${h.t}. Open Mony Note Pro`}>
+    <motion.button className="ad-bar ad-house" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} onClick={() => push('pro')} aria-label={`${h.t}. Open Money Note Pro`}>
       <span className="ad-house-e">{h.e}</span>
       <span className="ad-house-t">
         <b>{h.t}</b>

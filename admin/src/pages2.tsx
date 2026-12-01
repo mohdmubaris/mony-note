@@ -227,7 +227,7 @@ export function Push({ src }: { src: Source }) {
         </div>
         <div className="field">
           <label>Message</label>
-          <textarea className="input" rows={3} maxLength={240} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Add Mony Note to your home screen and see today's safe-to-spend at a glance." />
+          <textarea className="input" rows={3} maxLength={240} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Add Money Note to your home screen and see today's safe-to-spend at a glance." />
         </div>
         <div className="grid-2">
           <div className="field">
@@ -296,8 +296,8 @@ export function Push({ src }: { src: Source }) {
 const DONATION_DEFAULT: DonationConfig = {
   enabled: true,
   url: '',
-  title: 'Keep Mony Note free',
-  message: 'Mony Note is free, private and has no ads. If it helps you, a small donation keeps it growing for everyone.',
+  title: 'Keep Money Note free',
+  message: 'Money Note is free, private and has no ads. If it helps you, a small donation keeps it growing for everyone.',
   button: 'Donate',
   everyDays: 30,
   minDays: 7,

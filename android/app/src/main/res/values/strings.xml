@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Mony Note</string>
-    <string name="title_activity_main">Mony Note</string>
+    <string name="app_name">Money Note</string>
+    <string name="title_activity_main">Money Note</string>
     <string name="package_name">com.monynote.app</string>
     <string name="custom_url_scheme">com.monynote.app</string>
     <string name="widget_safe_desc">Safe to spend today</string>
@@ -12,6 +12,6 @@
     <string name="sc_income">Add income</string>
     <string name="widget_favs_desc">Your favourite categories — tap, type the amount, done</string>
     <string name="widget_presets_desc">Your usual expenses — one tap saves them</string>
-    <string name="widget_custom_desc">Any widget you designed in Mony Note</string>
+    <string name="widget_custom_desc">Any widget you designed in Money Note</string>
     <string name="widget_today_desc">Spent today and your latest entries</string>
 </resources>

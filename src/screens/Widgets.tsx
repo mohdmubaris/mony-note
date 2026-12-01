@@ -38,7 +38,7 @@ export function usePhonePin() {
     if (plat === 'android') {
       const r = await pinPhoneWidget(w.id!)
       if (r.ok) toast('Tap “Add” to place it on your home screen', '📱')
-      else toast('Long-press your home screen → Widgets → Mony Note → “My widget”', '📱')
+      else toast('Long-press your home screen → Widgets → Money Note → “My widget”', '📱')
     } else setHowTo(plat === 'ios' ? 'ios' : 'web')
   }
   const sheet = (
@@ -47,7 +47,7 @@ export function usePhonePin() {
         <ol className="howto">
           <li>Go to your iPhone home screen and <b>long-press</b> an empty spot until the apps jiggle.</li>
           <li>
-            Tap <b>Edit</b> (top-left) → <b>Add Widget</b> → search <b>Mony Note</b>.
+            Tap <b>Edit</b> (top-left) → <b>Add Widget</b> → search <b>Money Note</b>.
           </li>
           <li>
             Swipe to <b>My widget</b>, choose a size, tap <b>Add Widget</b>.
@@ -58,7 +58,7 @@ export function usePhonePin() {
         </ol>
       ) : (
         <p className="muted">
-          Install the Mony Note app on your iPhone or Android phone. Your widgets sync there automatically — then long-press the home screen → Widgets → Mony Note → <b>My widget</b>.
+          Install the Money Note app on your iPhone or Android phone. Your widgets sync there automatically — then long-press the home screen → Widgets → Money Note → <b>My widget</b>.
         </p>
       )}
       <button className="btn primary block mt" onClick={() => setHowTo(null)}>
@@ -380,7 +380,7 @@ export function WidgetsScreen({ d }: { d: AppData }) {
         <div>
           <b>On your phone & computer home screen</b>
           <p className="muted" style={{ margin: '4px 0 0', fontSize: 14, lineHeight: 1.5 }}>
-            Every widget you design here can go on your phone: long-press your home screen → Widgets → Mony Note → <b>My widget</b>, then pick which one. On Android, “Add to phone home screen” places it for you.
+            Every widget you design here can go on your phone: long-press your home screen → Widgets → Money Note → <b>My widget</b>, then pick which one. On Android, “Add to phone home screen” places it for you.
           </p>
         </div>
       </div>

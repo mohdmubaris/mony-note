@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * ONE-TIME: makes YOU the single owner (super-admin) of Mony Note.
+ * ONE-TIME: makes YOU the single owner (super-admin) of Money Note.
  *
  * Run on your own computer only:
  *   cd functions
@@ -73,7 +73,7 @@ await auth.revokeRefreshTokens(user.uid)
 await lockRef.set({ uid: user.uid, email, at: FieldValue.serverTimestamp() })
 await db.collection('audit').add({ actor: 'cli', action: flag ? 'owner.transfer' : 'owner.create', detail: { email }, at: FieldValue.serverTimestamp() })
 
-console.log(`✔ ${email} is now the OWNER of Mony Note.`)
+console.log(`✔ ${email} is now the OWNER of Money Note.`)
 if (link) console.log(`\nSet your password with this one-time link:\n${link}\n`)
 console.log('Next: sign in at your admin site, then turn on 2-step verification (MFA) for this account.')
 process.exit(0)

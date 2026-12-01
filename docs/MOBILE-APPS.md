@@ -1,4 +1,4 @@
-# Mony Note: Android APK & iPhone app (without the app stores)
+# Money Note: Android APK & iPhone app (without the app stores)
 
 GitHub builds the phone apps for you in the cloud. You **don't need Android Studio or a Mac**.
 
@@ -30,7 +30,7 @@ git init
 git add .
 ```
 ```powershell
-git commit -m "Mony Note first version"
+git commit -m "Money Note first version"
 ```
 ```powershell
 git branch -M main
@@ -112,7 +112,7 @@ keytool -genkeypair -v -keystore "$HOME\mony-note.keystore" -alias mony -keyalg 
 2. On the phone, tap the file.
 3. Android asks to allow installs from this source → **Settings** → turn on **Allow from this source** → back.
 4. Tap **Install**. If Play Protect warns about an unknown app → **More details** → **Install anyway**.
-5. Open **Mony Note**.
+5. Open **Money Note**.
 
 **Updating:** build a new APK the same way and install it over the old one. Your data stays (as long as you set up the signing key in 2.1).
 
@@ -124,7 +124,7 @@ Apple only allows apps outside the App Store to be installed when they're signed
 
 ### 3.1 Build the iPhone file on GitHub
 1. GitHub → **Actions** → **Build iOS IPA** → **Run workflow**.
-2. Wait about 10–20 minutes → open the run → **Artifacts** → download **mony-note-ios** → unzip → `MonyNote-unsigned.ipa`.
+2. Wait about 10–20 minutes → open the run → **Artifacts** → download **mony-note-ios** → unzip → `MoneyNote-unsigned.ipa`.
 
 ### 3.2 Prepare your Windows PC (one time)
 1. Install **iTunes** and **iCloud** from **apple.com** (the *web downloads*, not the Microsoft Store versions; Sideloadly needs these).
@@ -139,10 +139,10 @@ Settings → **Privacy & Security** → **Developer Mode** → on → the iPhone
 
 ### 3.4 Install
 1. Open Sideloadly → it shows your iPhone.
-2. Drag `MonyNote-unsigned.ipa` into Sideloadly.
+2. Drag `MoneyNote-unsigned.ipa` into Sideloadly.
 3. Enter your **Apple ID** email → **Start** → enter the password and the 2-step code when asked.
 4. When it says **Done**, go to the iPhone: Settings → **General** → **VPN & Device Management** → tap your Apple ID → **Trust**.
-5. Open **Mony Note** from the home screen.
+5. Open **Money Note** from the home screen.
 
 ### 3.5 Important limits
 | Apple ID type | App keeps working for | Notes |
@@ -159,7 +159,7 @@ Open `ios/App/App.xcodeproj` in Xcode → **Signing & Capabilities** → choose 
 ---
 
 ## Part 4: Windows
-Already built: `release/Mony Note-Setup-1.0.0.exe` (or run `npm run desktop:build`).
+Already built: `release/Money Note-Setup-1.0.0.exe` (or run `npm run desktop:build`).
 
 ---
 

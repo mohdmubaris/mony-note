@@ -19,7 +19,7 @@ import org.json.JSONObject;
 
 /**
  * Android's "lock screen widgets": most phones don't allow real widgets on the lock screen,
- * so Mony Note offers the same one-tap entry in the places that DO show there:
+ * so Money Note offers the same one-tap entry in the places that DO show there:
  *  • a quiet, pinned "Quick add" notification (Expense · Income · +Water) — optional, off by default
  *  • Quick Settings tiles (swipe down, even when locked): Add expense, Add income, Water, Scan receipt, Next bill
  * The quick-add pop-up opens over the lock screen and only shows category names (no balances).
@@ -139,7 +139,7 @@ public final class LockBar {
     public static class IncomeTile extends TileService {
         @Override
         public void onStartListening() {
-            label(this, "Add income", "Mony Note");
+            label(this, "Add income", "Money Note");
         }
 
         @SuppressLint("StartActivityAndCollapseDeprecated")
@@ -153,7 +153,7 @@ public final class LockBar {
         @Override
         public void onStartListening() {
             JSONObject w = data(this).optJSONObject("water");
-            label(this, w != null ? "+" + w.optInt("quick", 250) + " " + w.optString("unit", "ml") + " water" : "Water", w != null ? w.optString("text") : "Turn on in Mony Note");
+            label(this, w != null ? "+" + w.optInt("quick", 250) + " " + w.optString("unit", "ml") + " water" : "Water", w != null ? w.optString("text") : "Turn on in Money Note");
         }
 
         @Override
@@ -184,7 +184,7 @@ public final class LockBar {
     public static class ScanTile extends TileService {
         @Override
         public void onStartListening() {
-            label(this, "Scan receipt", "Mony Note");
+            label(this, "Scan receipt", "Money Note");
         }
 
         @SuppressLint("StartActivityAndCollapseDeprecated")

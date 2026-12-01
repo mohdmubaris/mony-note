@@ -51,8 +51,8 @@ export default defineConfig({
         ],
       },
       manifest: {
-        name: 'Mony Note',
-        short_name: 'Mony Note',
+        name: 'Money Note',
+        short_name: 'Money Note',
         description: 'Track every moment of your money.',
         start_url: './',
         scope: './',
@@ -70,7 +70,7 @@ export default defineConfig({
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
-        // "Share" a bank SMS / email from any app → lands in Mony Note's capture inbox
+        // "Share" a bank SMS / email from any app → lands in Money Note's capture inbox
         share_target: {
           action: './',
           method: 'GET',

@@ -4,7 +4,7 @@
  *
  * ⚠️ Before publishing: fill in OWNER, CONTACT_EMAIL and COUNTRY, and have a lawyer review the text.
  */
-export const OWNER = 'Mony Note'
+export const OWNER = 'Money Note'
 export const CONTACT_EMAIL = 'support@your-domain.com'
 export const COUNTRY = 'the United Arab Emirates'
 export const UPDATED = '25 November 2026'
@@ -21,7 +21,7 @@ export interface LegalDocDef {
 
 export const PRIVACY: LegalDocDef = {
   title: 'Privacy Policy',
-  intro: `Mony Note is a money tracker. Your financial data belongs to you. This policy explains, in plain words, what stays on your device, what is stored online if you choose to create an account, and the choices you have.`,
+  intro: `Money Note is a money tracker. Your financial data belongs to you. This policy explains, in plain words, what stays on your device, what is stored online if you choose to create an account, and the choices you have.`,
   sections: [
     {
       h: 'The short version',
@@ -29,7 +29,7 @@ export const PRIVACY: LegalDocDef = {
         'Without an account, your transactions, balances, budgets, goals, friends ledger, receipts and bank messages stay on your device.',
         'With an account, the same data (except receipt photos and captured bank messages) is synced between your own devices as an encrypted copy that only your signed-in account can open.',
         'We never sell your data, and your money data is never used for ads.',
-        'On the free plan, after the first 60 days or 300 entries, the app shows ads. On iPhone and Android these come from Google AdMob, on the website from Google AdSense. Google may use your device\'s advertising identifier and cookies to show and measure ads, only as allowed by the consent you give (you are asked first where the law requires it; on iPhone, Apple asks whether apps may track you). The Windows app shows only our own Mony Note Pro banner. Pro has no ads.',
+        'On the free plan, after the first 60 days or 300 entries, the app shows ads. On iPhone and Android these come from Google AdMob, on the website from Google AdSense. Google may use your device\'s advertising identifier and cookies to show and measure ads, only as allowed by the consent you give (you are asked first where the law requires it; on iPhone, Apple asks whether apps may track you). The Windows app shows only our own Money Note Pro banner. Pro has no ads.',
         'If you turn on cloud backup, it is encrypted on your device with a passphrase only you know — we cannot read it.',
         'You can download or delete your data at any time from inside the app.',
       ],
@@ -46,7 +46,7 @@ export const PRIVACY: LegalDocDef = {
     {
       h: 'If you create an account (optional)',
       p: [
-        'You can use Mony Note without an account. If you sign in, we store: your name, e-mail address and profile details you choose to add (e.g. country), and how you signed in (e-mail, Google, Apple or Facebook).',
+        'You can use Money Note without an account. If you sign in, we store: your name, e-mail address and profile details you choose to add (e.g. country), and how you signed in (e-mail, Google, Apple or Facebook).',
         'To keep the app reliable we also store: the platform and app version you use, when you were last active, and simple usage counts (for example the number of transactions or budgets you have — never the amounts, notes or merchants).',
         'When you sign in with Google, Apple or Facebook, that provider shares your name, e-mail and profile picture with us, according to your settings with them.',
       ],
@@ -77,7 +77,7 @@ export const PRIVACY: LegalDocDef = {
     {
       h: 'Payments',
       p: [
-        'Mony Note Pro is paid through the App Store or Google Play, under their own terms and privacy policies. We never receive your card or bank details — only whether your account has an active subscription and until when.',
+        'Money Note Pro is paid through the App Store or Google Play, under their own terms and privacy policies. We never receive your card or bank details — only whether your account has an active subscription and until when.',
         'Subscriptions are checked by RevenueCat, a service that verifies App Store and Google Play receipts for us. To link a purchase to your account, your account id is sent with it.',
       ],
     },
@@ -89,7 +89,7 @@ export const PRIVACY: LegalDocDef = {
       ],
     },
     {
-      h: 'Who at Mony Note can see what',
+      h: 'Who at Money Note can see what',
       p: [
         'Our team can see account profiles, usage counts, support messages and crash reports — never your amounts, transactions, notes, friends ledger or backups.',
         'Admin access requires 2-step verification and every admin action is recorded in an audit log.',
@@ -116,7 +116,7 @@ export const PRIVACY: LegalDocDef = {
     },
     {
       h: 'Children',
-      p: ['Mony Note is not intended for children under 13 (or under 16 in the European Union). We do not knowingly collect their data.'],
+      p: ['Money Note is not intended for children under 13 (or under 16 in the European Union). We do not knowingly collect their data.'],
     },
     {
       h: 'Changes and contact',
@@ -127,19 +127,19 @@ export const PRIVACY: LegalDocDef = {
 
 export const TERMS: LegalDocDef = {
   title: 'Terms of Use',
-  intro: `These terms apply when you use Mony Note on the web, iPhone, Android or Windows. By using the app you agree to them.`,
+  intro: `These terms apply when you use Money Note on the web, iPhone, Android or Windows. By using the app you agree to them.`,
   sections: [
     {
-      h: 'Free plan, ads and Mony Note Pro',
+      h: 'Free plan, ads and Money Note Pro',
       p: [
-        'Mony Note is free. There are no ads for your first 60 days or 300 recorded entries, whichever comes first (counted from the first time you use the app, or for an account the first time it is used on any device; reinstalling does not restart it). After that the free plan shows ads.',
-        'The free plan includes up to 1,000 entries. After that a Mony Note Pro subscription is needed to add new entries. You can always open, view, edit, export and delete everything you already have. Pro removes ads and the entry limit. Pro is a monthly or yearly subscription bought in the Mony Note app through the App Store or Google Play, at the price shown there (about $1 per month). It renews automatically until you cancel it in your Apple ID or Google Play subscription settings, at least 24 hours before the renewal; it then stays active until the end of the paid period. The App Store or Google Play handles payment and refunds under its own terms.',
+        'Money Note is free. There are no ads for your first 60 days or 300 recorded entries, whichever comes first (counted from the first time you use the app, or for an account the first time it is used on any device; reinstalling does not restart it). After that the free plan shows ads.',
+        'The free plan includes up to 1,000 entries. After that a Money Note Pro subscription is needed to add new entries. You can always open, view, edit, export and delete everything you already have. Pro removes ads and the entry limit. Pro is a monthly or yearly subscription bought in the Money Note app through the App Store or Google Play, at the price shown there (about $1 per month). It renews automatically until you cancel it in your Apple ID or Google Play subscription settings, at least 24 hours before the renewal; it then stays active until the end of the paid period. The App Store or Google Play handles payment and refunds under its own terms.',
         'Pro bought while signed in belongs to your account and also works on the website and the Windows app. You can always delete your data, even without Pro.',
-        '"Pro for life" is not sold; it is only given by Mony Note.',
+        '"Pro for life" is not sold; it is only given by Money Note.',
         'People who unlocked "Pro for life" with a donation before 15 December 2026 keep it.',
       ],
     },
-    { h: 'Not financial advice', p: ['Mony Note helps you record and understand your money. Figures such as "Safe to spend", budgets and insights are estimates based on what you enter. They are not financial, tax or legal advice.'] },
+    { h: 'Not financial advice', p: ['Money Note helps you record and understand your money. Figures such as "Safe to spend", budgets and insights are estimates based on what you enter. They are not financial, tax or legal advice.'] },
     {
       h: 'Automatic detection',
       p: ['Bank-message capture, receipt scanning and exchange rates are automated and may sometimes be wrong. Please check amounts before relying on them. Exchange rates are indicative.'],
@@ -162,11 +162,11 @@ export const TERMS: LegalDocDef = {
     {
       h: 'Availability and liability',
       p: [
-        'We work hard to keep Mony Note reliable, but it is provided "as is" without guarantees that it will always be available or error-free.',
+        'We work hard to keep Money Note reliable, but it is provided "as is" without guarantees that it will always be available or error-free.',
         `To the extent permitted by law, ${OWNER} is not liable for indirect losses or for decisions you make based on the app. Nothing in these terms limits rights you have under consumer law.`,
       ],
     },
-    { h: 'Ending use', p: ['You can stop using Mony Note and delete your account at any time from Privacy settings.'] },
+    { h: 'Ending use', p: ['You can stop using Money Note and delete your account at any time from Privacy settings.'] },
     { h: 'Changes', p: ['We may update these terms. If changes are important we will tell you in the app. Continuing to use the app means you accept the updated terms.'] },
     { h: 'Law and contact', p: [`These terms are governed by the laws of ${COUNTRY}. Questions? Contact ${OWNER} at ${CONTACT_EMAIL}.`] },
   ],
@@ -181,14 +181,14 @@ export function legalHtml(doc: LegalDocDef, other: { href: string; label: string
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>${doc.title} · Mony Note</title>
+<title>${doc.title} · Money Note</title>
 <meta name="description" content="${esc(doc.intro.slice(0, 150))}" />
 <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 <link rel="stylesheet" href="./legal.css" />
 </head>
 <body>
 <main>
-<a class="brand" href="./"><img src="./favicon.svg" width="36" height="36" alt="" /> Mony Note</a>
+<a class="brand" href="./"><img src="./favicon.svg" width="36" height="36" alt="" /> Money Note</a>
 <h1>${doc.title}</h1>
 <p class="updated">Last updated: ${UPDATED}</p>
 <p class="intro">${esc(doc.intro)}</p>

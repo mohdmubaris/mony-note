@@ -20,7 +20,7 @@
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
 
-# ── Mony Note ──
+# ── Money Note ──
 # Capacitor finds plugins and their methods by reflection
 -keep class com.getcapacitor.** { *; }
 -keep @com.getcapacitor.annotation.CapacitorPlugin public class * { *; }

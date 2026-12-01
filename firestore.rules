@@ -1,7 +1,7 @@
 rules_version = '2';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Mony Note security rules (deny by default — anything not listed is blocked)
+// Money Note security rules (deny by default — anything not listed is blocked)
 //
 // Roles live in Firebase Auth *custom claims* (request.auth.token.role).
 // Custom claims can ONLY be set with the Firebase Admin SDK (server / your PC),

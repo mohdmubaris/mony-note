@@ -39,7 +39,7 @@ describe('donation link safety & polite asking', () => {
   it('asks an engaged user, then waits after "Maybe later", never after "Don\'t ask again"', async () => {
     await setSetting('firstOpen', Date.now() - 10 * 86400000)
     await db.transactions.bulkAdd(Array.from({ length: 25 }, (_, i) => ({ type: 'expense' as const, amount: 1, date: '2026-11-01T10:00', accountId: 1, source: 'manual' as const, createdAt: i })))
-    // the donation pop-up is retired (Mony Note Pro replaced it): never asks, whatever the answers
+    // the donation pop-up is retired (Money Note Pro replaced it): never asks, whatever the answers
     expect(await shouldAskForDonation()).toBe(false)
     await donationAnswer('later')
     expect(await shouldAskForDonation()).toBe(false)

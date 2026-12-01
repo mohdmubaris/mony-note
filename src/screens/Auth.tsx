@@ -93,7 +93,7 @@ export function AuthScreen({ onAuthed, onGuest }: { onAuthed: (u: AppUser, remem
           <Logo size={84} />
         </motion.div>
         <h1>{mode === 'signup' ? 'Create your account' : mode === 'forgot' ? 'Reset password' : 'Welcome back'}</h1>
-        <p className="muted">{mode === 'signup' ? 'Back up your money notes and use them on every device.' : mode === 'forgot' ? "We'll email you a link to set a new password." : 'Sign in to continue to Mony Note.'}</p>
+        <p className="muted">{mode === 'signup' ? 'Back up your money notes and use them on every device.' : mode === 'forgot' ? "We'll email you a link to set a new password." : 'Sign in to continue to Money Note.'}</p>
       </div>
 
       <motion.div className="auth-card glass" key={shake} animate={shake ? { x: [0, -10, 10, -6, 6, 0] } : {}} transition={{ duration: 0.4 }}>

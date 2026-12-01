@@ -47,7 +47,7 @@ export function QuickAddGuide() {
             </motion.span>
           ))}
         </motion.div>
-        <p className="muted">Record a spending in seconds — without opening Mony Note. It appears in the app automatically.</p>
+        <p className="muted">Record a spending in seconds — without opening Money Note. It appears in the app automatically.</p>
       </div>
       <div className="mb">
         <Segmented
@@ -63,16 +63,16 @@ export function QuickAddGuide() {
 
       {p === 'iphone' && link && link.state !== 'n/a' && (
         <div className={`qa-link ${link.state === 'ok' ? 'ok' : 'bad'}`}>
-          <b>{link.state === 'ok' ? '✅ Widgets are connected' : link.state === 'not-seen' ? '⏳ Widgets not checked in yet' : '⚠️ Widgets can\'t reach Mony Note'}</b>
+          <b>{link.state === 'ok' ? '✅ Widgets are connected' : link.state === 'not-seen' ? '⏳ Widgets not checked in yet' : '⚠️ Widgets can\'t reach Money Note'}</b>
           <span>
             {link.state === 'ok' && <>Entries from widgets and the Lock Screen arrive when you open the app. Last seen {new Date(link.seen!).toLocaleString()}.</>}
-            {link.state === 'not-seen' && <>Add any Mony Note widget to your Home Screen, wait a few seconds, then come back here.</>}
+            {link.state === 'not-seen' && <>Add any Money Note widget to your Home Screen, wait a few seconds, then come back here.</>}
             {(link.state === 'no-group' || link.state === 'other-group') && (
               <>
                 This install has no shared storage between the app and its widgets, so widgets show “Turn on…” / default categories and anything saved on them never reaches the app. That comes from how the app was signed: reinstall it with a tool that keeps <b>App Groups</b> (for example AltStore or SideStore with your Apple ID), then open the app once. Siri, Back Tap and the Action Button still work — they save inside the app.
               </>
             )}
-            {link.state === 'old-app' && <>Update the Mony Note app to check this.</>}
+            {link.state === 'old-app' && <>Update the Money Note app to check this.</>}
           </span>
           {link.group && <small>Group: {link.group}</small>}
         </div>
@@ -89,9 +89,9 @@ export function QuickAddGuide() {
                 Long-press the Lock Screen → <b>Customize</b> → <b>Lock Screen</b> → tap the widget area.
               </>,
               <>
-                Pick <b>Mony Note</b>: <b>Spend</b>, <b>Income</b>, <b>Scan</b>, <b>Favourite category</b>, <b>Water</b>, <b>Next bill</b>, <b>One-tap usual</b>, <b>Today</b>, <b>Safe to spend</b>.
+                Pick <b>Money Note</b>: <b>Spend</b>, <b>Income</b>, <b>Scan</b>, <b>Favourite category</b>, <b>Water</b>, <b>Next bill</b>, <b>One-tap usual</b>, <b>Today</b>, <b>Safe to spend</b>.
               </>,
-              <>Spend / Income / Scan open Mony Note straight at the amount (iPhone always opens the app from a Lock Screen widget). The 💧 Water ring and ⚡ One-tap usual save without opening. For a pop-up without the app, use the buttons below.</>,
+              <>Spend / Income / Scan open Money Note straight at the amount (iPhone always opens the app from a Lock Screen widget). The 💧 Water ring and ⚡ One-tap usual save without opening. For a pop-up without the app, use the buttons below.</>,
             ]}
           />
           <Card
@@ -101,7 +101,7 @@ export function QuickAddGuide() {
             sub="Asks the amount, the category and a note, right where you are"
             steps={[
               <>
-                Open the <b>Shortcuts</b> app → <b>+</b> → search <b>Mony Note</b> → choose <b>Add expense</b> → <b>Done</b>.
+                Open the <b>Shortcuts</b> app → <b>+</b> → search <b>Money Note</b> → choose <b>Add expense</b> → <b>Done</b>.
               </>,
               <>
                 Open <b>Settings → Accessibility → Touch → Back Tap → Double Tap</b>.
@@ -111,19 +111,19 @@ export function QuickAddGuide() {
               </>,
             ]}
           />
-          <Card e="🔘" t="Action Button (iPhone 15 Pro and newer)" sub="Press and hold the side button" steps={[<>Settings → <b>Action Button</b> → swipe to <b>Shortcut</b>.</>, <>Choose <b>Mony Note → Add expense</b>.</>]} />
-          <Card e="🗣️" t="Siri" sub="Hands-free, no setup" steps={[<>Say “<b>Hey Siri, add expense in Mony Note</b>” (or “Mony Note income”).</>]} />
+          <Card e="🔘" t="Action Button (iPhone 15 Pro and newer)" sub="Press and hold the side button" steps={[<>Settings → <b>Action Button</b> → swipe to <b>Shortcut</b>.</>, <>Choose <b>Money Note → Add expense</b>.</>]} />
+          <Card e="🗣️" t="Siri" sub="Hands-free, no setup" steps={[<>Say “<b>Hey Siri, add expense in Money Note</b>” (or “Money Note income”).</>]} />
           <Card
             best
             e="🎛️"
             t="Lock Screen & Control Center buttons (iOS 18)"
-            sub="A pop-up asks how much → which category. Mony Note stays closed."
+            sub="A pop-up asks how much → which category. Money Note stays closed."
             steps={[
               <>
-                Lock Screen: long-press → <b>Customize</b> → <b>Lock Screen</b> → tap the <b>flashlight</b> or <b>camera</b> button → <b>−</b> → <b>+</b> → search <b>Mony Note</b> → <b>Add expense</b>.
+                Lock Screen: long-press → <b>Customize</b> → <b>Lock Screen</b> → tap the <b>flashlight</b> or <b>camera</b> button → <b>−</b> → <b>+</b> → search <b>Money Note</b> → <b>Add expense</b>.
               </>,
               <>
-                Control Center: swipe down from the top-right → <b>+</b> → <b>Add a Control</b> → <b>Mony Note</b>: <b>Add expense</b>, <b>Add income</b>, <b>Log water</b>.
+                Control Center: swipe down from the top-right → <b>+</b> → <b>Add a Control</b> → <b>Money Note</b>: <b>Add expense</b>, <b>Add income</b>, <b>Log water</b>.
               </>,
             ]}
           />
@@ -132,13 +132,13 @@ export function QuickAddGuide() {
             e="🔢"
             t="Keypad widget — type the amount on the Home Screen"
             sub="iOS 17+: tap the numbers, pick a category, Save. The app never opens."
-            steps={[<>Long-press the Home Screen → <b>Edit</b> → <b>Add Widget</b> → <b>Mony Note</b> → <b>Quick entry (keypad)</b> (large = full keypad, medium = +1/+5/+10/+50).</>]}
+            steps={[<>Long-press the Home Screen → <b>Edit</b> → <b>Add Widget</b> → <b>Money Note</b> → <b>Quick entry (keypad)</b> (large = full keypad, medium = +1/+5/+10/+50).</>]}
           />
           <Card
             best
             e="🧩"
             t="Home-screen widgets"
-            sub="Long-press the home screen → + → Mony Note"
+            sub="Long-press the home screen → + → Money Note"
             steps={[
               <>
                 <b>One-tap usual</b> — your frequent entries (☕ Coffee 15). One tap saves them, the app stays closed.
@@ -151,7 +151,7 @@ export function QuickAddGuide() {
               </>,
             ]}
           />
-          <Card e="📱" t="Home-screen icon" sub="An “Add expense” icon next to your apps" steps={[<>In Shortcuts, long-press <b>Add expense</b> → <b>Share</b> → <b>Add to Home Screen</b>.</>, <>Or add the <b>Mony Note</b> widget and tap its <b>+</b>.</>]} />
+          <Card e="📱" t="Home-screen icon" sub="An “Add expense” icon next to your apps" steps={[<>In Shortcuts, long-press <b>Add expense</b> → <b>Share</b> → <b>Add to Home Screen</b>.</>, <>Or add the <b>Money Note</b> widget and tap its <b>+</b>.</>]} />
         </>
       )}
 
@@ -187,9 +187,9 @@ export function QuickAddGuide() {
             steps={[
               <>Swipe down twice → ✏️ <b>Edit</b>.</>,
               <>
-                Drag in Mony Note tiles: <b>Add expense</b>, <b>Add income</b>, <b>Water</b> (+1 glass in one tap), <b>Scan receipt</b>, <b>Next bill</b>.
+                Drag in Money Note tiles: <b>Add expense</b>, <b>Add income</b>, <b>Water</b> (+1 glass in one tap), <b>Scan receipt</b>, <b>Next bill</b>.
               </>,
-              <>Some phones (Samsung, tablets) also let you put Mony Note widgets right on the lock screen.</>,
+              <>Some phones (Samsung, tablets) also let you put Money Note widgets right on the lock screen.</>,
             ]}
           />
           <Card
@@ -197,12 +197,12 @@ export function QuickAddGuide() {
             e="⚡"
             t="Quick Settings tile"
             sub="Swipe down from the top — one tap, from any app"
-            steps={[<>Swipe down twice from the top of the screen → tap ✏️ <b>Edit</b>.</>, <>Drag <b>Add expense</b> (Mony Note) into your tiles.</>, <>Tap it any time: a small pop-up asks the amount, category and note.</>]}
+            steps={[<>Swipe down twice from the top of the screen → tap ✏️ <b>Edit</b>.</>, <>Drag <b>Add expense</b> (Money Note) into your tiles.</>, <>Tap it any time: a small pop-up asks the amount, category and note.</>]}
           />
           <Card
             e="🧩"
             t="Widgets"
-            sub="Long-press the home screen → Widgets → Mony Note"
+            sub="Long-press the home screen → Widgets → Money Note"
             steps={[
               <>
                 <b>One-tap usual</b> — your frequent entries; one tap saves them.
@@ -215,12 +215,12 @@ export function QuickAddGuide() {
               </>,
             ]}
           />
-          <Card e="📲" t="Long-press the app icon" sub="Add expense / Add income shortcuts" steps={[<>Long-press the <b>Mony Note</b> icon → <b>Add expense</b>.</>, <>Tip: drag that shortcut onto the home screen for a one-tap icon.</>]} />
+          <Card e="📲" t="Long-press the app icon" sub="Add expense / Add income shortcuts" steps={[<>Long-press the <b>Money Note</b> icon → <b>Add expense</b>.</>, <>Tip: drag that shortcut onto the home screen for a one-tap icon.</>]} />
           <Card
             e="👆"
             t="Tap the back of your phone"
             sub="Pixel “Quick Tap”, Samsung “Back Tap” (Good Lock → RegiStar)"
-            steps={[<>Pixel: Settings → System → Gestures → <b>Quick Tap</b> → Open app → <b>Mony Note</b>.</>, <>Samsung: Good Lock → <b>RegiStar</b> → Back-Tap action → choose the <b>Add expense</b> shortcut.</>]}
+            steps={[<>Pixel: Settings → System → Gestures → <b>Quick Tap</b> → Open app → <b>Money Note</b>.</>, <>Samsung: Good Lock → <b>RegiStar</b> → Back-Tap action → choose the <b>Add expense</b> shortcut.</>]}
           />
           <Card e="📩" t="Automatic" sub="Bank SMS & payment apps ask “what was it for?”" steps={[<>More → Capture Inbox → ⚙️ → set up automatic capture.</>]} />
         </>
@@ -228,8 +228,8 @@ export function QuickAddGuide() {
 
       {p === 'computer' && (
         <>
-          <Card best e="⌨️" t="Keyboard: press N" sub="Anywhere in Mony Note" steps={[<>Press <b>N</b> for a new transaction, type the amount, pick the category, Enter.</>]} />
-          <Card e="🖥️" t="Windows tray" sub="Right-click the Mony Note icon near the clock" steps={[<>Choose <b>Add expense</b> or <b>Add income</b>.</>, <>Or turn on the <b>Desktop widget</b> from the same menu.</>]} />
+          <Card best e="⌨️" t="Keyboard: press N" sub="Anywhere in Money Note" steps={[<>Press <b>N</b> for a new transaction, type the amount, pick the category, Enter.</>]} />
+          <Card e="🖥️" t="Windows tray" sub="Right-click the Money Note icon near the clock" steps={[<>Choose <b>Add expense</b> or <b>Add income</b>.</>, <>Or turn on the <b>Desktop widget</b> from the same menu.</>]} />
           <Card e="📋" t="Paste a bank message" sub="Ctrl + V anywhere in the app" steps={[<>Copy a bank SMS or e-mail and press <b>Ctrl + V</b> — it's detected automatically.</>]} />
         </>
       )}

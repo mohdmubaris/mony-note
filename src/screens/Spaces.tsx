@@ -104,7 +104,7 @@ export function SpacesHome({ d }: { d: AppData }) {
       <div className="card mt" style={{ display: 'flex', gap: 12 }}>
         <span style={{ fontSize: 22 }}>🔐</span>
         <p className="muted" style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5 }}>
-          Shared data is end-to-end encrypted: only the members' phones can read it — not even Mony Note. You decide what you share, and can change or pause it anytime.
+          Shared data is end-to-end encrypted: only the members' phones can read it — not even Money Note. You decide what you share, and can change or pause it anytime.
         </p>
       </div>
       <CreateSpaceSheet open={create} onClose={() => setCreate(false)} onCreated={(id) => push('space', { id })} />
@@ -242,7 +242,7 @@ export function SpaceDetail({ d, id }: { d: AppData; id: string }) {
       {!space.key && !space.demo && (
         <div className="card mb" style={{ border: '1px solid color-mix(in srgb, var(--orange) 50%, transparent)' }}>
           <b>🔑 Waiting for the secure key</b>
-          <p className="muted" style={{ margin: '4px 0 0', fontSize: 14 }}>Another member's app delivers the encryption key to you automatically the next time they open Mony Note.</p>
+          <p className="muted" style={{ margin: '4px 0 0', fontSize: 14 }}>Another member's app delivers the encryption key to you automatically the next time they open Money Note.</p>
         </div>
       )}
       <div className="mb">
@@ -953,7 +953,7 @@ function InviteButton({ space }: { space: Space }) {
 function InviteSheet({ link, space, onClose }: { link: string | null; space: Space; onClose: () => void }) {
   const { toast } = useUI()
   const [qr, setQr] = useState<string | null>(null)
-  const message = `Join "${space.name}" on Mony Note so we can manage money together 👇\n${link ?? ''}\n\n(Private & end-to-end encrypted. You choose what you share.)`
+  const message = `Join "${space.name}" on Money Note so we can manage money together 👇\n${link ?? ''}\n\n(Private & end-to-end encrypted. You choose what you share.)`
   useEffect(() => {
     if (!link) return
     import('qrcode').then((Q) => Q.toDataURL(link, { margin: 1, width: 240 }).then(setQr))
@@ -978,7 +978,7 @@ function InviteSheet({ link, space, onClose }: { link: string | null; space: Spa
           >
             <Icon name="link" size={18} /> Copy
           </button>
-          <button className="btn primary" onClick={() => (navigator.share ? navigator.share({ title: `Join ${space.name} on Mony Note`, text: message }).catch(() => {}) : navigator.clipboard.writeText(message).then(() => toast('Invite copied', '🔗')))}>
+          <button className="btn primary" onClick={() => (navigator.share ? navigator.share({ title: `Join ${space.name} on Money Note`, text: message }).catch(() => {}) : navigator.clipboard.writeText(message).then(() => toast('Invite copied', '🔗')))}>
             <Icon name="share" size={18} /> Share
           </button>
         </div>

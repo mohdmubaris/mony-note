@@ -385,7 +385,7 @@ export function Notifications({ d }: { d: AppData }) {
             <Icon name="bell" />
           </span>
           <div className="main">
-            <div className="title">News & tips from Mony Note</div>
+            <div className="title">News & tips from Money Note</div>
             <div className="sub">{pushAvailable ? 'Push notifications, even when the app is closed' : 'Available once online accounts are connected'}</div>
           </div>
           <Toggle
@@ -449,7 +449,7 @@ export function Notifications({ d }: { d: AppData }) {
           <Toggle on={s.notifyCapture !== false} onChange={(v) => setSetting('notifyCapture', v)} />
         </div>
       </div>
-      <p className="note">On the web, reminders appear while Mony Note is open or installed. The phone and desktop apps deliver them in the background.</p>
+      <p className="note">On the web, reminders appear while Money Note is open or installed. The phone and desktop apps deliver them in the background.</p>
     </Screen>
   )
 }
@@ -626,7 +626,7 @@ export function Privacy({ d }: { d: AppData }) {
             </span>
             <div className="main">
               <div className="title">Block screenshots</div>
-              <div className="sub">Also hides Mony Note in the recent-apps preview</div>
+              <div className="sub">Also hides Money Note in the recent-apps preview</div>
             </div>
             <Toggle on={!!d.settings.secureScreen} onChange={(v) => setSetting('secureScreen', v)} />
           </div>
@@ -786,7 +786,7 @@ function ICloudDrive({ photos, onRestore }: { photos: boolean; onRestore: () => 
               }}
             />
           ))}
-        <Row icon="upload" color="#64D2FF" title="Restore from iCloud Drive" sub="Pick “Mony Note backup.json” · replaces current data" onClick={onRestore} />
+        <Row icon="upload" color="#64D2FF" title="Restore from iCloud Drive" sub="Pick “Money Note backup.json” · replaces current data" onClick={onRestore} />
       </div>
       <p className="note">
         {canAutoSave()
@@ -850,7 +850,7 @@ export function Support({ d }: { d: AppData }) {
     <Screen title="Support & Feedback" back pushed>
       <div className="card">
         <div className="muted" style={{ fontSize: 14, marginBottom: 10 }}>
-          How do you like Mony Note?
+          How do you like Money Note?
         </div>
         <div className="hstack" style={{ gap: 6, marginBottom: 16 }}>
           {[1, 2, 3, 4, 5].map((n) => (
@@ -905,7 +905,7 @@ export function About() {
         <div style={{ margin: '0 auto 14px', width: 84 }}>
           <Logo size={84} animated />
         </div>
-        <div style={{ fontSize: 26, fontWeight: 800 }}>Mony Note</div>
+        <div style={{ fontSize: 26, fontWeight: 800 }}>Money Note</div>
         <div className="muted">Version 1.0.0</div>
         <p className="muted" style={{ lineHeight: 1.55, maxWidth: 420, margin: '14px auto 0' }}>
           Track every moment of your money — cash, bank, cards, savings. Private, offline-first and fast on every device.

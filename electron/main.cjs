@@ -1,5 +1,5 @@
 /**
- * Mony Note for Windows (Electron).
+ * Money Note for Windows (Electron).
  * Security: sandboxed renderer, context isolation, no Node in the page, strict CSP,
  * navigation locked to the app, only https links open externally, minimal permissions.
  */
@@ -7,6 +7,10 @@ const { app, BrowserWindow, Menu, Notification, Tray, globalShortcut, ipcMain, n
 const fs = require('node:fs')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
+
+// Keep the data where it has always been: the folder is %APPDATA%/mony-note, and it
+// must never move: renaming the app would otherwise look like an empty app.
+app.setPath('userData', path.join(app.getPath('appData'), 'mony-note'))
 
 const DIST = path.join(__dirname, '..', 'dist')
 const ORIGIN = 'app://mony'
@@ -111,7 +115,7 @@ function createMain() {
     minWidth: 380,
     minHeight: 600,
     show: false,
-    title: 'Mony Note',
+    title: 'Money Note',
     backgroundColor: '#000000',
     autoHideMenuBar: true,
     icon: path.join(__dirname, 'icon.png'),
@@ -124,13 +128,13 @@ function createMain() {
   const save = () => win && !win.isMinimized() && writeState({ main: win.getNormalBounds(), maximized: win.isMaximized() })
   win.on('resize', save)
   win.on('move', save)
-  // closing keeps Mony Note in the tray (quick add + widget stay available)
+  // closing keeps Money Note in the tray (quick add + widget stay available)
   win.on('close', (e) => {
     if (quitting) return
     e.preventDefault()
     win.hide()
     if (!readState().trayHintShown && Notification.isSupported()) {
-      new Notification({ title: 'Mony Note is still running', body: 'Find it in the system tray. Right-click the icon to quit.' }).show()
+      new Notification({ title: 'Money Note is still running', body: 'Find it in the system tray. Right-click the icon to quit.' }).show()
       writeState({ trayHintShown: true })
     }
   })
@@ -162,7 +166,7 @@ function toggleWidget(force) {
     resizable: true,
     alwaysOnTop: !!s.widgetOnTop,
     skipTaskbar: true,
-    title: 'Mony Note widget',
+    title: 'Money Note widget',
     backgroundColor: '#00000000',
     webPreferences: webPreferences(),
   })
@@ -209,7 +213,7 @@ function toggleBubble(force) {
     alwaysOnTop: true,
     skipTaskbar: true,
     hasShadow: false,
-    title: 'Mony Note quick add',
+    title: 'Money Note quick add',
     backgroundColor: '#00000000',
     webPreferences: webPreferences(),
   })
@@ -257,12 +261,12 @@ function buildTray() {
   const icon = nativeImage.createFromPath(path.join(__dirname, 'tray.png'))
   if (!tray) {
     tray = new Tray(icon)
-    tray.setToolTip('Mony Note')
+    tray.setToolTip('Money Note')
     tray.on('click', () => showMain())
   }
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: 'Open Mony Note', click: () => showMain() },
+      { label: 'Open Money Note', click: () => showMain() },
       { type: 'separator' },
       { label: '💸  Add expense', click: () => showMain('?new=expense') },
       { label: '💰  Add income', click: () => showMain('?new=income') },
@@ -288,7 +292,7 @@ function buildTray() {
       },
       { type: 'separator' },
       {
-        label: 'Quit Mony Note',
+        label: 'Quit Money Note',
         click: () => {
           quitting = true
           app.quit()

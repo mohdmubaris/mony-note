@@ -93,7 +93,7 @@ public final class Prompt {
         String title = (income ? "+" : "") + money(item) + (merchant.isEmpty() ? "" : (income ? " from " : " at ") + merchant);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
 
-        // tapping the pop-up (or "More…") opens Mony Note with this transaction ready
+        // tapping the pop-up (or "More…") opens Money Note with this transaction ready
         Intent open = new Intent(c, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(EXTRA_OPEN, id);
         PendingIntent openPi = PendingIntent.getActivity(c, notifId(id), open, flags);
 
@@ -111,7 +111,7 @@ public final class Prompt {
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(new NotificationCompat.Builder(c, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_mony)
-                .setContentTitle("Mony Note")
+                .setContentTitle("Money Note")
                 .setContentText("New payment to confirm")
                 .setColor(0xFF0A84FF)
                 .build());

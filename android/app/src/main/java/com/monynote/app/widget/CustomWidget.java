@@ -26,7 +26,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * "My widget": shows any widget the person designed inside Mony Note (Widgets screen).
+ * "My widget": shows any widget the person designed inside Money Note (Widgets screen).
  * Which one is chosen when it is placed (the list below), and can be changed later (long-press → reconfigure).
  * The app writes every custom widget, already formatted, into the shared widget data ("custom").
  */
@@ -116,7 +116,7 @@ public class CustomWidget extends AppWidgetProvider {
         if (w == null) {
             v.setTextViewText(R.id.w_title, "🧩  My widget");
             v.setTextViewText(R.id.w_value, cid >= 0 ? "Widget deleted" : "Tap to choose");
-            v.setTextViewText(R.id.w_sub, cid >= 0 ? "Tap to pick another" : "Show any widget you made in Mony Note");
+            v.setTextViewText(R.id.w_sub, cid >= 0 ? "Tap to pick another" : "Show any widget you made in Money Note");
             v.setViewVisibility(R.id.w_prog, View.GONE);
             for (int r : ROWS) v.setViewVisibility(r, View.GONE);
             v.setInt(R.id.w_bg, "setColorFilter", 0xF21C1C1E);
@@ -209,7 +209,7 @@ public class CustomWidget extends AppWidgetProvider {
 
             JSONArray a = list(this);
             TextView hint = new TextView(this);
-            hint.setText(a.length() == 0 ? "You haven't made any widgets yet. Open Mony Note → More → Widgets → + to design one." : "Pick one of the widgets you made in Mony Note.");
+            hint.setText(a.length() == 0 ? "You haven't made any widgets yet. Open Money Note → More → Widgets → + to design one." : "Pick one of the widgets you made in Money Note.");
             hint.setTextColor(0x99EBEBF5);
             hint.setPadding(0, dp(6), 0, dp(12));
             root.addView(hint);
@@ -243,7 +243,7 @@ public class CustomWidget extends AppWidgetProvider {
 
             Button open = new Button(this);
             open.setAllCaps(false);
-            open.setText(a.length() == 0 ? "Open Mony Note" : "Make a new widget in Mony Note");
+            open.setText(a.length() == 0 ? "Open Money Note" : "Make a new widget in Money Note");
             open.setTextColor(Color.WHITE);
             GradientDrawable ob = new GradientDrawable();
             ob.setColor(0xFF0A84FF);

@@ -170,7 +170,7 @@ export function InvestmentsScreen({ d: _d }: { d: AppData }) {
           })}
         </div>
       )}
-      <p className="note">Mony Note doesn't give financial advice. Values are what you enter; update them whenever you like. Sponsored items are marked.</p>
+      <p className="note">Money Note doesn't give financial advice. Values are what you enter; update them whenever you like. Sponsored items are marked.</p>
       <InvestSheet value={edit} onClose={() => setEdit(null)} />
     </Screen>
   )

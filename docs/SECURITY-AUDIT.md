@@ -1,4 +1,4 @@
-# Security Audit Report — Mony Note 1.0.0
+# Security Audit Report — Money Note 1.0.0
 Date: 26 Nov 2026 · Auditor role: Principal Security Engineer (Secu27)
 Scope: `src/` (React/Vite PWA), `admin/src/` (admin dashboard), `firestore.rules`, `firebase.json`, `functions/src/` (Cloud Functions — present but **not deployed**, Spark plan), `electron/` (Windows), `android/` (Capacitor + native capture/widgets), `ios/` (Capacitor + WidgetKit), `.github/workflows/`, `package.json` / lock files, git history.
 Stack: React 19 · TypeScript · Dexie (IndexedDB) · Firebase Auth / Firestore / Hosting (Spark) · Electron 45 · Capacitor 8 · GitHub Actions.
@@ -69,7 +69,7 @@ Also fixed while auditing (functional): Permissions-Policy blocked location on t
 - Fix: minimum **12** characters for sign-up and password change (`MIN_PASSWORD`), strength meter re-scaled. Hashing is Firebase-managed **scrypt** (never stored by the app). Server-side enforcement: §8.
 
 ### #10 — Lock-screen leakage (MEDIUM) — MASVS-PLATFORM / privacy
-- Fix: capture pop-ups use `VISIBILITY_PRIVATE` with a public version "Mony Note · New payment to confirm"; the "Added ✓" confirmation is private too.
+- Fix: capture pop-ups use `VISIBILITY_PRIVATE` with a public version "Money Note · New payment to confirm"; the "Added ✓" confirmation is private too.
 
 ### #12 — Restore accepted device-only settings (LOW)
 - Fix: max 60 MB, JSON parse errors handled, only object rows, and `pin, session, fx, vaultKey, vaultSalt, vault, icloudDir, icloudAuto, permsDone, seeded` are never taken from a file (this device's own values are kept).

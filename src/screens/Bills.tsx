@@ -61,7 +61,7 @@ export function BillsScreen({ d }: { d: AppData }) {
           <Empty
             emoji="🧾"
             title="Never miss a payment"
-            text="Add your subscriptions, rent, credit card due dates and bills once. Mony Note reminds you before each one — and shows what they cost every month."
+            text="Add your subscriptions, rent, credit card due dates and bills once. Money Note reminds you before each one — and shows what they cost every month."
           />
           <TemplateGrid onPick={(t) => setEdit(fromTemplate(t, d))} />
         </>
@@ -186,7 +186,7 @@ export function BillsScreen({ d }: { d: AppData }) {
               )
             })}
           </div>
-          <p className="note">Repeating charges Mony Note noticed. Track them to get a reminder before each one — and cancel the ones you don't use.</p>
+          <p className="note">Repeating charges Money Note noticed. Track them to get a reminder before each one — and cancel the ones you don't use.</p>
         </>
       )}
 

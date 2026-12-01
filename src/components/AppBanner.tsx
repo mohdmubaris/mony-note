@@ -55,7 +55,7 @@ export function AppBanner({ stores }: { stores?: { ios?: string; android?: strin
         <motion.div
           className="app-banner glass"
           role="dialog"
-          aria-label="Get the Mony Note app"
+          aria-label="Get the Money Note app"
           initial={{ y: -90, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: -90, opacity: 0 }}
@@ -63,7 +63,7 @@ export function AppBanner({ stores }: { stores?: { ios?: string; android?: strin
         >
           <Logo size={42} />
           <div className="grow" style={{ minWidth: 0 }}>
-            <b>{installed ? 'Open in the Mony Note app' : 'Mony Note is better in the app'}</b>
+            <b>{installed ? 'Open in the Money Note app' : 'Money Note is better in the app'}</b>
             <span>{installed ? 'You already have it installed' : os === 'ios' ? 'Faster, widgets, Face ID · App Store' : 'Faster, widgets, auto bank SMS · Google Play'}</span>
           </div>
           {installed || os === 'ios' ? (

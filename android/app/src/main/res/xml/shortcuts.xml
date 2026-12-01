@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Long-press the Mony Note icon → "Add expense" / "Add income" (also usable from back-tap gestures) -->
+<!-- Long-press the Money Note icon → "Add expense" / "Add income" (also usable from back-tap gestures) -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:shortcutId="add_expense"

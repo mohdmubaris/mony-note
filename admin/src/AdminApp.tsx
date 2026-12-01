@@ -140,7 +140,7 @@ function Login({ src, onIn, onDemo }: { src: Source; onIn: (a: Admin) => void; o
       <motion.div className="admin-login glass" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
         <div className="center">
           <Logo size={60} animated />
-          <h1>Mony Note Admin</h1>
+          <h1>Money Note Admin</h1>
           <p className="muted">Restricted area · owner and staff only</p>
         </div>
         {!authConfigured ? (
@@ -234,7 +234,7 @@ function Shell({ src, me, theme, setTheme, onOut }: { src: Source; me: Admin; th
         <div className="brand-row">
           <Logo size={34} />
           <div>
-            <div style={{ fontWeight: 800 }}>Mony Note</div>
+            <div style={{ fontWeight: 800 }}>Money Note</div>
             <div className="muted" style={{ fontSize: 12 }}>
               Admin {src.demo && '· demo'}
             </div>
@@ -712,7 +712,7 @@ function TicketCard({ t, email, onChange }: { t: Ticket; email?: string | null; 
         </select>
         <input className="input grow" style={{ height: 38, minWidth: 180 }} placeholder="Internal note" value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => note !== (t.note ?? '') && onChange({ note })} />
         {email && (
-          <a className="btn sm" href={`mailto:${encodeURIComponent(email ?? '')}?subject=${encodeURIComponent('Re: your Mony Note feedback')}`}>
+          <a className="btn sm" href={`mailto:${encodeURIComponent(email ?? '')}?subject=${encodeURIComponent('Re: your Money Note feedback')}`}>
             <Icon name="mail" size={16} /> Reply
           </a>
         )}
@@ -869,7 +869,7 @@ function Staff({ src }: { src: Source }) {
     <div style={{ maxWidth: 900 }}>
       <div className="toolbar">
         <p className="muted" style={{ margin: 0 }}>
-          Staff can help run Mony Note with only the permissions you give them. Only you (the owner) can add or remove staff.
+          Staff can help run Money Note with only the permissions you give them. Only you (the owner) can add or remove staff.
         </p>
         <button className="btn primary sm" onClick={() => setEdit({ perms: ['support', 'users.view'] })}>
           <Icon name="plus" size={18} /> Add staff

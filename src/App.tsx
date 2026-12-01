@@ -94,7 +94,7 @@ export default function App() {
         onStart={() => {
           localStorage.setItem('landing-seen', '1')
           if (location.pathname === '/home') history.replaceState(null, '', '/')
-          document.title = 'Mony Note — track every coin'
+          document.title = 'Money Note — track every coin'
           setLanding(false)
         }}
       />
@@ -134,7 +134,7 @@ function Root() {
     await setSetting('session', { mode: 'account', uid: u.uid, provider: u.provider } satisfies Session)
   }
 
-  // free trial (90 days or 500 entries) → Mony Note Pro
+  // free trial (90 days or 500 entries) → Money Note Pro
   const [planCfg, setPlanCfg] = useState(planConfig)
   useEffect(() => {
     ensureTrialStart().catch(() => {})
@@ -431,7 +431,7 @@ function Shell({ d, plan }: { d: AppData; plan: PlanState | null }) {
       const w = waterSettings(dRef.current.settings)
       if (!w.reminders.on) return
       const logs = await db.water.where('at').above(Date.now() - 864e5).toArray()
-      if (dueWebReminder(w, logs)) notify('💧 Time for water', 'Tap to open Mony Note and log a glass.', 'water')
+      if (dueWebReminder(w, logs)) notify('💧 Time for water', 'Tap to open Money Note and log a glass.', 'water')
     }, 60000)
     return () => clearInterval(t)
   }, [])
@@ -581,7 +581,7 @@ function Shell({ d, plan }: { d: AppData; plan: PlanState | null }) {
       const key = 'reminded-' + now.toDateString()
       if (hm === p.dailyAt && !localStorage.getItem(key)) {
         localStorage.setItem(key, '1')
-        notify('Mony Note', "Did you record today's spending? ✍️", 'daily')
+        notify('Money Note', "Did you record today's spending? ✍️", 'daily')
       }
     }, 30000)
     return () => clearInterval(t)
@@ -780,8 +780,8 @@ function Shell({ d, plan }: { d: AppData; plan: PlanState | null }) {
             <h3 style={{ margin: '14px 0 8px' }}>{remote.maintenance?.on ? 'Quick maintenance' : 'Update required'}</h3>
             <p className="muted" style={{ lineHeight: 1.5, margin: 0 }}>
               {remote.maintenance?.on
-                ? remote.maintenance.message || "We're improving Mony Note. Your data is safe on this device. Please check back in a few minutes."
-                : 'A new version of Mony Note is available with important fixes. Please update to continue.'}
+                ? remote.maintenance.message || "We're improving Money Note. Your data is safe on this device. Please check back in a few minutes."
+                : 'A new version of Money Note is available with important fixes. Please update to continue.'}
             </p>
           </div>
         </div>
@@ -883,7 +883,7 @@ function Sidebar({ d }: { d: AppData }) {
   return (
     <aside className="sidebar glass">
       <div className="brand">
-        <Logo size={38} /> Mony Note
+        <Logo size={38} /> Money Note
       </div>
       {TABS.map((t, i) => (
         <button key={t.id} className={`side-item${tab === t.id ? ' active' : ''}`} onClick={() => setTab(t.id)} title={`${t.label} (${i + 1})`}>

@@ -416,7 +416,7 @@ function WaterBody({ d }: { d: AppData }) {
             onChange={async (on) => {
               if (on) {
                 const st = await askNotifications()
-                if (st === 'denied') toast('Allow notifications for Mony Note to get reminders', '🔔')
+                if (st === 'denied') toast('Allow notifications for Money Note to get reminders', '🔔')
               }
               await set({ reminders: { ...w.reminders, on } })
               if (on) toast('Water reminders on', '💧')

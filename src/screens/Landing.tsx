@@ -47,7 +47,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
   const [stores, setStores] = useState<RemoteConfig['stores']>()
   useEffect(() => {
     fetchRemoteConfig().then((r) => setStores(r?.stores))
-    document.title = 'Mony Note — track every coin'
+    document.title = 'Money Note — track every coin'
   }, [])
   const cur = currencyFromDevice()
   const ios = safeUrl(stores?.ios)
@@ -78,7 +78,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
 
       <header className="lp-nav">
         <div className="lp-brand">
-          <Logo size={32} /> Mony Note
+          <Logo size={32} /> Money Note
         </div>
         <button className="lp-nav-btn" onClick={onStart}>
           Open app
@@ -138,7 +138,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
           </div>
           {/* the "what was it for?" pop-up sliding in */}
           <motion.div className="lp-pop" initial={{ opacity: 0, y: -30, scale: 0.9 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ delay: 2.1, type: 'spring', stiffness: 260, damping: 20 }}>
-            <small>🪙 Mony Note · now</small>
+            <small>🪙 Money Note · now</small>
             <b>
               {cur} 45.50 at Carrefour
             </b>
@@ -232,14 +232,14 @@ export function Landing({ onStart }: { onStart: () => void }) {
           <motion.div animate={{ y: [0, -8, 0] }} transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}>
             <Logo size={72} animated />
           </motion.div>
-          <h2>Get Mony Note — try it free</h2>
+          <h2>Get Money Note — try it free</h2>
           <p>Best on your phone: one-tap adding, bank-message capture and home-screen widgets.</p>
           <Stores center />
         </motion.div>
       </section>
 
       <footer className="lp-foot">
-        <span>© {new Date().getFullYear()} Mony Note</span>
+        <span>© {new Date().getFullYear()} Money Note</span>
         <a href="/privacy.html">Privacy</a>
         <a href="/terms.html">Terms</a>
         <button onClick={onStart}>Open web app</button>

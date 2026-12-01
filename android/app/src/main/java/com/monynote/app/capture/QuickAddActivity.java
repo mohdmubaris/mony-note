@@ -28,7 +28,7 @@ import org.json.JSONObject;
  * Quick add — a small pop-up over whatever you are doing (the app itself stays closed):
  * amount → category → optional note → Save. Opened from the Quick Settings tile, the "Quick add" widget,
  * a long-press on the app icon, or the phone's back-tap gesture pointed at that shortcut.
- * The entry is kept on the phone and added to Mony Note the next time the app opens.
+ * The entry is kept on the phone and added to Money Note the next time the app opens.
  */
 public class QuickAddActivity extends Activity {
     public static final String EXTRA_TYPE = "type";
@@ -198,7 +198,7 @@ public class QuickAddActivity extends Activity {
         JSONObject cats = CaptureStore.config(this).optJSONObject("categories");
         JSONArray list = cats != null ? cats.optJSONArray(type) : null;
         if (list == null || list.length() == 0) {
-            TextView t = label("Open Mony Note once to load your categories.");
+            TextView t = label("Open Money Note once to load your categories.");
             grid.addView(t);
             return;
         }

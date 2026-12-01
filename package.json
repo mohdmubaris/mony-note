@@ -58,12 +58,12 @@
         "@grpc/grpc-js": "^1.14.7"
     },
     "description": "Track every moment of your money. Free, private, no ads.",
-    "author": "Mony Note",
+    "author": "Money Note",
     "main": "electron/main.cjs",
     "build": {
         "appId": "com.monynote.app",
-        "productName": "Mony Note",
-        "copyright": "Mony Note",
+        "productName": "Money Note",
+        "copyright": "Money Note",
         "directories": {
             "output": "release",
             "buildResources": "build"
@@ -102,7 +102,7 @@
             "allowToChangeInstallationDirectory": true,
             "createDesktopShortcut": true,
             "createStartMenuShortcut": true,
-            "shortcutName": "Mony Note",
+            "shortcutName": "Money Note",
             "deleteAppDataOnUninstall": false,
             "installerIcon": "build/icon.ico",
             "uninstallerIcon": "build/icon.ico"

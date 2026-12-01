@@ -16,7 +16,7 @@ public class CaptureActionReceiver extends BroadcastReceiver {
         CaptureStore.choose(c, id, cat, i.getStringExtra(Prompt.EXTRA_TYPE));
         JSONObject item = CaptureStore.get(c, id);
         String what = item != null ? Prompt.money(item) : "Transaction";
-        Prompt.done(c, id, "Added ✓ " + what, "Saved as " + i.getStringExtra(Prompt.EXTRA_CAT_NAME) + " · it appears when you open Mony Note");
+        Prompt.done(c, id, "Added ✓ " + what, "Saved as " + i.getStringExtra(Prompt.EXTRA_CAT_NAME) + " · it appears when you open Money Note");
         MonyCapturePlugin.emit(c);
     }
 }

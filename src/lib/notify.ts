@@ -1,5 +1,5 @@
 /**
- * One place for every Mony Note notification:
+ * One place for every Money Note notification:
  *  • each kind can be turned on/off and marked "Time Sensitive" (iPhone) / "Priority" (Android)
  *  • quiet hours (Time Sensitive ones still come through, like iOS Focus)
  *  • phones: the things we know in advance are scheduled ON the phone, so they arrive even when the app is closed
@@ -86,13 +86,13 @@ export const NOTIF_KINDS: {
     kind: 'news',
     emoji: '📣',
     title: 'News & tips',
-    sub: 'Updates from Mony Note',
+    sub: 'Updates from Money Note',
     ts: false,
   },
 ]
 
 // ───────── sounds ─────────
-/** Mony Note's own tones (bundled in the apps) — iPhone can only play sounds that ship inside the app */
+/** Money Note's own tones (bundled in the apps) — iPhone can only play sounds that ship inside the app */
 export const TONES: { key: string; name: string; emoji: string }[] = [
   { key: 'default', name: 'Phone default', emoji: '📱' },
   { key: 'mn_coin', name: 'Coin', emoji: '🪙' },
@@ -407,7 +407,7 @@ export function plan(d: AppData, p: NotifPrefs, now = new Date()): Planned[] {
           kind: 'friends',
           at: at9(o.debt.dueDate),
           title: s.balance > 0 ? `${person.name} should pay you back today` : `Pay back ${person.name} today`,
-          body: s.balance > 0 ? `${amt} is due today. Send a friendly reminder from Mony Note.` : `${amt} is due today.`,
+          body: s.balance > 0 ? `${amt} is due today. Send a friendly reminder from Money Note.` : `${amt} is due today.`,
         })
       }
     }
@@ -598,4 +598,4 @@ export async function waterLevel() {
 }
 
 export const testNotify = (ts: boolean) =>
-  send(ts ? 'bills' : 'daily', ts ? '⏰ Time Sensitive test' : '🔔 Mony Note test', ts ? 'Important alerts look like this — even in Focus.' : 'Regular reminders look like this.', { force: true })
+  send(ts ? 'bills' : 'daily', ts ? '⏰ Time Sensitive test' : '🔔 Money Note test', ts ? 'Important alerts look like this — even in Focus.' : 'Regular reminders look like this.', { force: true })

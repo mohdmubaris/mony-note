@@ -1,4 +1,4 @@
-// Generates Mony Note's notification tones (original, synthesized — no third-party audio).
+// Generates Money Note's notification tones (original, synthesized — no third-party audio).
 // Writes the same WAV files for Android (res/raw), iPhone (app bundle) and the website (preview).
 //   node scripts/make-tones.mjs
 import { mkdirSync, writeFileSync } from 'node:fs'

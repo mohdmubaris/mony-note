@@ -38,9 +38,9 @@ export function DesktopWidget() {
       <div className="dw-bar">
         <Logo size={20} />
         <span className="grow" style={{ fontWeight: 700, fontSize: 13 }}>
-          Mony Note
+          Money Note
         </span>
-        <button className="dw-btn" onClick={() => bridge()?.openMain()} aria-label="Open Mony Note" title="Open app">
+        <button className="dw-btn" onClick={() => bridge()?.openMain()} aria-label="Open Money Note" title="Open app">
           <Icon name="desktop" size={15} />
         </button>
         <button className="dw-btn" onClick={() => bridge()?.closeWidget()} aria-label="Close widget" title="Close widget">

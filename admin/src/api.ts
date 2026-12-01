@@ -433,7 +433,7 @@ export const live: Source = {
     if (!u) throw new Error('Sign in again.')
     const session = await m.multiFactor(u).getSession()
     const secret = await m.TotpMultiFactorGenerator.generateSecret(session)
-    const qr = await qrDataUrl(secret.generateQrCodeUrl(u.email ?? 'admin', 'Mony Note Admin'))
+    const qr = await qrDataUrl(secret.generateQrCodeUrl(u.email ?? 'admin', 'Money Note Admin'))
     return {
       qr,
       secret: secret.secretKey,
@@ -512,7 +512,7 @@ function makeDemo(): Source {
   let rules: ParserRule[] = [
     { id: 'r1', name: 'ADCB card purchase', match: 'ADCB', pattern: 'AED\\s?(?<amount>[\\d,.]+).*?card ending (?<card>\\d{4}) at (?<merchant>[A-Z0-9 &.\\-]+?)(?: on|\\.)', type: 'expense', currency: 'AED', active: true },
   ]
-  let campaigns: Campaign[] = [{ id: 'c1', title: 'Widgets are here 🎉', body: 'Add Mony Note to your home screen.', segment: {}, targeted: 212, sent: 205, failed: 7, at: now - 5 * DAY }]
+  let campaigns: Campaign[] = [{ id: 'c1', title: 'Widgets are here 🎉', body: 'Add Money Note to your home screen.', segment: {}, targeted: 212, sent: 205, failed: 7, at: now - 5 * DAY }]
   const clicks: DonationClick[] = Array.from({ length: 96 }, (_, i) => ({ at: now - Math.floor(r() * 45 * DAY), platform: plats[i % plats.length], source: i % 3 ? 'prompt' : 'menu' }) as DonationClick).sort((a, b) => b.at - a.at)
   const privacy: PrivacyRequest[] = [
     { id: 'p1', uid: users[3].uid, type: 'export', status: 'done', at: now - 2 * DAY },
@@ -605,7 +605,7 @@ function makeDemo(): Source {
     setSecret: async (name, value) => void (integ.secrets[name] = { set: !!value, last4: value ? value.slice(-4) : null, updatedAt: Date.now() }),
     savePublic: async (patch) => void Object.assign(integ.publicConfig, patch),
     startMfa: async () => ({
-      qr: await qrDataUrl('otpauth://totp/Mony%20Note%20Admin:you@example.com?secret=DEMODEMODEMODEMO&issuer=Mony%20Note%20Admin'),
+      qr: await qrDataUrl('otpauth://totp/Money%20Note%20Admin:you@example.com?secret=DEMODEMODEMODEMO&issuer=Money%20Note%20Admin'),
       secret: 'DEMO DEMO DEMO DEMO',
       finish: async (code) => {
         if (!/^\d{6}$/.test(code)) throw new Error('Enter the 6-digit code.')

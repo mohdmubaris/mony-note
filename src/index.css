@@ -1,4 +1,4 @@
-/* ───────────────────────── Mony Note design system ───────────────────────── */
+/* ───────────────────────── Money Note design system ───────────────────────── */
 
 :root {
   --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', Inter, Roboto, system-ui, sans-serif;
@@ -5370,7 +5370,7 @@ html.bubble-window body { margin: 0; }
 .w-switch { gap: 12px; margin-bottom: 14px; align-items: center; }
 .w-switch.on { background: color-mix(in srgb, var(--blue) 14%, var(--card)); }
 
-/* ───────── Mony Note Pro: trial meters, paywall ───────── */
+/* ───────── Money Note Pro: trial meters, paywall ───────── */
 .pro-meter { height: 8px; margin-top: 6px; border-radius: 4px; background: var(--card-2); overflow: hidden; }
 .pro-meter i { display: block; height: 100%; border-radius: 4px; }
 .pro-buy { background: linear-gradient(135deg, #ffd60a, #ff9f0a) !important; color: #000 !important; font-weight: 800 !important; }

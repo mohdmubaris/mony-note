@@ -68,7 +68,7 @@ export function NotifySettings({ d }: { d: AppData }) {
           <div className="grow">
             <div style={{ fontWeight: 650 }}>Allow notifications</div>
             <div className="muted" style={{ fontSize: 14 }}>
-              {perm === 'denied' ? 'Turned off for Mony Note — switch them on in your phone or browser settings.' : 'So reminders can reach you, even when the app is closed.'}
+              {perm === 'denied' ? 'Turned off for Money Note — switch them on in your phone or browser settings.' : 'So reminders can reach you, even when the app is closed.'}
             </div>
           </div>
           {perm !== 'denied' && perm !== 'unsupported' && (
@@ -144,7 +144,7 @@ export function NotifySettings({ d }: { d: AppData }) {
           <span className="tone-e">📳</span>
           <div className="main">
             <div className="title">Vibrate with notifications</div>
-            <div className="sub">{plat === 'ios' ? 'iPhone vibrates by its own setting: Settings → Sounds & Haptics' : 'Buzz with every Mony Note alert'}</div>
+            <div className="sub">{plat === 'ios' ? 'iPhone vibrates by its own setting: Settings → Sounds & Haptics' : 'Buzz with every Money Note alert'}</div>
           </div>
           {plat !== 'ios' && <Toggle on={p.vibrate !== false} onChange={(vibrate) => save({ vibrate })} />}
         </div>
@@ -210,7 +210,7 @@ export function NotifySettings({ d }: { d: AppData }) {
             <Icon name="bell" />
           </span>
           <div className="main">
-            <div className="title">Push from Mony Note</div>
+            <div className="title">Push from Money Note</div>
             <div className="sub">{pushAvailable ? 'News & tips, even when the app is closed' : 'Available once online accounts are connected'}</div>
           </div>
           <Toggle
@@ -235,7 +235,7 @@ export function NotifySettings({ d }: { d: AppData }) {
           </span>
           <div className="main">
             <div className="title">Notification center</div>
-            <div className="sub">Everything Mony Note told you, in one list</div>
+            <div className="sub">Everything Money Note told you, in one list</div>
           </div>
           <Icon name="chev" size={18} />
         </div>
@@ -275,7 +275,7 @@ export function NotifySettings({ d }: { d: AppData }) {
       </Sheet>
       {plat === 'ios' && (
         <p className="note">
-          If Time Sensitive doesn't show: iPhone Settings → Notifications → Mony Note → turn on <b>Time Sensitive Notifications</b>. In Focus settings you can also allow them.
+          If Time Sensitive doesn't show: iPhone Settings → Notifications → Money Note → turn on <b>Time Sensitive Notifications</b>. In Focus settings you can also allow them.
         </p>
       )}
     </Screen>

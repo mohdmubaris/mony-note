@@ -175,7 +175,7 @@ function InboxCard({ it, d }: { it: InboxItem; d: AppData }) {
 /**
  * Newer iOS can build a shortcut from a sentence (Shortcuts → + → "Describe a shortcut").
  * Two versions:
- *  • App (recommended): uses Mony Note's own "Save bank message" action — nothing to encode, no link that can break.
+ *  • App (recommended): uses Money Note's own "Save bank message" action — nothing to encode, no link that can break.
  *  • Website: opens your private capture link; written step by step so Siri fills the link correctly.
  */
 function SiriPrompts({ d, url }: { d: AppData; url: string }) {
@@ -204,10 +204,10 @@ function SiriPrompts({ d, url }: { d: AppData; url: string }) {
       t: 'Bank SMS',
       text: `Create a personal automation in Shortcuts.
 TRIGGER: "Message" — when I receive a message that contains "${cur}". (If you can add more words, also: "debited", "spent", "purchase", "credited".) Set it to "Run Immediately" and turn off "Notify When Run".
-ACTIONS: add exactly one action — the Mony Note app's action called "Save bank message".
+ACTIONS: add exactly one action — the Money Note app's action called "Save bank message".
 • Set its "Message" field to the Shortcut Input's message Content (the full text of the message that started the automation).
-• Leave its "Category" field empty, so Mony Note asks me "What was it for?" each time.
-Do NOT add "Open URLs", "URL Encode", "Text" or "Choose from Menu" actions. Name the automation "Mony Note – bank SMS".`,
+• Leave its "Category" field empty, so Money Note asks me "What was it for?" each time.
+Do NOT add "Open URLs", "URL Encode", "Text" or "Choose from Menu" actions. Name the automation "Money Note – bank SMS".`,
     },
     {
       key: 'pay',
@@ -217,8 +217,8 @@ Do NOT add "Open URLs", "URL Encode", "Text" or "Choose from Menu" actions. Name
 TRIGGER: "Wallet" (Transaction) — when I tap any of my cards to pay. Set it to "Run Immediately" and turn off "Notify When Run".
 ACTIONS:
 1. A "Text" action containing: Paid [Amount] at [Merchant] — insert the Shortcut Input's Amount and Merchant variables where the brackets are.
-2. The Mony Note app's action "Save bank message", with its "Message" field set to the Text from step 1. Leave "Category" empty so it asks me "What was it for?".
-Do NOT add "Open URLs" or "Choose from Menu". Name it "Mony Note – Apple Pay".`,
+2. The Money Note app's action "Save bank message", with its "Message" field set to the Text from step 1. Leave "Category" empty so it asks me "What was it for?".
+Do NOT add "Open URLs" or "Choose from Menu". Name it "Money Note – Apple Pay".`,
     },
     {
       key: 'mail',
@@ -228,8 +228,8 @@ Do NOT add "Open URLs" or "Choose from Menu". Name it "Mony Note – Apple Pay".
 TRIGGER: "Email" — when I get an email whose subject contains "transaction" (if you can, also "debited", "purchase" or "payment"). Set it to "Run Immediately".
 ACTIONS:
 1. A "Text" action containing the Shortcut Input's Subject, a new line, then the Shortcut Input's Body.
-2. The Mony Note app's action "Save bank message", with "Message" set to that Text. Leave "Category" empty so it asks me "What was it for?".
-Do NOT add "Open URLs". Name it "Mony Note – bank email".`,
+2. The Money Note app's action "Save bank message", with "Message" set to that Text. Leave "Category" empty so it asks me "What was it for?".
+Do NOT add "Open URLs". Name it "Money Note – bank email".`,
     },
   ]
   const web = [
@@ -279,7 +279,7 @@ Never leave Open URLs empty.`,
       </div>
       <div className="siri-mode">
         <button className={mode === 'app' ? 'on' : ''} onClick={() => setMode('app')}>
-          📱 With the Mony Note app <small>recommended</small>
+          📱 With the Money Note app <small>recommended</small>
         </button>
         <button className={mode === 'web' ? 'on' : ''} onClick={() => setMode('web')}>
           🌐 Website only
@@ -287,7 +287,7 @@ Never leave Open URLs empty.`,
       </div>
       {mode === 'app' && (
         <div className="muted" style={{ fontSize: 12.5, lineHeight: 1.5, margin: '8px 2px 0' }}>
-          Uses Mony Note's own <b>“Save bank message”</b> action — no links, so the “No URL Specified” error can't happen. It asks “What was it for?” in a pop-up and saves; the app doesn't open. Needs the latest Mony Note iPhone app (open it once after installing).
+          Uses Money Note's own <b>“Save bank message”</b> action — no links, so the “No URL Specified” error can't happen. It asks “What was it for?” in a pop-up and saves; the app doesn't open. Needs the latest Money Note iPhone app (open it once after installing).
         </div>
       )}
       {prompts.map((p) => (
@@ -370,7 +370,7 @@ export function CaptureSetup({ d }: { d: AppData }) {
               <AndroidCaptureSteps d={d} />
             ) : (
               <>
-                <Step n={1}>Install the Mony Note Android app (More → Get the app).</Step>
+                <Step n={1}>Install the Money Note Android app (More → Get the app).</Step>
                 <Step n={2}>
                   Open it and follow the 30-second set-up: allow <b>notifications</b> and <b>notification access</b>.
                 </Step>
@@ -445,7 +445,7 @@ export function CaptureSetup({ d }: { d: AppData }) {
             <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 6 }}>💻 Desktop</div>
             <Step n={1}>Copy any bank message or email.</Step>
             <Step n={2}>
-              Press <b>Ctrl + V</b> anywhere in Mony Note — it's detected instantly.
+              Press <b>Ctrl + V</b> anywhere in Money Note — it's detected instantly.
             </Step>
             <Step n={3}>Drag a receipt photo or PDF onto the window to scan it.</Step>
           </>

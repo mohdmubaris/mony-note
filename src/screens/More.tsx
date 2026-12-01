@@ -18,7 +18,7 @@ export function More({ d }: { d: AppData }) {
   const planCfg = planConfig()
   const plan = planFromData(d.settings, d.txs, planCfg)
   const share = async () => {
-    const data = { title: 'Mony Note', text: 'Track every coin — Mony Note', url: siteUrl() }
+    const data = { title: 'Money Note', text: 'Track every coin — Money Note', url: siteUrl() }
     if (navigator.share) await navigator.share(data).catch(() => {})
     else {
       await navigator.clipboard.writeText(data.url)
@@ -82,14 +82,14 @@ export function More({ d }: { d: AppData }) {
             👑
           </motion.span>
           <div className="grow">
-            <div style={{ fontSize: 19, fontWeight: 750 }}>{plan.status === 'pro' ? 'You are Pro' : 'Mony Note Pro · monthly or yearly'}</div>
+            <div style={{ fontSize: 19, fontWeight: 750 }}>{plan.status === 'pro' ? 'You are Pro' : 'Money Note Pro · monthly or yearly'}</div>
             <div className="muted" style={{ fontSize: 14 }}>{planLine(plan, planCfg)}</div>
           </div>
           <span style={{ color: 'var(--text-3)' }}>›</span>
         </motion.button>
       </Reveal>
 
-      {/* coming soon: a fitness & gym tracker from the makers of Mony Note */}
+      {/* coming soon: a fitness & gym tracker from the makers of Money Note */}
       <Reveal>
         <div className="soon-card">
           <motion.span className="soon-e" animate={{ rotate: [0, -12, 12, -6, 0] }} transition={{ duration: 1.6, repeat: Infinity, repeatDelay: 2.4 }}>
@@ -99,7 +99,7 @@ export function More({ d }: { d: AppData }) {
             <div className="soon-t">
               FitNote <span className="soon-tag">COMING SOON</span>
             </div>
-            <div className="soon-s">Our gym & fitness tracker: workouts, sets & reps, steps, weight and progress — same simple design as Mony Note, on phone and computer.</div>
+            <div className="soon-s">Our gym & fitness tracker: workouts, sets & reps, steps, weight and progress — same simple design as Money Note, on phone and computer.</div>
           </div>
           <button
             className={`btn sm ${d.settings.fitWaitlist ? '' : 'primary'}`}
@@ -169,7 +169,7 @@ export function More({ d }: { d: AppData }) {
 
       <div className="section-title sm">Misc.</div>
       <div className="list">
-        <Row emoji="❤️" title="Donate" sub="Help keep Mony Note free" chevron onClick={() => push('donate')} />
+        <Row emoji="❤️" title="Donate" sub="Help keep Money Note free" chevron onClick={() => push('donate')} />
         <Row icon="message" color="#30D158" title="Support & Feedback" chevron onClick={() => push('support')} />
         <Row icon="info" color="#0A84FF" title="About" chevron onClick={() => push('about')} />
         <Row icon="shield" color="#8E8E93" title="Privacy Policy" chevron onClick={() => push('legal', { doc: 'privacy' })} />

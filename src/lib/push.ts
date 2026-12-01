@@ -20,7 +20,7 @@ export async function enablePush(onForeground?: (title: string, body: string) =>
   if (!token) return false
   await registerPushToken(token)
   localStorage.setItem('push-token', token)
-  m.onMessage(messaging, (p) => onForeground?.(p.notification?.title ?? 'Mony Note', p.notification?.body ?? ''))
+  m.onMessage(messaging, (p) => onForeground?.(p.notification?.title ?? 'Money Note', p.notification?.body ?? ''))
   return true
 }
 

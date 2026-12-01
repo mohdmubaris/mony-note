@@ -78,7 +78,7 @@ export function QuickBubble() {
     <div className={`qb${open ? ' open' : ''}`} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
       <AnimatePresence mode="wait" initial={false}>
         {!open ? (
-          <motion.button key="coin" className="qb-coin" title="Mony Note — click to add, drag to move" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} whileHover={{ scale: 1.08 }}>
+          <motion.button key="coin" className="qb-coin" title="Money Note — click to add, drag to move" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} whileHover={{ scale: 1.08 }}>
             {w.show && (
               <svg className="qb-ring" viewBox="0 0 64 64">
                 <circle cx="32" cy="32" r="29" />
@@ -208,7 +208,7 @@ function Panel({ d, drunk, onClose }: { d: NonNullable<ReturnType<typeof useData
         </div>
       )}
       <button className="link qb-open" onClick={() => bridge()?.openMain()}>
-        Open Mony Note ↗
+        Open Money Note ↗
       </button>
     </>
   )

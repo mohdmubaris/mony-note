@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>Mony Note</string>
+        <string>Money Note</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -21,7 +21,7 @@
 	<key>CFBundleShortVersionString</key>
 	<string>$(MARKETING_VERSION)</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Mony Note uses your location once to choose your currency (for example INR in India or AED in the UAE). It stays on your phone.</string>
+	<string>Money Note uses your location once to choose your currency (for example INR in India or AED in the UAE). It stays on your phone.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>Pick a friend from your contacts for the Friends ledger. Only the contact you choose is used and it stays on your phone.</string>
 	<key>UIApplicationShortcutItems</key>
@@ -103,7 +103,7 @@
 	<key>GADApplicationIdentifier</key>
 	<string>ca-app-pub-3940256099942544~1458002511</string>
 	<key>NSUserTrackingUsageDescription</key>
-	<string>Mony Note uses this only to show more relevant ads on the free plan. Your money data is never shared.</string>
+	<string>Money Note uses this only to show more relevant ads on the free plan. Your money data is never shared.</string>
 	<key>SKAdNetworkItems</key>
 	<array>
 		<dict>

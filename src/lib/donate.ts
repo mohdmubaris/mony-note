@@ -1,5 +1,5 @@
 /**
- * Mony Note is free. Donations are optional and go to the owner's donation website
+ * Money Note is free. Donations are optional and go to the owner's donation website
  * (link set in Admin → Donations). The app only ever opens secure https:// links.
  *
  * Polite auto-ask rules (all must be true):
@@ -27,8 +27,8 @@ export interface DonationConfig {
 export const DEFAULT_DONATION: DonationConfig = {
   enabled: true,
   url: '',
-  title: 'Keep Mony Note free',
-  message: 'Mony Note is free and private. If it helps you, a small donation keeps it growing for everyone.',
+  title: 'Keep Money Note free',
+  message: 'Money Note is free and private. If it helps you, a small donation keeps it growing for everyone.',
   button: 'Donate',
   everyDays: 30,
   minDays: 7,
@@ -94,11 +94,11 @@ export const PRO_PERKS: { e: string; t: string; s: string }[] = [
   { e: '🎨', t: '3 exclusive color themes', s: 'Royal, Lagoon and Ember' },
   { e: '👑', t: 'Supporter badge', s: 'On your profile, for life' },
   { e: '🤫', t: 'No more donation reminders', s: 'Ever' },
-  { e: '❤️', t: 'Keeps Mony Note free', s: 'For you and everyone else' },
+  { e: '❤️', t: 'Keeps Money Note free', s: 'For you and everyone else' },
 ]
 
 export async function shouldAskForDonation(): Promise<boolean> {
-  // replaced by the Mony Note Pro subscription (More → Mony Note Pro): no more donation pop-ups
+  // replaced by the Money Note Pro subscription (More → Money Note Pro): no more donation pop-ups
   if (Date.now() > 0) return false
   if (await getSetting('pro', null)) return false
   const c = donationConfig()

@@ -1,5 +1,5 @@
 /**
- * Free plan, ads and Mony Note Pro.
+ * Free plan, ads and Money Note Pro.
  *
  *   1. No ads: until `adFreeEntries` entries (300) or `adFreeDays` days (60), whichever comes first.
  *   2. Free with ads after that.

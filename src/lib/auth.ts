@@ -38,7 +38,7 @@ export function firebaseApp() {
   if (!authConfigured) return Promise.reject(new AuthError('not-configured'))
   appP ??= import('firebase/app').then(async ({ initializeApp }) => {
     const app = initializeApp(cfg)
-    // App Check: proves requests come from the real Mony Note app (blocks bots / fake clients)
+    // App Check: proves requests come from the real Money Note app (blocks bots / fake clients)
     if (RECAPTCHA_KEY) {
       const ac = await import('firebase/app-check')
       ac.initializeAppCheck(app, { provider: new ac.ReCaptchaEnterpriseProvider(RECAPTCHA_KEY), isTokenAutoRefreshEnabled: true })

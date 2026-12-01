@@ -5,7 +5,7 @@ const now = Date.UTC(2027, 2, 1)
 const live = { ...DEFAULT_PLAN, checkoutUrl: 'https://buy.example.com/pro' }
 const times = (n: number, at = now - DAY) => Array.from({ length: n }, () => at)
 
-describe('free plan, ads & Mony Note Pro', () => {
+describe('free plan, ads & Money Note Pro', () => {
   it('no ads while under 60 days and under 300 entries', () => {
     const p = planState({ now, cfg: live, trialStart: now - 10 * DAY, entryTimes: times(299) })
     expect(p.status).toBe('trial')

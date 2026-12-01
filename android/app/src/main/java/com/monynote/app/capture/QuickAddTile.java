@@ -15,7 +15,7 @@ public class QuickAddTile extends TileService {
         if (t == null) return;
         t.setState(Tile.STATE_INACTIVE);
         t.setLabel("Add expense");
-        if (Build.VERSION.SDK_INT >= 29) t.setSubtitle("Mony Note");
+        if (Build.VERSION.SDK_INT >= 29) t.setSubtitle("Money Note");
         t.updateTile();
     }
 

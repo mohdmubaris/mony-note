@@ -1,4 +1,4 @@
-# Mony Note: Firebase, sign-in, accounts & admin, step by step
+# Money Note: Firebase, sign-in, accounts & admin, step by step
 
 Do the parts in order. ⏱ About 1–2 hours the first time.
 You need: a Google account, a credit/debit card (for the Blaze plan; small apps usually stay inside the free allowance), and this project on your PC.
@@ -10,7 +10,7 @@ You need: a Google account, a credit/debit card (for the Blaze plan; small apps 
 1. Go to **console.firebase.google.com** → **Create a project**.
 2. Name: `mony-note` → Continue. Google Analytics: **off** (the app doesn't need it; better for privacy) → **Create project**.
 3. Left menu → **⚙ Project settings** → **General** → scroll to **Your apps** → click the **Web** icon `</>`.
-   - Nickname: `Mony Note web` → tick **Also set up Firebase Hosting** → **Register app**.
+   - Nickname: `Money Note web` → tick **Also set up Firebase Hosting** → **Register app**.
    - You now see a `firebaseConfig = { apiKey: ..., authDomain: ..., ... }` block. Keep it open.
 4. On your PC, copy `.env.example` to `.env.local` (in `D:\Claude Code Projects\mony-note`) and fill in:
 ```
@@ -58,16 +58,16 @@ Firebase console → **Build → Authentication** → **Get started** → **Sign
 
 ### 3.1 Email / password (account creation, password reset)
 1. **Email/Password** → enable the first switch → **Save**.
-2. Templates tab → customize **Password reset** and **Email address verification** (sender name "Mony Note", your support email).
+2. Templates tab → customize **Password reset** and **Email address verification** (sender name "Money Note", your support email).
 
 That's all the app needs for **Create account**, **Sign in**, **Forgot password** and **Remember me**.
 
 ### 3.2 Google
 1. **Add new provider → Google** → Enable → choose a **support email** → **Save**. (Firebase creates the Google OAuth client for you.)
-2. Google Cloud console → **APIs & Services → OAuth consent screen**: app name *Mony Note*, logo, support email, and links to your `https://YOUR-SITE/privacy.html` and `/terms.html` → **Publish app**.
+2. Google Cloud console → **APIs & Services → OAuth consent screen**: app name *Money Note*, logo, support email, and links to your `https://YOUR-SITE/privacy.html` and `/terms.html` → **Publish app**.
 
 ### 3.3 Facebook
-1. **developers.facebook.com** → **My Apps → Create App** → use case **Authenticate and request data from users with Facebook Login** → app name *Mony Note*.
+1. **developers.facebook.com** → **My Apps → Create App** → use case **Authenticate and request data from users with Facebook Login** → app name *Money Note*.
 2. App settings → **Basic**: copy **App ID** and **App Secret**. Add the Privacy Policy URL (`https://YOUR-SITE/privacy.html`) and the Terms URL.
 3. Firebase → Sign-in method → **Add new provider → Facebook** → Enable → paste App ID + App Secret → copy the **OAuth redirect URI** shown at the bottom → Save.
 4. Facebook → **Facebook Login → Settings** → **Valid OAuth Redirect URIs** → paste that URI → Save.
