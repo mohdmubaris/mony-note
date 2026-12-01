@@ -8,7 +8,7 @@ import type { AppData } from '../store'
 import type { Transaction, WidgetConfig, WidgetDef, WidgetSize, WidgetType } from '../types'
 import { budgetSpent, inRange, budgetRange, periodRange, recommendedDaily, signedAmount, totals } from './finance'
 import { dayKey, getCurrency, todayISO, TYPE_META } from './format'
-import { accountBalance, detectSubscriptions, goalSaved, safeToSpend } from './insights'
+import { accountBalance, detectSubscriptions, goalSaved, safeToSpend, outsideBalance, totalBalance } from './insights'
 import { dueLabel, emojiOf as billEmoji, nameOf, upcoming } from './bills'
 import { curText, myDueDebts, summarizeAll } from './ledger'
 
@@ -97,9 +97,8 @@ export function computeWidget(w: WidgetDef, d: AppData): WidgetData {
       }
     }
     case 'balance': {
-      const list = acc ? [acc] : d.accounts.filter((a) => !a.archived)
-      const v = list.reduce((s, a) => s + accountBalance(a, d.txs), 0)
-      const m = totals(d.txs.filter((x) => x.date.slice(0, 7) === today.slice(0, 7) && (!acc || x.accountId === acc.id || x.toAccountId === acc.id)), acc?.id)
+      const v = acc ? accountBalance(acc, d.txs) : totalBalance(d.accounts, d.txs)
+      const m = totals(d.txs.filter((x) => x.date.slice(0, 7) === today.slice(0, 7) && (!acc || x.accountId === acc.id || x.toAccountId === acc.id)), acc?.id, outsideBalance(d.accounts))
       return { title: acc ? acc.name : title, icon: acc?.emoji ?? '👛', value: v, sub: `${m.balance >= 0 ? '+' : '−'}${fmt(Math.abs(m.balance))} this month`, tone: v < 0 ? 'bad' : 'good' }
     }
     case 'today': {

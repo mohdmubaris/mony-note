@@ -148,6 +148,8 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
+        <!-- AdMob app id (build.gradle: ADMOB_ANDROID_APP_ID, Google's sample id until set) — required, or the ads SDK stops the app -->
+        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="${admobAppId}" />
     </application>
 
     <!-- Permissions -->

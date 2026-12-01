@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion'
 import { useState } from 'react'
-import { accountBalance } from '../lib/insights'
+import { accountBalance, totalBalance } from '../lib/insights'
+import { db } from '../db'
 import { prettyTime, TYPE_META } from '../lib/format'
 import { signedAmount } from '../lib/finance'
 import { useUI, type AppData } from '../store'
@@ -85,37 +86,59 @@ export function AccountPill({ d }: { d: AppData }) {
   )
 }
 
+const KIND_LABEL: Record<string, string> = { cash: 'Cash', bank: 'Bank / debit', card: 'Credit card', wallet: 'Wallet', savings: 'Savings' }
+
+/** Accounts hub: every balance, switch the view, details, add, count-in-balance */
 export function AccountSwitcher({ d, open, onClose }: { d: AppData; open: boolean; onClose: () => void }) {
   const { accountId, setAccountId, push } = useUI()
-  const total = d.accounts.filter((a) => !a.archived).reduce((s, a) => s + accountBalance(a, d.txs), 0)
+  const live = d.accounts.filter((a) => !a.archived)
+  const total = totalBalance(d.accounts, d.txs)
+  const owed = live.filter((a) => a.kind === 'card').reduce((s, a) => s + Math.min(0, accountBalance(a, d.txs)), 0)
   const pick = (id: number | 'all') => {
     setAccountId(id)
     onClose()
   }
+  const go = (name: 'accounts' | 'account', params?: Record<string, unknown>) => {
+    onClose()
+    push(name, params)
+  }
   return (
     <Sheet open={open} onClose={onClose} title="Accounts">
+      <div className="acc-hub-top">
+        <div>
+          <div className="muted" style={{ fontSize: 13 }}>My total balance</div>
+          <div className="acc-hub-total">
+            <Amount value={total} animated={false} />
+          </div>
+        </div>
+        {owed < 0 && (
+          <div style={{ textAlign: 'right' }}>
+            <div className="muted" style={{ fontSize: 13 }}>Cards to pay</div>
+            <div className="acc-hub-owed">
+              <Amount value={-owed} animated={false} />
+            </div>
+          </div>
+        )}
+      </div>
       <div className="list">
         <button className="row" onClick={() => pick('all')}>
           <span className="ico">💼</span>
           <div className="main">
             <div className="title">All accounts</div>
-            <div className="sub">Combined view</div>
+            <div className="sub">See everything together</div>
           </div>
-          <div className="end">
-            <Amount value={total} animated={false} />
-            {accountId === 'all' && <Icon name="check" style={{ color: 'var(--accent)' }} />}
-          </div>
+          <div className="end">{accountId === 'all' && <Icon name="check" style={{ color: 'var(--accent)' }} />}</div>
         </button>
-        {d.accounts
-          .filter((a) => !a.archived)
-          .map((a) => (
-            <button key={a.id} className="row" onClick={() => pick(a.id!)}>
-              <span className="ico">{a.emoji}</span>
+        {live.map((a) => (
+          <div key={a.id} className="row acc-hub-row">
+            <button className="acc-hub-pick" onClick={() => pick(a.id!)}>
+              <span className="ico" style={{ background: `color-mix(in srgb, ${a.color} 22%, transparent)` }}>{a.emoji}</span>
               <div className="main">
                 <div className="title">{a.name}</div>
                 <div className="sub">
-                  {a.kind[0].toUpperCase() + a.kind.slice(1)}
-                  {a.mask ? ` ·••${a.mask}` : ''}
+                  {KIND_LABEL[a.kind] ?? a.kind}
+                  {a.mask ? ` · ••${a.mask}` : ''}
+                  {a.inBalance === false ? ' · not in total' : ''}
                 </div>
               </div>
               <div className="end">
@@ -123,18 +146,58 @@ export function AccountSwitcher({ d, open, onClose }: { d: AppData; open: boolea
                 {accountId === a.id && <Icon name="check" style={{ color: 'var(--accent)' }} />}
               </div>
             </button>
-          ))}
+            <button className="icon-btn acc-hub-more" onClick={() => go('account', { id: a.id })} aria-label={`${a.name} details`}>
+              <Icon name="chev" size={18} />
+            </button>
+          </div>
+        ))}
       </div>
-      <button
-        className="btn block mt"
-        onClick={() => {
-          onClose()
-          push('accounts')
-        }}
-      >
-        <Icon name="edit" size={18} /> Manage accounts
-      </button>
+      <div className="grid-2 mt">
+        <button className="btn primary block" onClick={() => go('accounts', { add: true })}>
+          <Icon name="plus" size={18} /> Add account
+        </button>
+        <button className="btn block" onClick={() => go('accounts')}>
+          <Icon name="edit" size={18} /> Manage
+        </button>
+      </div>
     </Sheet>
+  )
+}
+
+/** One-time card: how accounts work (debit vs credit, what counts in the balance) */
+export function AccountsTip({ d, onOpen }: { d: AppData; onOpen: () => void }) {
+  const [hide, setHide] = useState(false)
+  if (hide || d.settings.accountsTipDone) return null
+  const done = () => {
+    setHide(true)
+    void db.settings.put({ key: 'accountsTipDone', value: true })
+  }
+  return (
+    <motion.div className="card glassy acc-tip" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+      <button className="icon-btn acc-tip-x" onClick={done} aria-label="Got it, hide this">
+        <Icon name="close" size={16} />
+      </button>
+      <div className="acc-tip-h">🏦 Set up your accounts</div>
+      <ul>
+        <li>
+          <b>Bank / debit, cash, wallet</b>: your own money. Add each one with what's in it today.
+        </li>
+        <li>
+          <b>Credit card</b>: borrowed money. Add it as a card: what you spend on it counts as spending, but it isn't counted in your total balance.
+        </li>
+        <li>
+          <b>Paying the card bill</b>: add a <b>Transfer</b> from your bank to the card. Turn on "Count as spending" only if you don't log the card's purchases one by one.
+        </li>
+      </ul>
+      <div className="grid-2">
+        <button className="btn primary block" onClick={() => (done(), onOpen())}>
+          Open accounts
+        </button>
+        <button className="btn block" onClick={done}>
+          Got it
+        </button>
+      </div>
+    </motion.div>
   )
 }
 

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { Amount, confirmDialog, Empty, Screen, Sheet, Toggle } from '../components/ui'
 import { db, setSetting } from '../db'
@@ -11,6 +11,8 @@ import type { BillKind, Planned } from '../types'
 
 /** open the "new bill" sheet from anywhere (Tracking strip, Overview, More…) */
 export const openNewBill = (template?: string) => window.dispatchEvent(new CustomEvent('mony-new-bill', { detail: template }))
+/** open one bill (Coming up cards, widgets) */
+export const openBill = (id: number) => window.dispatchEvent(new CustomEvent('mony-open-bill', { detail: id }))
 
 // ───────── the hub: More → Bills & subscriptions ─────────
 export function BillsScreen({ d }: { d: AppData }) {
@@ -229,9 +231,9 @@ function BillRow({ d, p, days, onOpen }: { d: AppData; p: Planned; days: number;
       </div>
       <div className="end" style={{ flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
         {card && owed > 0 ? <Amount value={-owed} animated={false} className="amt-neg" /> : p.varies ? <span className="muted" style={{ fontSize: 13 }}>varies</span> : <Amount value={income ? p.amount : -p.amount} animated={false} className={income ? 'amt-pos' : 'amt-neg'} />}
-        {p.active && !p.auto && days <= 7 && (
+        {p.active && (
           <button className="tag tag-paid" onClick={paid}>
-            {income ? 'Received' : 'Paid'} ✓
+            {income ? 'Received ✓' : days <= 0 ? 'Pay now ✓' : 'Pay now'}
           </button>
         )}
       </div>
@@ -567,7 +569,7 @@ export function BillsStrip({ d }: { d: AppData }) {
       </div>
       <div className="bills-strip-row">
         {list.map(({ p, days }, i) => (
-          <motion.button key={p.id} className={`bill-chip due-${dueTone(days)}`} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.04 }} onClick={() => push('bills')}>
+          <motion.button key={p.id} className={`bill-chip due-${dueTone(days)}`} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.04 }} onClick={() => openBill(p.id!)}>
             <span className="bill-chip-e">{emojiOf(p, d.catMap)}</span>
             <span className="bill-chip-t">{nameOf(p, d.catMap)}</span>
             <span className="bill-chip-d">{dueLabel(days, p.next)}</span>
@@ -586,10 +588,17 @@ export function BillsStrip({ d }: { d: AppData }) {
 /** the "new bill" sheet, reachable from every screen */
 export function BillSheetHost({ d }: { d: AppData }) {
   const [edit, setEdit] = useState<Partial<Planned> | null>(null)
+  const planned = useRef(d.planned)
+  planned.current = d.planned
   useEffect(() => {
     const h = () => setEdit({})
+    const one = (e: Event) => {
+      const p = planned.current.find((x) => x.id === (e as CustomEvent<number>).detail)
+      if (p) setEdit(p)
+    }
     window.addEventListener('mony-new-bill', h)
-    return () => window.removeEventListener('mony-new-bill', h)
+    window.addEventListener('mony-open-bill', one)
+    return () => (window.removeEventListener('mony-new-bill', h), window.removeEventListener('mony-open-bill', one))
   }, [])
   return <BillSheet d={d} edit={edit} onClose={() => setEdit(null)} />
 }

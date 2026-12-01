@@ -24,6 +24,8 @@ export interface Account {
   openingBalance: number
   /** Savings accounts are excluded from Safe-to-Spend */
   excludeFromSpendable?: boolean
+  /** false = this account's money is NOT counted in "my total balance" (e.g. a credit card) */
+  inBalance?: boolean
   archived?: boolean
   order: number
   createdAt: number
@@ -50,6 +52,8 @@ export interface Transaction {
   accountId: number
   /** For transfers: destination account */
   toAccountId?: number
+  /** Transfers only: also count this transfer as spending (e.g. paying a credit card bill) */
+  asExpense?: boolean
   goalId?: number
   note?: string
   merchant?: string

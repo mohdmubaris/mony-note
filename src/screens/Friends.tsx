@@ -6,7 +6,7 @@ import { Amount, ColorPick, confirmDialog, Empty, Reveal, Screen, Segmented, She
 import { SpacesHome } from './Spaces'
 import { db } from '../db'
 import { dayKey, num, prettyDay, todayISO, toLocalISO } from '../lib/format'
-import { convertSync, POPULAR_CURRENCIES } from '../lib/fx'
+import { allCurrencies, convertSync } from '../lib/fx'
 import { getCurrency } from '../lib/format'
 import { CurrencyPick } from './Investments'
 import { curOf, curText, deleteDebt, initials, PERSON_COLORS, saveDebt, sendReminder, settleUp, summarize, summarizeAll, type CurTotal, type PersonSummary } from '../lib/ledger'
@@ -520,7 +520,7 @@ function EntryForm({ d, entry, onClose }: { d: AppData; entry: Partial<Debt>; on
         <div className="amt-label">
           <label>Amount</label>
           <select className="cur-mini" value={entryCur} onChange={(e) => setPickedCur(e.target.value)} aria-label="Currency">
-            {[...new Set([personCur, base, ...POPULAR_CURRENCIES])].map((c) => (
+            {[...new Set([personCur, base, ...allCurrencies()])].map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>

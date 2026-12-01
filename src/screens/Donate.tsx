@@ -146,7 +146,7 @@ export function DonateScreen() {
       <div className="card mt" style={{ display: 'flex', gap: 14 }}>
         <Logo size={44} />
         <div>
-          <b>Free forever. No ads. No selling data.</b>
+          <b>Free to use. We never sell your data.</b>
           <p className="muted" style={{ margin: '4px 0 0', fontSize: 14, lineHeight: 1.5 }}>
             Every feature is free for everyone. Donations only help pay for servers and new features.
           </p>

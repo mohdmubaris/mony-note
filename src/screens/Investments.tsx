@@ -7,7 +7,7 @@ import { db } from '../db'
 import { fetchRemoteConfig, type InvestTip } from '../lib/cloud'
 import { safeUrl } from '../lib/donate'
 import { getCurrency, num } from '../lib/format'
-import { POPULAR_CURRENCIES, toBaseSync } from '../lib/fx'
+import { allCurrencies, currencyLabel, POPULAR_CURRENCIES, toBaseSync } from '../lib/fx'
 import { PieChart } from '../components/PieChart'
 import { CalculatorCards } from '../components/Calculators'
 import { useUI, type AppData } from '../store'
@@ -179,7 +179,7 @@ export function InvestmentsScreen({ d: _d }: { d: AppData }) {
 /** main currency first, then the popular ones */
 export function CurrencyPick({ value, onChange }: { value: string; onChange: (c: string) => void }) {
   const base = getCurrency()
-  const list = [base, ...POPULAR_CURRENCIES.filter((c) => c !== base)]
+  const list = [...new Set([base, ...POPULAR_CURRENCIES, value].filter(Boolean))]
   return (
     <div className="cur-pick">
       {list.map((c) => (
@@ -187,6 +187,17 @@ export function CurrencyPick({ value, onChange }: { value: string; onChange: (c:
           {c}
         </button>
       ))}
+      {/* every other currency in the world */}
+      <select className="input cur-more" value="" onChange={(e) => e.target.value && onChange(e.target.value)} aria-label="Other currency">
+        <option value="">Other currency…</option>
+        {allCurrencies()
+          .filter((c) => !list.includes(c))
+          .map((c) => (
+            <option key={c} value={c}>
+              {currencyLabel(c)}
+            </option>
+          ))}
+      </select>
     </div>
   )
 }

@@ -89,7 +89,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
       <section className="lp-hero" ref={hero}>
         <motion.div className="lp-hero-text" variants={stagger} initial="hidden" animate="show">
           <motion.span variants={rise} className="lp-pill">
-            Private · No ads · Try it free
+            Private · Free to start
           </motion.span>
           <motion.h1 variants={rise}>
             Know where every <span className="lp-grad">coin</span> goes.
@@ -221,7 +221,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
           </motion.span>
           <div>
             <b>Your money stays yours</b>
-            <p>No ads, no selling data. Bank messages are read on your phone only. Sync is encrypted, and you can delete everything any time.</p>
+            <p>We never sell your data. Bank messages are read on your phone only. Sync is encrypted, and you can delete everything any time.</p>
           </div>
         </motion.div>
       </section>

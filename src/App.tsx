@@ -59,8 +59,9 @@ import { useOpenWidgetFromPhone } from './screens/Widgets'
 import { BillSheetHost, BillsScreen } from './screens/Bills'
 import { upcoming as upcomingBills } from './lib/bills'
 const billsSoon = (d: AppData) => upcomingBills(d.planned, 3).length
-import { ensureTrialStart, planConfig, planFromData, refreshEntitlement } from './lib/plan'
-import { Paywall, ProScreen } from './screens/Pro'
+import { ensureTrialStart, planConfig, planFromData, refreshEntitlement, type PlanState } from './lib/plan'
+import { AdBar } from './components/Ads'
+import { ProScreen } from './screens/Pro'
 import { setHaptics } from './lib/haptics'
 import { refreshStoreEntitlement } from './lib/iap'
 import type { ThemeMode } from './types'
@@ -159,7 +160,7 @@ function Root() {
   }, [session?.mode])
   const plan = useMemo(() => (d ? planFromData(d.settings, d.txs, planCfg) : null), [d, planCfg])
 
-  const phase = !splashDone || !ready || !d ? 'splash' : !d.settings.onboarded ? 'onboard' : !d.settings.permsDone ? 'perms' : !d.settings.waterAsked ? 'water' : !session ? 'auth' : plan?.status === 'locked' ? 'locked' : 'app'
+  const phase = !splashDone || !ready || !d ? 'splash' : !d.settings.onboarded ? 'onboard' : !d.settings.permsDone ? 'perms' : !d.settings.waterAsked ? 'water' : !session ? 'auth' : 'app'
 
   return (
     <MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>
@@ -177,10 +178,9 @@ function Root() {
           {phase === 'perms' && d && <Permissions key="perms" currency={(d.settings.currency as string) || 'USD'} hasData={d.txs.length > 0} onDone={() => setSetting('permsDone', true)} />}
           {phase === 'water' && <WaterIntro key="water" onDone={() => setSetting('waterAsked', true)} />}
           {phase === 'auth' && <AuthScreen key="auth" onAuthed={onAuthed} onGuest={() => setSetting('session', { mode: 'guest' } satisfies Session)} />}
-          {phase === 'locked' && plan && <Paywall key="locked" plan={plan} session={session} />}
           {phase === 'app' && d && (
             <motion.div key="app" style={{ height: '100%' }} initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}>
-              <Shell d={d} />
+              <Shell d={d} plan={plan} />
             </motion.div>
           )}
         </AnimatePresence>
@@ -190,7 +190,7 @@ function Root() {
   )
 }
 
-function Shell({ d }: { d: AppData }) {
+function Shell({ d, plan }: { d: AppData; plan: PlanState | null }) {
   const ui = useUI()
   const { tab, setTab, stack, openTx, toast, togglePrivacy, privacy } = ui
   const desktop = useIsDesktop()
@@ -722,6 +722,7 @@ function Shell({ d }: { d: AppData }) {
           ))}
         </AnimatePresence>
       </main>
+      {plan && <AdBar plan={plan} />}
       {!desktop && <TabBar d={d} />}
       <AppBanner stores={remote?.stores} />
       <TxSheet />
@@ -810,7 +811,7 @@ function ScanBridge() {
 function RouteView({ r, d }: { r: Route; d: AppData }) {
   const id = r.params?.id as number
   const map: Record<Route['name'], ReactNode> = {
-    accounts: <Accounts d={d} />,
+    accounts: <Accounts d={d} add={!!r.params?.add} />,
     account: <AccountDetail d={d} id={id} />,
     categories: <Categories d={d} />,
     category: <CategoryDetail d={d} id={id} />,

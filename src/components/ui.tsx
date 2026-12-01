@@ -160,12 +160,20 @@ export function Ring({
 }) {
   const r = (size - stroke) / 2
   const c = 2 * Math.PI * r
-  const v = Math.max(0, Math.min(1, value))
+  const v = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0))
+  // A CSS transition always ends at the right value. (A JS animation started while its tab was hidden —
+  // the tabs stay alive in the background — could stop half-way and leave the ring empty.)
+  // The ring grows in once the screen is really shown: effects only run then.
+  const [shown, setShown] = useState(false)
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setShown(true))
+    return () => cancelAnimationFrame(id)
+  }, [])
   return (
     <div style={{ position: 'relative', width: size, height: size, flexShrink: 0 }}>
       <svg width={size} height={size} style={{ transform: 'rotate(-90deg)' }}>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={track} strokeWidth={stroke} />
-        <motion.circle
+        <circle
           cx={size / 2}
           cy={size / 2}
           r={r}
@@ -174,9 +182,7 @@ export function Ring({
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={c}
-          initial={{ strokeDashoffset: c }}
-          animate={{ strokeDashoffset: c * (1 - v) }}
-          transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
+          style={{ strokeDashoffset: shown ? c * (1 - v) : c, transition: 'stroke-dashoffset 1.1s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.3s' }}
         />
       </svg>
       <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', textAlign: 'center' }}>{children}</div>

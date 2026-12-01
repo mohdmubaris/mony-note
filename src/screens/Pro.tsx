@@ -1,11 +1,7 @@
 import { motion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
-import { Logo } from '../components/Logo'
 import { Row, Screen } from '../components/ui'
 import { setSetting } from '../db'
-import { signOutUser } from '../lib/auth'
-import { removeAllData } from '../lib/data'
-import { confirmDialog, ConfirmHost } from '../components/ui'
 import { checkoutLink, openExternal, planConfig, refreshEntitlement, trialText, type PlanConfig, type PlanState } from '../lib/plan'
 import { buy, canBuyInApp, refreshStoreEntitlement, restore, storePlans, type StorePlan, type StorePlanId } from '../lib/iap'
 import { Capacitor } from '@capacitor/core'
@@ -15,6 +11,7 @@ import type { Session } from './Profile'
 
 const INCLUDED: { e: string; t: string; s: string }[] = [
   { e: '♾️', t: 'Unlimited entries', s: 'Record as much as you like' },
+  { e: '🚫', t: 'No ads', s: 'Anywhere in the app' },
   { e: '📱', t: 'All your devices', s: 'iPhone, Android, Windows and the web, in sync' },
   { e: '⚡', t: 'Every feature', s: 'Smart Capture, budgets, friends, bills, widgets' },
   { e: '🔐', t: 'Private, no ads', s: 'Your data is never sold' },
@@ -25,8 +22,9 @@ const dateText = (t: number) => new Date(t).toLocaleDateString(undefined, { day:
 /** What the plan is right now, in one line */
 export function planLine(p: PlanState, cfg: PlanConfig) {
   if (p.status === 'pro') return p.lifetime ? 'Pro for life. Thank you!' : `Pro · paid until ${dateText(p.proUntil ?? Date.now())}`
-  if (p.status === 'locked') return p.reason === 'entries' ? `Free trial used up (${cfg.freeEntries} entries)` : 'Free trial ended'
-  return `Free trial · ${trialText(p)}`
+  if (p.status === 'locked') return `Free · ${cfg.limitEntries} entries used. Get Pro to add more`
+  if (p.status === 'ads') return `Free with ads · ${p.enforced ? `${p.limitLeft} entries left` : 'unlimited entries for now'}`
+  return `Free · ${trialText(p)}`
 }
 
 /** Get Pro: Monthly / Yearly in the App Store or Google Play (phones), or "use your phone" on the website & Windows.
@@ -191,8 +189,9 @@ export function ProScreen({ d, plan }: { d: AppData; plan: PlanState }) {
   const cfg = planConfig()
   const session = d.settings.session as Session | null | undefined
   const pro = plan.status === 'pro'
-  const usedDays = Math.min(1, Math.max(0, 1 - plan.daysLeft / cfg.trialDays))
-  const usedEntries = Math.min(1, plan.entries / cfg.freeEntries)
+  const usedDays = cfg.adFreeDays ? Math.min(1, Math.max(0, 1 - plan.daysLeft / cfg.adFreeDays)) : 1
+  const usedEntries = cfg.adFreeEntries ? Math.min(1, plan.entries / cfg.adFreeEntries) : 1
+  const usedLimit = Math.min(1, plan.entries / cfg.limitEntries)
   return (
     <Screen title="Mony Note Pro" back pushed>
       <motion.div className={`card pro-card${pro ? ' on' : ''}`} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
@@ -210,18 +209,23 @@ export function ProScreen({ d, plan }: { d: AppData; plan: PlanState }) {
 
       {!pro && (
         <div className="card mt">
-          <b>Your free trial</b>
+          <b>Your free plan</b>
           <p className="muted" style={{ margin: '4px 0 12px', fontSize: 14, lineHeight: 1.5 }}>
-            Everything is free for {cfg.trialDays} days or {cfg.freeEntries} entries, whichever comes first. After that, Pro is needed to keep using Mony Note.
+            No ads for your first {cfg.adFreeEntries} entries or {cfg.adFreeDays} days, whichever comes first. After that Mony Note stays free with ads. From {cfg.limitEntries} entries, Pro is needed to add more. You can always open, edit and export everything you have.
           </p>
-          <Meter label="Days" text={`${plan.daysLeft} of ${cfg.trialDays} left`} used={usedDays} />
-          <Meter label="Entries" text={`${plan.entriesLeft} of ${cfg.freeEntries} left`} used={usedEntries} />
+          {plan.status === 'trial' ? (
+            <>
+              <Meter label="No-ads days" text={`${plan.daysLeft} of ${cfg.adFreeDays} left`} used={usedDays} />
+              <Meter label="No-ads entries" text={`${plan.entriesLeft} of ${cfg.adFreeEntries} left`} used={usedEntries} />
+            </>
+          ) : null}
+          <Meter label="Free entries" text={`${plan.entries} of ${cfg.limitEntries}`} used={usedLimit} />
         </div>
       )}
 
       <Subscribe plan={plan} cfg={cfg} session={session} onChanged={() => toast('Pro is active. Thank you!', '👑')} />
 
-      {!pro && <p className="note center">Monthly or yearly. Pro for life is only given by Mony Note — if you have it, it stays forever.</p>}
+      {!pro && <p className="note center">Monthly or yearly: no ads and unlimited entries. Pro for life is only given by Mony Note — if you have it, it stays forever.</p>}
 
       <div className="section-title sm">More</div>
       <div className="list">
@@ -246,61 +250,19 @@ function Meter({ label, text, used }: { label: string; text: string; used: numbe
   )
 }
 
-// ───────────────────────── The trial is over: the app is locked until Pro ─────────────────────────
-export function Paywall({ plan, session }: { plan: PlanState; session: Session | null | undefined }) {
-  const cfg = planConfig()
-  const isAccount = session?.mode === 'account'
-  return (
-    <motion.div className="paywall" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-      <ConfirmHost />
-      <div className="paywall-in">
-        <div className="center">
-          <Logo size={64} />
-          <h2 style={{ margin: '14px 0 6px', fontSize: 26 }}>Your free trial has ended</h2>
-          <p className="muted" style={{ margin: '0 auto', maxWidth: 420, lineHeight: 1.55 }}>
-            {plan.reason === 'entries' ? `You have recorded ${cfg.freeEntries} entries, the limit of the free trial.` : `Your ${cfg.trialDays} free days are over.`} Get Pro to open Mony Note again. Your data is safe on this device and is waiting for you.
-          </p>
-        </div>
-        <div className="card pro-card mt">
-          <div style={{ fontSize: 19, fontWeight: 800, marginBottom: 10 }}>
-            👑 Mony Note Pro
-          </div>
-          <Included />
-        </div>
-        <Subscribe plan={plan} cfg={cfg} session={session} />
-        <button
-          className="muted paywall-alt"
-          onClick={async () => {
-            if (!(await confirmDialog({ title: 'Delete all my data?', text: 'Every transaction, budget and setting on this device is removed. This cannot be undone.', ok: 'Delete everything', danger: true }))) return
-            await removeAllData()
-            location.reload()
-          }}
-        >
-          Delete all my data
-        </button>
-        {isAccount && (
-          <button
-            className="muted paywall-alt"
-            onClick={async () => {
-              await signOutUser().catch(() => {})
-              await setSetting('session', null)
-            }}
-          >
-            Sign in with a different account
-          </button>
-        )}
-      </div>
-    </motion.div>
-  )
+/** The free entries are used up: say so and open Mony Note Pro */
+export function limitReached(ui: { toast: (m: string, e?: string) => void; push: (n: 'pro') => void }) {
+  ui.toast(`You've used your ${planConfig().limitEntries} free entries. Get Pro to add more`, '👑')
+  ui.push('pro')
 }
 
-/** Tiny notice for the small desktop windows (floating widget, quick-add bubble) while the app is locked */
+/** Tiny notice for the small desktop windows (floating widget, quick-add bubble) once the free entries are used */
 export function LockedMini() {
   return (
     <div className="locked-mini">
       <span style={{ fontSize: 26 }}>👑</span>
-      <b>Free trial ended</b>
-      <span className="muted">Open Mony Note to get Pro.</span>
+      <b>{planConfig().limitEntries} free entries used</b>
+      <span className="muted">Open Mony Note to get Pro and add more.</span>
     </div>
   )
 }

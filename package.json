@@ -17,6 +17,7 @@
         "test:rules": "firebase emulators:exec --only firestore \"vitest run --config vitest.rules.config.ts\""
     },
     "dependencies": {
+        "@capacitor-community/admob": "^8.5.1",
         "@capacitor-community/contacts": "^8.0.0",
         "@capacitor/android": "^8.6.2",
         "@capacitor/core": "^8.6.2",

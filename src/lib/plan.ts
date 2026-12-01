@@ -1,16 +1,17 @@
 /**
- * Free trial and Mony Note Pro.
+ * Free plan, ads and Mony Note Pro.
  *
- * Everything is free during the trial. The trial ends when EITHER limit is reached:
- *   - `trialDays` days after the first use (90 by default), or
- *   - `freeEntries` recorded entries (500 by default).
- * After that the app is locked until the account has Pro (a monthly subscription).
+ *   1. No ads: until `adFreeEntries` entries (300) or `adFreeDays` days (60), whichever comes first.
+ *   2. Free with ads after that.
+ *   3. At `limitEntries` entries (1,000) new entries need Pro. Nothing is ever hidden or locked:
+ *      people can still open, view, edit and export everything they have.
+ * Pro (monthly / yearly in the stores, or for life from the admin) removes ads and the limit.
  *
  * Who has Pro is decided on the server: /entitlements/{uid} can only be written by the payment
  * webhook or by an admin, never by the apps. The apps keep the last answer for offline use.
  *
- * The lock is only enforced while Pro is switched on in the admin panel AND a payment link is set,
- * so nobody is ever locked out without a way to subscribe.
+ * The entry limit is only enforced while Pro is switched on in the admin panel AND Pro can be bought
+ * (store subscriptions or a payment link), so nobody hits a wall without a way to get Pro.
  */
 import { db, getSetting, setSetting } from '../db'
 import type { Transaction } from '../types'
@@ -31,10 +32,14 @@ export interface PlanConfig {
   price: string
   /** shown in the app for the yearly plan, e.g. "$10" */
   yearlyPrice: string
-  trialDays: number
-  freeEntries: number
+  /** no ads for this many days after the first use… */
+  adFreeDays: number
+  /** …or this many entries, whichever comes first */
+  adFreeEntries: number
+  /** new entries need Pro after this many */
+  limitEntries: number
 }
-export const DEFAULT_PLAN: PlanConfig = { enabled: true, checkoutUrl: '', manageUrl: '', price: '$1', yearlyPrice: '$10', trialDays: 90, freeEntries: 500 }
+export const DEFAULT_PLAN: PlanConfig = { enabled: true, checkoutUrl: '', manageUrl: '', price: '$1', yearlyPrice: '$10', adFreeDays: 60, adFreeEntries: 300, limitEntries: 1000 }
 
 /** the server's answer for this account, remembered on the device */
 export interface Entitlement {
@@ -72,17 +77,25 @@ export interface PlanInput {
   storeReady?: boolean
 }
 export interface PlanState {
-  status: 'pro' | 'trial' | 'locked'
-  /** why the trial ended */
+  /** trial = free, no ads · ads = free with ads · locked = free with ads, new entries need Pro · pro */
+  status: 'pro' | 'trial' | 'ads' | 'locked'
+  /** why the ads started */
   reason?: 'time' | 'entries'
+  /** show ads */
+  ads: boolean
   lifetime: boolean
   proUntil?: number
   trialStart: number
+  /** when the ad-free time ends */
   trialEnds: number
+  /** ad-free days left */
   daysLeft: number
   entries: number
+  /** ad-free entries left */
   entriesLeft: number
-  /** false while Pro cannot be bought yet (switched off, or no payment link) */
+  /** entries left before Pro is needed */
+  limitLeft: number
+  /** false while Pro cannot be bought yet (switched off, or no way to pay) */
   enforced: boolean
 }
 
@@ -98,8 +111,9 @@ export function cleanPlan(c?: Partial<PlanConfig> | null): PlanConfig {
     manageUrl: safeUrl(x.manageUrl) ?? '',
     price: String(x.price || DEFAULT_PLAN.price).slice(0, 12),
     yearlyPrice: String(x.yearlyPrice || DEFAULT_PLAN.yearlyPrice).slice(0, 12),
-    trialDays: int(x.trialDays, DEFAULT_PLAN.trialDays, 1, 3650),
-    freeEntries: int(x.freeEntries, DEFAULT_PLAN.freeEntries, 1, 1_000_000),
+    adFreeDays: int(x.adFreeDays, DEFAULT_PLAN.adFreeDays, 0, 3650),
+    adFreeEntries: int(x.adFreeEntries, DEFAULT_PLAN.adFreeEntries, 0, 1_000_000),
+    limitEntries: int(x.limitEntries, DEFAULT_PLAN.limitEntries, 1, 10_000_000),
   }
 }
 
@@ -107,31 +121,36 @@ export function planState(i: PlanInput): PlanState {
   const cfg = i.cfg
   // the earliest known start wins: reinstalling or a second device never restarts the trial
   const start = Math.min(i.trialStart, i.ent?.trialStart && i.ent.trialStart > 0 ? i.ent.trialStart : Infinity)
-  const trialEnds = start + cfg.trialDays * DAY
+  const trialEnds = start + cfg.adFreeDays * DAY
   // entries recorded before the trial started (people who used the app before Pro existed) do not count
   const entries = i.entryTimes.filter((t) => t == null || t >= start - DAY).length
   const daysLeft = Math.max(0, Math.ceil((trialEnds - i.now) / DAY))
-  const entriesLeft = Math.max(0, cfg.freeEntries - entries)
-  // nobody is locked out while there is no way to pay (no store subscriptions and no payment link)
+  const entriesLeft = Math.max(0, cfg.adFreeEntries - entries)
+  const limitLeft = Math.max(0, cfg.limitEntries - entries)
+  // nobody hits the entry limit while there is no way to pay (no store subscriptions and no payment link)
   const enforced = cfg.enabled && (!!cfg.checkoutUrl || (i.storeReady ?? storeConfigured()))
-  const base = { trialStart: start, trialEnds, daysLeft, entries, entriesLeft, enforced }
+  const base = { trialStart: start, trialEnds, daysLeft, entries, entriesLeft, limitLeft, enforced }
 
   const legacy = !!i.legacy && i.legacy.since > 0 && i.legacy.since < LEGACY_PRO_BEFORE
-  if (i.ent?.lifetime || legacy) return { ...base, status: 'pro', lifetime: true }
+  if (i.ent?.lifetime || legacy) return { ...base, status: 'pro', ads: false, lifetime: true }
   // paid: given from the admin dashboard, or bought in the App Store / Google Play (whichever lasts longer)
   const until = Math.max(i.ent?.proUntil ?? 0, i.store?.proUntil ?? 0)
-  if (until && until + GRACE > i.now) return { ...base, status: 'pro', lifetime: false, proUntil: until }
+  if (until && until + GRACE > i.now) return { ...base, status: 'pro', ads: false, lifetime: false, proUntil: until }
 
-  const reason = i.now >= trialEnds ? 'time' : entries >= cfg.freeEntries ? 'entries' : undefined
-  if (reason && enforced) return { ...base, status: 'locked', reason, lifetime: false }
-  return { ...base, status: 'trial', reason, lifetime: false }
+  const reason = entries >= cfg.adFreeEntries ? 'entries' : i.now >= trialEnds ? 'time' : undefined
+  if (!reason || !cfg.enabled) return { ...base, status: 'trial', reason, ads: false, lifetime: false }
+  if (enforced && entries >= cfg.limitEntries) return { ...base, status: 'locked', reason, ads: true, lifetime: false }
+  return { ...base, status: 'ads', reason, ads: true, lifetime: false }
 }
 
-/** "62 days or 380 entries left" */
+/** May this device add a NEW entry? (editing, viewing and exporting are always allowed) */
+export const canAddEntries = (p: PlanState) => p.status !== 'locked'
+
+/** "62 days or 280 entries without ads" */
 export function trialText(p: PlanState) {
   const d = `${p.daysLeft} day${p.daysLeft === 1 ? '' : 's'}`
   const e = `${p.entriesLeft} entr${p.entriesLeft === 1 ? 'y' : 'ies'}`
-  return `${d} or ${e} left`
+  return `${d} or ${e} without ads`
 }
 
 // ───────────────────────── config (from the admin panel, remembered for offline use) ─────────────────────────

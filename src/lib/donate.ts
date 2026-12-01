@@ -28,7 +28,7 @@ export const DEFAULT_DONATION: DonationConfig = {
   enabled: true,
   url: '',
   title: 'Keep Mony Note free',
-  message: 'Mony Note is free, private and has no ads. If it helps you, a small donation keeps it growing for everyone.',
+  message: 'Mony Note is free and private. If it helps you, a small donation keeps it growing for everyone.',
   button: 'Donate',
   everyDays: 30,
   minDays: 7,

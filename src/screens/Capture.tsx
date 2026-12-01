@@ -5,6 +5,7 @@ import { TxRow } from '../components/shared'
 import { Amount, Empty, Reveal, Row, Screen, Segmented } from '../components/ui'
 import { db } from '../db'
 import { captureKey, ingest, saveFromInbox } from '../lib/capture'
+import { limitReached } from './Pro'
 import { siteUrl } from '../lib/ledger'
 import { totals } from '../lib/finance'
 import { getCurrency, monthLabel, money, TYPE_META } from '../lib/format'
@@ -79,7 +80,8 @@ export function Inbox({ d }: { d: AppData }) {
 }
 
 function InboxCard({ it, d }: { it: InboxItem; d: AppData }) {
-  const { celebrate, openTx } = useUI()
+  const ui = useUI()
+  const { celebrate, openTx } = ui
   const [type, setType] = useState<TxType>(it.parsed.type ?? 'expense')
   const [showRaw, setShowRaw] = useState(false)
   const kind = type === 'income' || type === 'deposit' ? 'income' : 'expense'
@@ -97,7 +99,7 @@ function InboxCard({ it, d }: { it: InboxItem; d: AppData }) {
   const amount = it.parsed.amount ?? 0
 
   const pick = async (categoryId?: number) => {
-    await saveFromInbox(it.id!, { categoryId, type })
+    if (!(await saveFromInbox(it.id!, { categoryId, type }))) return limitReached(ui)
     celebrate(type, amount)
   }
   return (

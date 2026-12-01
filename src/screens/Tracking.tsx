@@ -4,7 +4,8 @@ import { ScreenWidgets } from './Widgets'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../components/Icon'
-import { AccountPill, PrivacyButton, TxRow, txTitle } from '../components/shared'
+import { AccountPill, AccountSwitcher, AccountsTip, PrivacyButton, TxRow, txTitle } from '../components/shared'
+import { outsideBalance } from '../lib/insights'
 import { Amount, Empty, Reveal, Screen, Sheet, spring } from '../components/ui'
 import { totals } from '../lib/finance'
 import { dayKey, getCurrency, num, prettyDay } from '../lib/format'
@@ -56,7 +57,9 @@ export function Tracking({ d }: { d: AppData }) {
     })
   }, [scoped, year, month, q, d])
 
-  const t = useMemo(() => totals(filtered, accId), [filtered, accId])
+  const outside = useMemo(() => outsideBalance(d.accounts), [d.accounts])
+  const t = useMemo(() => totals(filtered, accId, outside), [filtered, accId, outside])
+  const [accOpen, setAccOpen] = useState(false)
   const groups = useMemo(() => {
     const m = new Map<string, typeof filtered>()
     for (const x of filtered) {
@@ -91,7 +94,8 @@ export function Tracking({ d }: { d: AppData }) {
   ]
   // tap a card: "Add …" + "History" (Investments opens the portfolio)
   const [cardOpen, setCardOpen] = useState<CardKind | null>(null)
-  const openCard = (k: CardDef['kind']) => (k === 'investments' ? push('investments') : setCardOpen(k))
+  // Balance → the accounts hub (switch account, see every balance)
+  const openCard = (k: CardDef['kind']) => (k === 'investments' ? push('investments') : k === 'balance' ? setAccOpen(true) : setCardOpen(k))
 
   return (
     <Screen
@@ -138,9 +142,27 @@ export function Tracking({ d }: { d: AppData }) {
           ))}
         </div>
       )}
+      {/* months of that year: the cards below show just that month */}
+      {!q && (
+        <div className="month-row" role="tablist" aria-label="Month">
+          <button className={`month-chip${month == null ? ' on' : ''}`} onClick={() => setMonth(null)}>
+            All {year}
+          </button>
+          {MONTHS.map((m, i) => {
+            const has = scoped.some((x) => +x.date.slice(0, 4) === year && +x.date.slice(5, 7) - 1 === i)
+            return (
+              <button key={m} className={`month-chip${month === i ? ' on' : ''}${has ? '' : ' empty'}`} onClick={() => setMonth(month === i ? null : i)}>
+                {m}
+              </button>
+            )
+          })}
+        </div>
+      )}
 
       {/* Summary cards – swipe on phone, grid on desktop */}
       <SummaryCards cards={cards} onOpen={openCard} />
+      <AccountsTip d={d} onOpen={() => setAccOpen(true)} />
+      <AccountSwitcher d={d} open={accOpen} onClose={() => setAccOpen(false)} />
       <WaterBar d={d} />
       <ScreenWidgets d={d} place="tracking" />
       <BillsStrip d={d} />
@@ -217,6 +239,17 @@ export function Tracking({ d }: { d: AppData }) {
       )}
       <div ref={sentinel} style={{ height: 1 }} />
 
+      <motion.button
+        className="fab-acc"
+        onClick={() => setAccOpen(true)}
+        aria-label="Accounts"
+        initial={{ scale: 0 }}
+        animate={{ scale: 1 }}
+        whileTap={{ scale: 0.88 }}
+        transition={spring}
+      >
+        <span aria-hidden>🏦</span>
+      </motion.button>
       <motion.button
         className="fab"
         onClick={() => openTx()}

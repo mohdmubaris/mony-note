@@ -4,6 +4,8 @@ android {
     namespace = "com.monynote.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
+        // AdMob app id: set ADMOB_ANDROID_APP_ID (env or gradle property) for real ads; Google's sample id otherwise
+        manifestPlaceholders = [admobAppId: (System.getenv("ADMOB_ANDROID_APP_ID") ?: (project.findProperty("ADMOB_ANDROID_APP_ID") ?: "ca-app-pub-3940256099942544~3347511713"))]
         applicationId "com.monynote.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion

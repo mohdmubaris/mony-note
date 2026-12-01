@@ -29,11 +29,14 @@ export async function addToInbox(raw: string, source: InboxItem['source'], parse
   const item: InboxItem = { raw, source, receivedAt, parsed, status: 'pending' }
   const id = await db.inbox.add(item)
 
-  if (mode === 'auto' && rule && parsed.type) {
-    await saveFromInbox(id!, { categoryId: rule.categoryId, type: rule.type })
-    return { status: 'saved', id }
-  }
+  if (mode === 'auto' && rule && parsed.type && (await saveFromInbox(id!, { categoryId: rule.categoryId, type: rule.type }))) return { status: 'saved', id }
   return { status: 'inbox', id }
+}
+
+/** false once the free entries are used up (new entries need Pro; the message waits in the inbox) */
+export async function canAddNow() {
+  const { currentPlan, canAddEntries } = await import('./plan')
+  return canAddEntries(await currentPlan())
 }
 
 export async function findAccountForMask(mask?: string) {
@@ -50,7 +53,8 @@ export async function saveFromInbox(
   over: { categoryId?: number; type?: TxType; accountId?: number; note?: string; amount?: number; date?: string } = {},
 ) {
   const item = await db.inbox.get(id)
-  if (!item) return
+  if (!item) return false
+  if (!(await canAddNow())) return false
   const p = item.parsed
   const base = await getSetting('currency', getCurrency())
   const type = over.type ?? p.type ?? 'expense'
@@ -81,6 +85,7 @@ export async function saveFromInbox(
     if (tx.merchant && tx.categoryId != null) await learn(tx.merchant, tx.categoryId, type)
   })
   return tx
+  return true
 }
 
 /** Remember merchant → category so next time it's picked automatically */
@@ -125,10 +130,7 @@ export async function ingestWithCategory(text: string, source: InboxItem['source
     const item = await db.inbox.get(r.id)
     const kind = item?.parsed.type === 'income' || item?.parsed.type === 'deposit' ? 'income' : 'expense'
     const c = (await db.categories.toArray()).find((x) => !x.archived && x.kind === kind && x.name.toLowerCase() === cat)
-    if (c) {
-      await saveFromInbox(r.id, { categoryId: c.id })
-      return 'saved' as const
-    }
+    if (c && (await saveFromInbox(r.id, { categoryId: c.id }))) return 'saved' as const
   }
   return r.status
 }

@@ -9,16 +9,16 @@ import { BudgetSheet } from './Budgets'
 import { CategorySheet } from '../components/CategorySheet'
 import { GoalSheet } from '../components/GoalSheet'
 import { dayKey, todayISO, TYPE_META } from '../lib/format'
-import { accountBalance, goalSaved } from '../lib/insights'
+import { accountBalance, goalSaved, totalBalance } from '../lib/insights'
 import { useUI, type AppData } from '../store'
 import { TX_TYPES, type Account, type Budget, type Category, type Goal, type Planned } from '../types'
 
 // ───────────────────────── Accounts ─────────────────────────
-export function Accounts({ d }: { d: AppData }) {
-  const [edit, setEdit] = useState<Partial<Account> | null>(null)
+export function Accounts({ d, add }: { d: AppData; add?: boolean }) {
+  const [edit, setEdit] = useState<Partial<Account> | null>(add ? {} : null)
   const { push } = useUI()
   const live = d.accounts.filter((a) => !a.archived)
-  const net = live.reduce((s, a) => s + accountBalance(a, d.txs), 0)
+  const net = totalBalance(d.accounts, d.txs)
   const savings = live.filter((a) => a.kind === 'savings').reduce((s, a) => s + accountBalance(a, d.txs), 0)
   return (
     <Screen
@@ -177,7 +177,7 @@ function AccountForm({ edit, onClose }: { edit: Partial<Account>; onClose: () =>
             <button
               key={k.v}
               className={`chip${a.kind === k.v ? ' on' : ''}`}
-              onClick={() => up({ kind: k.v, emoji: a.id ? a.emoji : k.emoji, excludeFromSpendable: k.v === 'savings' ? true : a.excludeFromSpendable })}
+              onClick={() => up({ kind: k.v, emoji: a.id ? a.emoji : k.emoji, excludeFromSpendable: k.v === 'savings' ? true : a.excludeFromSpendable, inBalance: a.id ? a.inBalance : k.v !== 'card' })}
             >
               {k.emoji} {k.label}
             </button>
@@ -205,6 +205,13 @@ function AccountForm({ edit, onClose }: { edit: Partial<Account>; onClose: () =>
             <div className="sub">Turn off for savings or emergency funds</div>
           </div>
           <Toggle on={!a.excludeFromSpendable} onChange={(v) => up({ excludeFromSpendable: !v })} />
+        </div>
+        <div className="row">
+          <div className="main">
+            <div className="title">Count in my total balance</div>
+            <div className="sub">{a.kind === 'card' ? 'Off for most credit cards: card spending still counts as spending, but the card money isn\'t yours' : 'Turn off for money that isn\'t yours to spend'}</div>
+          </div>
+          <Toggle on={a.inBalance !== false} onChange={(v) => up({ inBalance: v })} />
         </div>
       </div>
       <button className="btn primary block" onClick={save}>

@@ -5,7 +5,7 @@ import { Logo } from '../components/Logo'
 import { getCurrency, num } from '../lib/format'
 import { COUNTRY_NAME, locateCurrency, sampleAmount } from '../lib/locale'
 import { askNotifications, notificationState, type NotifState } from '../lib/permissions'
-import { POPULAR_CURRENCIES } from '../lib/fx'
+import { allCurrencies, currencyLabel } from '../lib/fx'
 import { setSetting } from '../db'
 
 // ───────────────────────── Splash ─────────────────────────
@@ -414,8 +414,10 @@ export function Permissions({ currency, hasData, onDone }: { currency: string; h
             <span>Every amount in the app uses it.</span>
           </div>
           <select className="input perm-select" value={cur} onChange={(e) => pickCurrency(e.target.value)} aria-label="Currency">
-            {POPULAR_CURRENCIES.map((c) => (
-              <option key={c}>{c}</option>
+            {allCurrencies().map((c) => (
+              <option key={c} value={c}>
+                {currencyLabel(c)}
+              </option>
             ))}
           </select>
         </motion.div>
@@ -436,7 +438,7 @@ export function Permissions({ currency, hasData, onDone }: { currency: string; h
           )}
         </motion.div>
 
-        <p className="perm-privacy">🔒 No tracking. Mony Note never follows you across other apps or websites, shows no ads based on you and never sells your data.</p>
+        <p className="perm-privacy">🔒 No tracking. Mony Note never follows you across other apps or websites, never sells your data.</p>
 
         <motion.button whileTap={{ scale: 0.97 }} className="btn primary block" style={{ height: 56, fontSize: 18 }} onClick={onDone}>
           Continue <Icon name="chev" size={20} stroke={2.6} />

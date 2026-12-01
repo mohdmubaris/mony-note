@@ -11,7 +11,7 @@ import { cleanTransactions, exportBackup, exportCSV, importCSV, removeAllData, r
 import { callFn, logPrivacyRequest, sendFeedback } from '../lib/cloud'
 import { disablePush, enablePush, pushAvailable } from '../lib/push'
 import { CloudBackup } from './Donate'
-import { POPULAR_CURRENCIES } from '../lib/fx'
+import { allCurrencies, currencyLabel } from '../lib/fx'
 import { getCurrency } from '../lib/format'
 import { COUNTRY_NAME, locateCurrency } from '../lib/locale'
 import { setTheme, useUI, type AppData } from '../store'
@@ -161,8 +161,10 @@ export function General({ d }: { d: AppData }) {
             </button>
           </div>
           <select className="input" style={{ width: 110, height: 38 }} value={cur} onChange={(e) => setSetting('currency', e.target.value)}>
-            {POPULAR_CURRENCIES.map((c) => (
-              <option key={c}>{c}</option>
+            {allCurrencies().map((c) => (
+              <option key={c} value={c}>
+                {currencyLabel(c)}
+              </option>
             ))}
           </select>
         </div>

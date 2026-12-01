@@ -14,50 +14,48 @@ export function emptyTotals(): Totals {
   return { income: 0, expense: 0, deposit: 0, withdrawal: 0, saving: 0, balance: 0, count: 0 }
 }
 
+const SIGN: Record<TxType, number> = { income: 1, deposit: 1, expense: -1, withdrawal: -1, saving: -1, transfer: 0 }
+
 /**
- * Sum transactions. If `accountId` is given, transfers in/out of that account count
- * toward its balance; for "all accounts" transfers cancel out.
+ * Sum transactions.
+ * - `accountId` given: transfers in/out of that account count toward its balance.
+ * - "all accounts": transfers cancel out, except money moving to/from an account in
+ *   `outside` (accounts not counted in the total balance, e.g. a credit card), and
+ *   money on those accounts doesn't change the total balance (it still counts as spending).
+ * - A transfer marked `asExpense` also counts as spending for the account it left.
  */
-export function totals(txs: Transaction[], accountId?: number): Totals {
+export function totals(txs: Transaction[], accountId?: number, outside?: Set<number>): Totals {
   const t = emptyTotals()
+  const counted = (id?: number) => id != null && !outside?.has(id)
   for (const x of txs) {
     t.count++
-    switch (x.type) {
-      case 'income':
-        t.income += x.amount
-        break
-      case 'expense':
-        t.expense += x.amount
-        break
-      case 'deposit':
-        t.deposit += x.amount
-        break
-      case 'withdrawal':
-        t.withdrawal += x.amount
-        break
-      case 'saving':
-        t.saving += x.amount
-        break
-      case 'transfer':
-        if (accountId != null) {
-          if (x.accountId === accountId) t.balance -= x.amount
-          if (x.toAccountId === accountId) t.balance += x.amount
-        }
-        break
+    if (x.type === 'transfer') {
+      if (accountId != null) {
+        if (x.accountId === accountId) t.balance -= x.amount
+        if (x.toAccountId === accountId) t.balance += x.amount
+        if (x.asExpense && x.accountId === accountId) t.expense += x.amount
+      } else {
+        if (outside?.size) t.balance += (counted(x.toAccountId) ? x.amount : 0) - (counted(x.accountId) ? x.amount : 0)
+        if (x.asExpense) t.expense += x.amount
+      }
+      continue
     }
+    t[x.type] += x.amount
+    if (accountId != null || counted(x.accountId) || !outside?.size) t.balance += SIGN[x.type] * x.amount
   }
-  t.balance += t.income + t.deposit - t.expense - t.withdrawal - t.saving
   return t
 }
 
 /** Signed effect of one transaction on the viewed account(s) */
 export function signedAmount(x: Transaction, accountId?: number) {
-  const s: Record<TxType, number> = { income: 1, deposit: 1, expense: -1, withdrawal: -1, saving: -1, transfer: 0 }
-  if (x.type === 'transfer' && accountId != null) {
-    if (x.toAccountId === accountId) return x.amount
-    if (x.accountId === accountId) return -x.amount
+  if (x.type === 'transfer') {
+    if (accountId != null) {
+      if (x.toAccountId === accountId) return x.amount
+      if (x.accountId === accountId) return -x.amount
+    }
+    return x.asExpense ? -x.amount : 0
   }
-  return s[x.type] * x.amount
+  return SIGN[x.type] * x.amount
 }
 
 export function periodRange(period: Budget['period'], ref = new Date(), weekStart = 1): [Date, Date] {

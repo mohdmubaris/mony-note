@@ -76,7 +76,7 @@ export function ProPlan({ src }: { src: Source }) {
         {[
           ['Status', live ? 'Live' : c.enabled ? 'Needs a payment link' : 'Off', live ? '🟢' : '⚪'],
           ['Price', `${c.price} / month · ${c.yearlyPrice} / year`, '💳'],
-          ['Free trial', `${c.trialDays} days or ${c.freeEntries} entries`, '🎁'],
+          ['Free plan', `No ads: ${c.adFreeDays} days / ${c.adFreeEntries} entries · Pro at ${c.limitEntries}`, '🎁'],
           ['Pro accounts', active, '👑'],
         ].map(([l, v, i], n) => (
           <motion.div key={String(l)} className="card kpi" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: n * 0.04 }}>
@@ -94,7 +94,7 @@ export function ProPlan({ src }: { src: Source }) {
           <div className="hstack" style={{ justifyContent: 'space-between' }}>
             <div>
               <b>👑 Pro plan</b>
-              <div className="muted" style={{ fontSize: 13.5 }}>When live, the apps lock after the free trial until the account has Pro.</div>
+              <div className="muted" style={{ fontSize: 13.5 }}>When live: no ads at first, then free with ads, and new entries need Pro after the entry limit. Nothing is ever locked or hidden.</div>
             </div>
             <Toggle on={c.enabled} onChange={(enabled) => save({ ...c, enabled })} />
           </div>
@@ -117,16 +117,20 @@ export function ProPlan({ src }: { src: Source }) {
               <input className="input" maxLength={12} value={c.yearlyPrice} onChange={(e) => setC({ ...c, yearlyPrice: e.target.value })} />
             </div>
             <div className="field">
-              <label>Trial days</label>
-              <input className="input" type="number" min={1} max={3650} value={c.trialDays} onChange={(e) => setC({ ...c, trialDays: Number(e.target.value) || 90 })} />
+              <label>No-ads days</label>
+              <input className="input" type="number" min={0} max={3650} value={c.adFreeDays} onChange={(e) => setC({ ...c, adFreeDays: Math.max(0, Number(e.target.value) || 0) })} />
             </div>
             <div className="field">
-              <label>Free entries</label>
-              <input className="input" type="number" min={1} value={c.freeEntries} onChange={(e) => setC({ ...c, freeEntries: Number(e.target.value) || 500 })} />
+              <label>No-ads entries</label>
+              <input className="input" type="number" min={0} value={c.adFreeEntries} onChange={(e) => setC({ ...c, adFreeEntries: Math.max(0, Number(e.target.value) || 0) })} />
+            </div>
+            <div className="field">
+              <label>Entry limit (then Pro is needed to add more)</label>
+              <input className="input" type="number" min={1} value={c.limitEntries} onChange={(e) => setC({ ...c, limitEntries: Number(e.target.value) || 1000 })} />
             </div>
           </div>
           <p className="muted" style={{ fontSize: 13, margin: '0 0 12px', lineHeight: 1.5 }}>
-            Monthly and yearly are sold in the iPhone and Android apps (App Store / Google Play, products <code>mony_pro_monthly</code> and <code>mony_pro_yearly</code>, RevenueCat entitlement <code>pro</code>); the stores show their own local prices. Pro for life can only be given here. The trial ends at whichever comes first. Nobody is locked out until the store keys (or a web payment page) are set. People who donated for “Pro for life” before 15 Dec 2026 keep it.
+            Monthly and yearly are sold in the iPhone and Android apps (App Store / Google Play, products <code>mony_pro_monthly</code> and <code>mony_pro_yearly</code>, RevenueCat entitlement <code>pro</code>); the stores show their own local prices. Pro for life can only be given here. Ads start at whichever no-ads limit comes first. The entry limit only applies once the store keys (or a web payment page) are set, so nobody hits it without a way to get Pro. Ad unit ids are set in the app build (VITE_ADMOB_* / VITE_ADSENSE_*). People who donated for “Pro for life” before 15 Dec 2026 keep it.
           </p>
           <button className="btn primary block" disabled={!ok} onClick={() => save(cleanPlan(c))}>
             Save

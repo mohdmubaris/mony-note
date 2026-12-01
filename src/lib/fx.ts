@@ -8,6 +8,32 @@ interface FxCache {
   at: number
 }
 
+/** every currency in use (ISO 4217) — a fixed list for phones whose browser can't list them */
+const ISO_4217 =
+  'AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNY COP CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XOF XPF YER ZAR ZMW ZWL'.split(' ')
+
+/** popular first, then every other currency A–Z */
+export function allCurrencies(): string[] {
+  let all = ISO_4217
+  try {
+    const sv = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf
+    // drop old / fund / metal codes the browser still knows (e.g. XAU, USN)
+    if (sv) all = [...new Set([...ISO_4217, ...sv('currency').filter((c) => /^[A-Z]{3}$/.test(c) && !/^X[A-Z]{2}$/.test(c) && !['USN', 'USS', 'CHE', 'CHW', 'BOV', 'CLF', 'COU', 'MXV', 'UYI', 'UYW', 'VED'].includes(c))])].sort()
+  } catch {
+    /* fixed list */
+  }
+  return [...POPULAR_CURRENCIES, ...all.filter((c) => !POPULAR_CURRENCIES.includes(c))]
+}
+/** "INR — Indian Rupee" */
+export function currencyLabel(code: string) {
+  try {
+    const n = new Intl.DisplayNames(undefined, { type: 'currency' }).of(code)
+    return n && n !== code ? `${code} — ${n}` : code
+  } catch {
+    return code
+  }
+}
+
 export const POPULAR_CURRENCIES = [
   'AED', 'USD', 'EUR', 'GBP', 'INR', 'SAR', 'QAR', 'OMR', 'KWD', 'BHD', 'PKR', 'EGP', 'JOD',
   'PHP', 'LKR', 'BDT', 'NPR', 'CAD', 'AUD', 'NZD', 'SGD', 'MYR', 'JPY', 'CNY', 'TRY', 'CHF', 'ZAR',

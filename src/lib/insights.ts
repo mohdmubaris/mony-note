@@ -8,6 +8,16 @@ export function accountBalance(a: Account, txs: Transaction[]) {
   return a.openingBalance + totals(mine, a.id).balance
 }
 
+/** accounts left out of "my total balance" (Account → Count in my total balance: off) */
+export function outsideBalance(accounts: Account[]) {
+  return new Set(accounts.filter((a) => a.inBalance === false).map((a) => a.id!))
+}
+
+/** my total balance: every live account that is counted in it */
+export function totalBalance(accounts: Account[], txs: Transaction[]) {
+  return accounts.filter((a) => !a.archived && a.inBalance !== false).reduce((s, a) => s + accountBalance(a, txs), 0)
+}
+
 export function goalSaved(g: Goal, txs: Transaction[]) {
   let s = 0
   for (const x of txs) if (x.goalId === g.id) s += x.type === 'withdrawal' ? -x.amount : x.type === 'saving' ? x.amount : 0

@@ -70,3 +70,26 @@ describe('subscription leak detector & safe-to-spend', () => {
     expect(Math.round(s.perDay)).toBe(Math.round((2883 - 289) / 6))
   })
 })
+
+describe('accounts left out of the total balance (credit cards)', () => {
+  const card = new Set([2])
+  it('card spending is spending but does not change my balance', () => {
+    const t = totals([tx({ type: 'income', amount: 1000 }), tx({ type: 'expense', amount: 200, accountId: 2 })], undefined, card)
+    expect(t.expense).toBe(200)
+    expect(t.balance).toBe(1000)
+  })
+  it('paying the card from the bank lowers my balance', () => {
+    const t = totals([tx({ type: 'income', amount: 1000 }), tx({ type: 'transfer', amount: 300, accountId: 1, toAccountId: 2 })], undefined, card)
+    expect(t.balance).toBe(700)
+    expect(t.expense).toBe(0)
+  })
+  it('a transfer marked as spending shows in expenses', () => {
+    const x = tx({ type: 'transfer', amount: 300, accountId: 1, toAccountId: 2, asExpense: true })
+    expect(totals([x]).expense).toBe(300)
+    expect(totals([x]).balance).toBe(0)
+    expect(totals([x], 1).expense).toBe(300)
+    expect(totals([x], 1).balance).toBe(-300)
+    expect(totals([x], 2).balance).toBe(300)
+    expect(signedAmount(x)).toBe(-300)
+  })
+})

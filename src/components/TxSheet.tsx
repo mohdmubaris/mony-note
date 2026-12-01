@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { db } from '../db'
 import { learn, suggestCategory } from '../lib/capture'
-import { POPULAR_CURRENCIES, toBase } from '../lib/fx'
+import { allCurrencies, currencyLabel, toBase } from '../lib/fx'
 import { getCurrency, money, toLocalISO, TYPE_META } from '../lib/format'
 import { compressImage, scanFile } from '../lib/ocr'
 import { useData, useUI, type TxDraft } from '../store'
@@ -11,10 +11,12 @@ import { GoalSheet } from './GoalSheet'
 import { CategorySheet } from './CategorySheet'
 import { CategoryPicker } from './CategoryPicker'
 import { Icon } from './Icon'
-import { confirmDialog, Sheet, spring, useMedia } from './ui'
+import { confirmDialog, Sheet, spring, Toggle, useMedia } from './ui'
 import { PERSON_COLORS, saveDebt } from '../lib/ledger'
 import { canPickContact, pickContact } from '../lib/contacts'
 import { tap, warn } from '../lib/haptics'
+import { canAddNow } from '../lib/capture'
+import { limitReached } from '../screens/Pro'
 import type { Person } from '../types'
 
 /** Split a bill: who shares it, equal or custom amounts. Your share = the rest. */
@@ -172,7 +174,8 @@ const startsWithPicker = (d: TxDraft) => !d.id && !d.inboxId && !d.skipPicker &&
 
 function TxForm({ d, onTitle }: { d: TxDraft; onTitle: (t: string | null) => void }) {
   const data = useData()
-  const { closeTx, celebrate, toast, accountId: viewAcc } = useUI()
+  const ui = useUI()
+  const { closeTx, celebrate, toast, accountId: viewAcc } = ui
   const coarse = useMedia('(pointer: coarse)')
   const base = (data?.settings.currency as string) || getCurrency()
 
@@ -186,6 +189,7 @@ function TxForm({ d, onTitle }: { d: TxDraft; onTitle: (t: string | null) => voi
   const [newGoal, setNewGoal] = useState<Partial<Goal> | null>(null)
   const [accountId, setAccountId] = useState<number | undefined>(d.accountId ?? (viewAcc !== 'all' ? viewAcc : undefined))
   const [toAccountId, setToAccountId] = useState<number | undefined>(d.toAccountId)
+  const [asExpense, setAsExpense] = useState(!!d.asExpense)
   const [goalId, setGoalId] = useState<number | undefined>(d.goalId)
   const [date, setDate] = useState(d.date ?? toLocalISO(new Date()))
   const [note, setNote] = useState(d.note ?? '')
@@ -322,6 +326,12 @@ function TxForm({ d, onTitle }: { d: TxDraft; onTitle: (t: string | null) => voi
       toast('Choose a different "To" account', '🔁')
       return
     }
+    // free plan: after the entry limit, new entries need Pro (editing stays free)
+    if (d.id == null && !(await canAddNow())) {
+      warn()
+      closeTx()
+      return limitReached(ui)
+    }
     let finalAmount = amount
     const extra: Partial<Transaction> = { currency: undefined, origAmount: undefined, fxRate: undefined }
     if (cur !== base) {
@@ -340,6 +350,7 @@ function TxForm({ d, onTitle }: { d: TxDraft; onTitle: (t: string | null) => voi
       categoryId: type === 'transfer' || type === 'saving' ? undefined : categoryId,
       accountId,
       toAccountId: type === 'transfer' ? toAccountId : undefined,
+      asExpense: type === 'transfer' && asExpense ? true : undefined,
       goalId: type === 'saving' || type === 'withdrawal' ? goalId : undefined,
       note: note.trim() || undefined,
       merchant: d.merchant ?? (note.trim() || undefined),
@@ -499,8 +510,8 @@ function TxForm({ d, onTitle }: { d: TxDraft; onTitle: (t: string | null) => voi
           <div className="field">
             <label>Currency</label>
             <select className="input" value={cur} onChange={(e) => setCur(e.target.value)}>
-              {[base, ...POPULAR_CURRENCIES.filter((c) => c !== base)].map((c) => (
-                <option key={c}>{c}</option>
+              {[base, ...allCurrencies().filter((c) => c !== base)].map((c) => (
+                <option key={c} value={c}>{currencyLabel(c)}</option>
               ))}
             </select>
           </div>
@@ -564,8 +575,8 @@ function TxForm({ d, onTitle }: { d: TxDraft; onTitle: (t: string | null) => voi
             aria-label="Currency"
             style={{ background: 'var(--card-2)', border: 0, borderRadius: 10, padding: '6px 8px', fontWeight: 700, fontSize: 15 }}
           >
-            {[base, ...POPULAR_CURRENCIES.filter((c) => c !== base)].map((c) => (
-              <option key={c}>{c}</option>
+            {[base, ...allCurrencies().filter((c) => c !== base)].map((c) => (
+              <option key={c} value={c}>{currencyLabel(c)}</option>
             ))}
           </select>
           {coarse ? (
@@ -665,6 +676,17 @@ function TxForm({ d, onTitle }: { d: TxDraft; onTitle: (t: string | null) => voi
               <PickItem key={a.id} on={toAccountId === a.id} emoji={a.emoji} label={a.name} color={a.color} onClick={() => setToAccountId(a.id)} />
             ))}
         </Picker>
+      ) : null}
+      {type === 'transfer' ? (
+        <div className="list mb">
+          <div className="row">
+            <div className="main">
+              <div className="title">Count as spending</div>
+              <div className="sub">e.g. paying your credit card bill: it shows in Expenses too</div>
+            </div>
+            <Toggle on={asExpense} onChange={setAsExpense} />
+          </div>
+        </div>
       ) : type === 'saving' || type === 'withdrawal' ? (
         type === 'saving' || data.goals.length ? (
           <Picker label={type === 'saving' ? 'Saving goal (optional)' : 'From saving goal (optional)'}>

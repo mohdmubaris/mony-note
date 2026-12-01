@@ -28,7 +28,8 @@ export const PRIVACY: LegalDocDef = {
       p: [
         'Without an account, your transactions, balances, budgets, goals, friends ledger, receipts and bank messages stay on your device.',
         'With an account, the same data (except receipt photos and captured bank messages) is synced between your own devices as an encrypted copy that only your signed-in account can open.',
-        'We show no ads, we never sell your data, and we do not track you for advertising.',
+        'We never sell your data, and your money data is never used for ads.',
+        'On the free plan, after the first 60 days or 300 entries, the app shows ads. On iPhone and Android these come from Google AdMob, on the website from Google AdSense. Google may use your device\'s advertising identifier and cookies to show and measure ads, only as allowed by the consent you give (you are asked first where the law requires it; on iPhone, Apple asks whether apps may track you). The Windows app shows only our own Mony Note Pro banner. Pro has no ads.',
         'If you turn on cloud backup, it is encrypted on your device with a passphrase only you know — we cannot read it.',
         'You can download or delete your data at any time from inside the app.',
       ],
@@ -129,10 +130,10 @@ export const TERMS: LegalDocDef = {
   intro: `These terms apply when you use Mony Note on the web, iPhone, Android or Windows. By using the app you agree to them.`,
   sections: [
     {
-      h: 'Free trial and Mony Note Pro',
+      h: 'Free plan, ads and Mony Note Pro',
       p: [
-        'Mony Note is free to try for 90 days or 500 recorded entries, whichever comes first. The trial starts the first time you use the app (for an account, the first time it is used on any device) and is not restarted by reinstalling.',
-        'After the trial, a Mony Note Pro subscription is needed to keep adding, viewing, editing or exporting entries. Pro is a monthly or yearly subscription bought in the Mony Note app through the App Store or Google Play, at the price shown there (about $1 per month). It renews automatically until you cancel it in your Apple ID or Google Play subscription settings, at least 24 hours before the renewal; it then stays active until the end of the paid period. The App Store or Google Play handles payment and refunds under its own terms.',
+        'Mony Note is free. There are no ads for your first 60 days or 300 recorded entries, whichever comes first (counted from the first time you use the app, or for an account the first time it is used on any device; reinstalling does not restart it). After that the free plan shows ads.',
+        'The free plan includes up to 1,000 entries. After that a Mony Note Pro subscription is needed to add new entries. You can always open, view, edit, export and delete everything you already have. Pro removes ads and the entry limit. Pro is a monthly or yearly subscription bought in the Mony Note app through the App Store or Google Play, at the price shown there (about $1 per month). It renews automatically until you cancel it in your Apple ID or Google Play subscription settings, at least 24 hours before the renewal; it then stays active until the end of the paid period. The App Store or Google Play handles payment and refunds under its own terms.',
         'Pro bought while signed in belongs to your account and also works on the website and the Windows app. You can always delete your data, even without Pro.',
         '"Pro for life" is not sold; it is only given by Mony Note.',
         'People who unlocked "Pro for life" with a donation before 15 December 2026 keep it.',
