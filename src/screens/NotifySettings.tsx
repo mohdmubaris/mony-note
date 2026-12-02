@@ -5,7 +5,7 @@ import { Icon } from '../components/Icon'
 import { Screen, Sheet, Toggle } from '../components/ui'
 import { setSetting } from '../db'
 import { pickPhoneTone } from '../lib/nativeCapture'
-import { kindPref, NOTIF_KINDS, notifPrefs, playTone, scheduleAll, testNotify, toneEmoji, toneName, TONES, upcomingReminders, lastScheduleResult, type NotifKind, type NotifPrefs } from '../lib/notify'
+import { kindPref, NOTIF_KINDS, notifPrefs, playTone, scheduleAll, testNotify, timeSensitiveWorks, toneEmoji, toneName, TONES, upcomingReminders, lastScheduleResult, type NotifKind, type NotifPrefs } from '../lib/notify'
 import { askNotifications, notificationState, type NotifState } from '../lib/permissions'
 import { disablePush, enablePush, pushAvailable } from '../lib/push'
 import { saveWater, waterSettings } from '../lib/water'
@@ -20,6 +20,11 @@ export function NotifySettings({ d }: { d: AppData }) {
   const [perm, setPerm] = useState<NotifState>('default')
   const [toneFor, setToneFor] = useState<NotifKind | 'all' | null>(null)
   const [pushOn, setPushOn] = useState(() => !!localStorage.getItem('push-token'))
+  // sideloaded iPhone builds can't send Time Sensitive: everything goes out as a normal notification
+  const [tsWorks, setTsWorks] = useState(true)
+  useEffect(() => {
+    timeSensitiveWorks().then(setTsWorks)
+  }, [])
   useEffect(() => {
     notificationState().then(setPerm)
     const v = () => document.visibilityState === 'visible' && notificationState().then(setPerm)
@@ -83,7 +88,9 @@ export function NotifySettings({ d }: { d: AppData }) {
         <span className="ns-badge">⏰ {tsName}</span>
         {plat === 'android'
           ? 'Priority alerts pop up on the screen and make a sound. Others arrive quietly.'
-          : 'Time Sensitive alerts stay on the Lock Screen and come through Focus and quiet hours. Others arrive normally.'}
+          : tsWorks
+            ? 'Time Sensitive alerts stay on the Lock Screen and come through Focus and quiet hours. Others arrive normally.'
+            : 'Every alert arrives on the Lock Screen as a normal notification. This copy of Money Note was installed without Apple\'s Time Sensitive permission (it comes with the App Store version), so alerts can\'t break through Focus.'}
       </div>
 
       <div className="section-title sm">
@@ -273,7 +280,7 @@ export function NotifySettings({ d }: { d: AppData }) {
         </div>
         {plat === 'ios' && <p className="note">iPhone only lets apps use sounds that come inside the app, so phone ringtones can't be picked here.</p>}
       </Sheet>
-      {plat === 'ios' && (
+      {plat === 'ios' && tsWorks && (
         <p className="note">
           If Time Sensitive doesn't show: iPhone Settings → Notifications → Money Note → turn on <b>Time Sensitive Notifications</b>. In Focus settings you can also allow them.
         </p>

@@ -276,6 +276,7 @@ const platform = () => (window as unknown as { Capacitor?: { getPlatform?: () =>
 let channelsReady = false
 async function ln() {
   const { LocalNotifications } = await import('@capacitor/local-notifications')
+  await checkIosTS().catch(() => {})
   if (!channelsReady && platform() === 'android') {
     channelsReady = true
     await LocalNotifications.createChannel({
@@ -296,7 +297,25 @@ async function ln() {
   }
   return LocalNotifications
 }
-const level = (ts: boolean) => (ts ? 'timeSensitive' : 'active') as 'timeSensitive' | 'active'
+/**
+ * iPhone: "Time Sensitive" only when this install is allowed to send it. A sideloaded app (free Apple ID)
+ * has no Time Sensitive entitlement, and iOS then drops those notifications without a word — that is why
+ * only the (normal) water reminders used to arrive. Normal ("active") notifications always show on the
+ * Lock Screen and in Notification Center.
+ */
+let iosTS = false
+async function checkIosTS() {
+  if (platform() !== 'ios') return
+  const { iosTimeSensitiveAllowed } = await import('./iosWidget')
+  iosTS = await iosTimeSensitiveAllowed()
+}
+const level = (ts: boolean) => (ts && (platform() !== 'ios' || iosTS) ? 'timeSensitive' : 'active') as 'timeSensitive' | 'active'
+/** can this phone really do Time Sensitive? (Notifications screen explains when it can't) */
+export async function timeSensitiveWorks() {
+  if (platform() !== 'ios') return true
+  await checkIosTS()
+  return iosTS
+}
 
 /** Show a notification now (if this kind is on and it isn't quiet time — Time Sensitive ignores quiet hours) */
 export async function send(kind: NotifKind, title: string, body: string, opts: { force?: boolean } = {}) {
@@ -458,12 +477,15 @@ export function plan(d: AppData, p: NotifPrefs, now = new Date()): Planned[] {
 }
 
 let lastKey = ''
+/** bump to make every phone replace what it has waiting (e.g. after fixing how notifications are built) */
+const NOTIF_FORMAT = 2
 /** (re)schedule everything on the phone — cheap, runs when data or settings change */
 export async function scheduleAll(d: AppData, force = false) {
   if (!isNative()) return
   const p = notifPrefs(d.settings)
   const list = plan(d, p)
-  const key = JSON.stringify(list.map((x) => [x.at.getTime(), x.title, x.repeat, kindPref(p, x.kind).ts, kindPref(p, x.kind).sound]))
+  await checkIosTS().catch(() => {})
+  const key = JSON.stringify([NOTIF_FORMAT, iosTS, ...list.map((x) => [x.at.getTime(), x.title, x.repeat, kindPref(p, x.kind).ts, kindPref(p, x.kind).sound])])
   if (key === lastKey && !force) return
   const LN = await ln()
   // no permission yet: try again later (don't remember this list as done)

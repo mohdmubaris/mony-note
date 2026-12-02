@@ -13,7 +13,7 @@ const W = registerPlugin<{
     water?: { ml: number; at: number }[]
     captures?: { text: string; category?: string; at: number }[]
   }>
-  diagnose(): Promise<{ group: string; container: boolean; widgetSeenAt: number | null; widgetGroup: string | null }>
+  diagnose(): Promise<{ group: string; container: boolean; widgetSeenAt: number | null; widgetGroup: string | null; timeSensitive?: boolean }>
   addListener(e: 'action', cb: () => void): Promise<{ remove: () => void }>
 }>('MonyWidgetsIOS')
 
@@ -33,6 +33,21 @@ export async function iosWidgetLink(): Promise<{ state: WidgetLink; group?: stri
   } catch {
     return { state: 'old-app' }
   }
+}
+
+/**
+ * May this iPhone install send Time Sensitive notifications? Only when it was signed with Apple's
+ * Time Sensitive entitlement (App Store / paid developer builds). Sideloaded builds (free Apple ID)
+ * lose it, and iOS then silently drops every Time Sensitive notification — so they must go out as normal ones.
+ * Older app builds don't report it: treat that as "no" (normal notifications always arrive).
+ */
+let tsCache: Promise<boolean> | null = null
+export function iosTimeSensitiveAllowed(): Promise<boolean> {
+  if (Capacitor.getPlatform() !== 'ios') return Promise.resolve(false)
+  tsCache ??= W.diagnose()
+    .then((r) => r.timeSensitive === true)
+    .catch(() => false)
+  return tsCache
 }
 
 /** iPhone "Add expense" (Siri / Shortcuts / Back Tap / Action Button): your categories for the question */

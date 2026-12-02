@@ -26,8 +26,23 @@ public class MonyWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
             "container": container,
             "widgetSeenAt": (ping?["at"] as? Double).map { $0 * 1000 } ?? NSNull(),
             "widgetGroup": ping?["group"] as? String ?? NSNull(),
+            "timeSensitive": MonyWidgetsPlugin.timeSensitiveAllowed,
         ])
     }
+
+    /// The entitlements this install was really signed with (sideloading with a free Apple ID drops some).
+    static let profileEntitlements: [String: Any] = {
+        guard let p = Bundle.main.path(forResource: "embedded", ofType: "mobileprovision"),
+              let raw = try? Data(contentsOf: URL(fileURLWithPath: p)),
+              let text = String(data: raw, encoding: .isoLatin1),
+              let a = text.range(of: "<?xml"), let b = text.range(of: "</plist>"),
+              let plist = try? PropertyListSerialization.propertyList(from: Data(String(text[a.lowerBound..<b.upperBound]).utf8), format: nil) as? [String: Any],
+              let ent = plist["Entitlements"] as? [String: Any] else { return [:] }
+        return ent
+    }()
+    /// Time Sensitive notifications need Apple's entitlement in the signing profile. Without it iOS
+    /// silently drops every notification marked Time Sensitive, so the app must send them as normal ones.
+    static let timeSensitiveAllowed: Bool = (profileEntitlements["com.apple.developer.usernotifications.time-sensitive"] as? Bool) == true
 
     static let group = "group.com.monynote.app"
     /// the App Group really granted to this install (sideloading tools may rename it) — read from the signing profile
