@@ -139,6 +139,7 @@ export function AccountSwitcher({ d, open, onClose }: { d: AppData; open: boolea
                   {KIND_LABEL[a.kind] ?? a.kind}
                   {a.mask ? ` · ••${a.mask}` : ''}
                   {a.inBalance === false ? ' · not in total' : ''}
+                  {d.settings.defaultAccount === a.id ? ' · ⭐ default' : ''}
                 </div>
               </div>
               <div className="end">

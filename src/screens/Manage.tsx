@@ -1,9 +1,9 @@
 import { AnimatePresence, motion, Reorder } from 'framer-motion'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { TxRow } from '../components/shared'
 import { Amount, ColorPick, confirmDialog, EmojiGrid, Empty, Ring, Screen, Segmented, Sheet, Toggle } from '../components/ui'
-import { db } from '../db'
+import { db, setSetting } from '../db'
 import { addEvery, budgetPeriodLabel, budgetRange, budgetSpent } from '../lib/finance'
 import { BudgetSheet } from './Budgets'
 import { CategorySheet } from '../components/CategorySheet'
@@ -140,12 +140,26 @@ function AccountForm({ edit, onClose }: { edit: Partial<Account>; onClose: () =>
   const { toast, setAccountId, accountId } = useUI()
   const [a, setA] = useState<Partial<Account>>({ kind: 'bank', emoji: '🏦', color: '#0A84FF', openingBalance: 0, ...edit })
   const [pick, setPick] = useState(false)
+  // "Default for new entries" (one account at a time; the first account is used when none is chosen)
+  const [isDefault, setIsDefault] = useState(false)
+  const [wasDefault, setWasDefault] = useState(false)
+  useEffect(() => {
+    db.settings.get('defaultAccount').then((s) => {
+      const on = a.id != null && s?.value === a.id
+      setIsDefault(on)
+      setWasDefault(on)
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const up = (p: Partial<Account>) => setA((s) => ({ ...s, ...p }))
   const save = async () => {
     if (!a.name?.trim()) return toast('Give the account a name', '✏️')
     const row = { ...a, name: a.name.trim(), openingBalance: Number(a.openingBalance) || 0 } as Account
-    if (a.id) await db.accounts.update(a.id, row as never)
-    else await db.accounts.add({ ...row, order: await db.accounts.count(), createdAt: Date.now() })
+    let id = a.id
+    if (id) await db.accounts.update(id, row as never)
+    else id = (await db.accounts.add({ ...row, order: await db.accounts.count(), createdAt: Date.now() })) as number
+    if (isDefault) await setSetting('defaultAccount', id)
+    else if (wasDefault) await setSetting('defaultAccount', null)
     toast('Account saved', '🏦')
     onClose()
   }
@@ -205,6 +219,13 @@ function AccountForm({ edit, onClose }: { edit: Partial<Account>; onClose: () =>
             <div className="sub">Turn off for savings or emergency funds</div>
           </div>
           <Toggle on={!a.excludeFromSpendable} onChange={(v) => up({ excludeFromSpendable: !v })} />
+        </div>
+        <div className="row">
+          <div className="main">
+            <div className="title">Default for new entries</div>
+            <div className="sub">New expenses and income start on this account (you can change it each time)</div>
+          </div>
+          <Toggle on={isDefault} onChange={setIsDefault} />
         </div>
         <div className="row">
           <div className="main">

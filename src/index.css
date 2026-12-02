@@ -5587,3 +5587,38 @@ body.ads-on .fab-acc {
   letter-spacing: -0.02em;
   font-family: var(--font-display);
 }
+
+/* quick keypad: pick the account right above the keys */
+.qpad-accs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 2px 10px;
+  margin: 0 -2px;
+}
+.qpad-accs::-webkit-scrollbar {
+  display: none;
+}
+.qpad-acc {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 14px 0 10px;
+  border-radius: 999px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  border: 1.5px solid transparent;
+  white-space: nowrap;
+}
+.qpad-acc span {
+  font-size: 18px;
+}
+.qpad-acc.on {
+  background: color-mix(in srgb, var(--ac, var(--accent)) 24%, transparent);
+  border-color: var(--ac, var(--accent));
+}

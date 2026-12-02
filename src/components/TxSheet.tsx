@@ -211,9 +211,12 @@ function TxForm({ d, onTitle }: { d: TxDraft; onTitle: (t: string | null) => voi
   const scanRef = useRef<HTMLInputElement>(null)
 
   const accounts = data?.accounts.filter((a) => !a.archived) ?? []
+  const defaultAcc = data?.settings.defaultAccount as number | undefined
   useEffect(() => {
-    if (accountId == null && accounts[0]) setAccountId(accounts[0].id)
-  }, [accountId, accounts])
+    if (accountId != null && accounts.some((a) => a.id === accountId)) return
+    const pick = accounts.find((a) => a.id === defaultAcc) ?? accounts[0]
+    if (pick) setAccountId(pick.id)
+  }, [accountId, accounts, defaultAcc])
 
   const catKind = type === 'income' || type === 'deposit' ? 'income' : 'expense'
   const cats = useMemo(() => (data?.categories ?? []).filter((c) => c.kind === catKind && !c.archived), [data, catKind])
@@ -435,6 +438,24 @@ function TxForm({ d, onTitle }: { d: TxDraft; onTitle: (t: string | null) => voi
               transition={{ type: 'spring', stiffness: 460, damping: 40 }}
               style={{ '--c': sel.color, '--tc': meta.color } as React.CSSProperties}
             >
+              {accounts.length > 1 && (
+                <div className="qpad-accs" role="radiogroup" aria-label={type === 'income' ? 'To account' : 'From account'}>
+                  {accounts.map((a) => (
+                    <motion.button
+                      key={a.id}
+                      whileTap={{ scale: 0.94 }}
+                      role="radio"
+                      aria-checked={accountId === a.id}
+                      className={`qpad-acc${accountId === a.id ? ' on' : ''}`}
+                      style={{ '--ac': a.color } as React.CSSProperties}
+                      onClick={() => setAccountId(a.id)}
+                    >
+                      <span>{a.emoji}</span>
+                      {a.name}
+                    </motion.button>
+                  ))}
+                </div>
+              )}
               <div className="qpad-top">
                 <motion.button whileTap={{ scale: 0.9 }} className={`qpad-key soft${note ? ' has' : ''}`} onClick={() => setDetails(true)} aria-label="Note & details">
                   <Icon name="message" size={24} />
