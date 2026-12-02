@@ -282,7 +282,11 @@ export interface Debt {
   id?: number
   personId: number
   kind: 'gave' | 'got'
+  /** in this entry's own currency (`currency`) — never converted */
   amount: number
+  /** currency of this entry (e.g. INR and AED entries with the same friend are kept apart).
+   *  Missing on older entries: they use the friend's currency. */
+  currency?: string
   /** yyyy-mm-ddThh:mm */
   date: string
   /** when it should be returned (yyyy-mm-dd) */

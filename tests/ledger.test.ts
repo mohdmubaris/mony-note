@@ -100,3 +100,25 @@ describe('friends in different currencies', () => {
     expect(aed.give).toBe(1500)
   })
 })
+
+describe('one friend, several currencies (never converted)', () => {
+  const keshu: Person = { id: 7, name: 'Keshu', color: '#FF9F0A', currency: 'AED', createdAt: 0 }
+  const e = (kind: Debt['kind'], amount: number, currency: string | undefined, date: string): Debt => ({ id: ++n, personId: 7, kind, amount, currency, date, createdAt: n })
+  const list = [e('got', 20000, undefined, '2026-11-02T10:00'), e('got', 15000, 'INR', '2026-05-29T10:00'), e('gave', 42, 'AED', '2026-11-20T10:00'), e('got', 11000, 'INR', '2025-09-01T10:00')]
+  it('keeps a separate balance per currency', () => {
+    const s = summarize(keshu, list)
+    expect(s.byCur.map((b) => [b.cur, b.balance])).toEqual([
+      ['AED', -19958],
+      ['INR', -26000],
+    ])
+  })
+  it('repayments only count against the same currency', () => {
+    const s = summarize(keshu, [...list, e('gave', 26000, 'INR', '2026-12-01T10:00')])
+    expect(s.byCur.map((b) => [b.cur, b.balance])).toEqual([['AED', -19958]])
+  })
+  it('totals and reminders list each currency apart', () => {
+    const all = summarizeAll([keshu], list)
+    expect(all.byCur.map((t) => [t.cur, t.give])).toEqual(expect.arrayContaining([['AED', 19958], ['INR', 26000]]))
+    expect(reminderText(summarize(keshu, list))).toContain('AED 19,958 + INR 26,000')
+  })
+})

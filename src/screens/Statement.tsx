@@ -14,7 +14,7 @@ export function StatementView() {
     readStatement(location.hash).then(setSt)
     document.title = 'Money history · Money Note'
   }, [])
-  const money = (v: number) => `${st?.c ?? ''} ${Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 })}`.trim()
+  const money = (v: number, c = st?.c ?? '') => `${c} ${Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 })}`.trim()
   const day = (d: string) => new Date(d + 'T00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 
   if (st === undefined) return <div className="stmt" />
@@ -45,13 +45,25 @@ export function StatementView() {
 
         <div className="stmt-bal" style={{ '--c': settled ? 'var(--green)' : youOwe ? 'var(--red)' : 'var(--green)' } as React.CSSProperties}>
           <div className="stmt-small">Hi {st.t} 👋</div>
-          <div className="stmt-what">{settled ? 'You are all settled up' : youOwe ? `You owe ${st.f}` : `${st.f} owes you`}</div>
-          {!settled && <div className="stmt-amt">{money(st.b)}</div>}
-          {settled && <div className="stmt-amt">✓</div>}
+          {st.bs && st.bs.length > 1 ? (
+            // several currencies: each one apart
+            st.bs.map(([c, b]) => (
+              <div key={c} style={{ color: b > 0 ? 'var(--red)' : 'var(--green)' }}>
+                <div className="stmt-what">{b > 0 ? `You owe ${st.f}` : `${st.f} owes you`}</div>
+                <div className="stmt-amt">{money(b, c)}</div>
+              </div>
+            ))
+          ) : (
+            <>
+              <div className="stmt-what">{settled ? 'You are all settled up' : youOwe ? `You owe ${st.f}` : `${st.f} owes you`}</div>
+              {!settled && <div className="stmt-amt">{money(st.b)}</div>}
+              {settled && <div className="stmt-amt">✓</div>}
+            </>
+          )}
         </div>
 
         <div className="stmt-list">
-          {st.e.map(([d, k, a, note, due], i) => {
+          {st.e.map(([d, k, a, note, due, cur], i) => {
             // 'g' = the sender gave → the reader received
             const got = k === 'g'
             return (
@@ -67,7 +79,7 @@ export function StatementView() {
                 </div>
                 <b className="num" style={{ color: got ? 'var(--green)' : 'var(--red)' }}>
                   {got ? '+' : '−'}
-                  {money(a)}
+                  {money(a, cur || st.c)}
                 </b>
               </motion.div>
             )

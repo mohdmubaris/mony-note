@@ -5563,3 +5563,27 @@ body.ads-on .fab-acc {
     bottom: calc(28px + var(--ad-space, 0px));
   }
 }
+
+/* a friend with balances in several currencies (each on its own line, never added together) */
+.led-multi {
+  display: grid;
+  gap: 8px;
+  margin: 14px auto 0;
+  max-width: 360px;
+}
+.led-multi-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  font-size: 14px;
+}
+.led-multi-row b {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-family: var(--font-display);
+}

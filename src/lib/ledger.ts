@@ -9,29 +9,46 @@ import type { Debt, Person } from '../types'
 import { dayKey, getCurrency, num, todayISO, toLocalISO } from './format'
 import { toBaseSync } from './fx'
 
-/** the currency of a friend's ledger */
+/** a friend's default currency (for new entries; older entries without their own currency use it) */
 export const curOf = (p?: Pick<Person, 'currency'>) => p?.currency || getCurrency()
-/** a friend's amount in my main currency (for totals) */
-const inBase = (v: number, p: Person) => toBaseSync(v, curOf(p), getCurrency())
+/** the currency of one entry */
+export const debtCur = (d: Pick<Debt, 'currency'>, p?: Pick<Person, 'currency'>) => d.currency || curOf(p)
+const inBase = (v: number, cur: string) => toBaseSync(v, cur, getCurrency())
 
 export interface OpenItem {
   debt: Debt
   left: number
+  cur: string
+}
+
+/** the balance with a friend in ONE currency (currencies are never mixed or converted) */
+export interface CurBalance {
+  cur: string
+  /** + they owe me · − I owe them */
+  balance: number
+  open: OpenItem[]
+  nextDue?: string
+  overdue: number
 }
 
 export interface PersonSummary {
   person: Person
+  /** one line per currency with an open balance (the friend's own currency first) */
+  byCur: CurBalance[]
+  /** the only currency in use, or the friend's currency; with several currencies, `balance` is an
+   *  estimate in it (for sorting and direction only — show `byCur` to people) */
+  cur: string
   balance: number
-  /** open (not yet repaid) amounts in the direction of the balance, oldest first */
+  /** open (not yet repaid) amounts, oldest first, all currencies */
   open: OpenItem[]
   nextDue?: string
+  /** overdue, in `cur` (estimate when there are several currencies) */
   overdue: number
   lastActivity?: string
   count: number
 }
 
-export function summarize(person: Person, debts: Debt[]): PersonSummary {
-  const list = debts.filter((d) => d.personId === person.id).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt)
+function fifo(list: Debt[], cur: string): CurBalance {
   // two FIFO queues: what they owe me (from "gave") and what I owe them (from "got")
   const theyOwe: OpenItem[] = []
   const iOwe: OpenItem[] = []
@@ -45,7 +62,7 @@ export function summarize(person: Person, debts: Debt[]): PersonSummary {
       amt -= use
       if (head.left <= 0.0001) against.shift()
     }
-    if (amt > 0.0001) into.push({ debt: d, left: amt })
+    if (amt > 0.0001) into.push({ debt: d, left: amt, cur })
   }
   const owe = theyOwe.reduce((s, x) => s + x.left, 0)
   const owed = iOwe.reduce((s, x) => s + x.left, 0)
@@ -54,8 +71,36 @@ export function summarize(person: Person, debts: Debt[]): PersonSummary {
   const today = dayKey(todayISO())
   const dues = open.filter((o) => o.debt.dueDate).map((o) => o.debt.dueDate!).sort()
   const overdue = round(open.filter((o) => o.debt.dueDate && o.debt.dueDate < today).reduce((s, o) => s + o.left, 0))
-  return { person, balance, open, nextDue: dues[0], overdue, lastActivity: list[list.length - 1]?.date, count: list.length }
+  return { cur, balance, open, nextDue: dues[0], overdue }
 }
+
+export function summarize(person: Person, debts: Debt[]): PersonSummary {
+  const list = debts.filter((d) => d.personId === person.id).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt)
+  const main = curOf(person)
+  const groups = new Map<string, Debt[]>()
+  for (const d of list) {
+    const c = debtCur(d, person)
+    if (!groups.has(c)) groups.set(c, [])
+    groups.get(c)!.push(d)
+  }
+  const all = [...groups.entries()].map(([c, l]) => fifo(l, c))
+  const byCur = all.filter((b) => b.balance !== 0).sort((a, b) => Number(b.cur === main) - Number(a.cur === main) || Math.abs(inBase(b.balance, b.cur)) - Math.abs(inBase(a.balance, a.cur)))
+  // one currency: exact. Several: an estimate in the friend's currency, only for sorting and direction
+  const cur = byCur.length === 1 ? byCur[0].cur : groups.size === 1 ? [...groups.keys()][0] : main
+  const toCur = (v: number, c: string) => (c === cur ? v : toBaseSync(v, c, cur))
+  const balance = round(byCur.reduce((s, b) => s + toCur(b.balance, b.cur), 0))
+  const overdue = round(byCur.reduce((s, b) => s + toCur(b.overdue, b.cur), 0))
+  const open = byCur.flatMap((b) => b.open).sort((a, b) => a.debt.date.localeCompare(b.debt.date))
+  const nextDue = byCur.map((b) => b.nextDue).filter(Boolean).sort()[0]
+  return { person, byCur, cur, balance, open, nextDue, overdue, lastActivity: list[list.length - 1]?.date, count: list.length }
+}
+
+/** "AED 20,170" / "INR 26,000" lines with a friend, by direction */
+export const owesText = (s: PersonSummary, sign: 1 | -1, decimals = 2) =>
+  s.byCur
+    .filter((b) => b.balance * sign > 0)
+    .map((b) => `${b.cur} ${num(Math.abs(b.balance), decimals)}`)
+    .join(' + ')
 
 /** What I get / give in ONE currency (amounts are never mixed across currencies) */
 export interface CurTotal {
@@ -70,14 +115,13 @@ export interface CurTotal {
 /** One line per currency, my main currency first, then the biggest amounts */
 export function totalsByCurrency(rows: PersonSummary[]): CurTotal[] {
   const map = new Map<string, CurTotal>()
-  for (const r of rows) {
-    if (!r.balance) continue
-    const cur = curOf(r.person)
-    const t = map.get(cur) ?? { cur, get: 0, give: 0, net: 0, overdueGet: 0, overdueGive: 0 }
-    if (r.balance > 0) (t.get += r.balance), (t.overdueGet += r.overdue)
-    else (t.give -= r.balance), (t.overdueGive += r.overdue)
-    map.set(cur, t)
-  }
+  for (const r of rows)
+    for (const b of r.byCur) {
+      const t = map.get(b.cur) ?? { cur: b.cur, get: 0, give: 0, net: 0, overdueGet: 0, overdueGive: 0 }
+      if (b.balance > 0) (t.get += b.balance), (t.overdueGet += b.overdue)
+      else (t.give -= b.balance), (t.overdueGive += b.overdue)
+      map.set(b.cur, t)
+    }
   const base = getCurrency()
   return [...map.values()]
     .map((t) => ({ cur: t.cur, get: round(t.get), give: round(t.give), net: round(t.get - t.give), overdueGet: round(t.overdueGet), overdueGive: round(t.overdueGive) }))
@@ -89,10 +133,11 @@ export const curText = (list: { cur: string; v: number }[], decimals = 2) => lis
 export function summarizeAll(people: Person[], debts: Debt[]) {
   const rows = people.filter((p) => !p.archived).map((p) => summarize(p, debts))
   // friends can use different currencies → totals in my main currency
-  const get = rows.filter((r) => r.balance > 0).reduce((s, r) => s + inBase(r.balance, r.person), 0)
-  const give = rows.filter((r) => r.balance < 0).reduce((s, r) => s - inBase(r.balance, r.person), 0)
-  const overdueGet = rows.filter((r) => r.balance > 0).reduce((s, r) => s + inBase(r.overdue, r.person), 0)
-  const overdueGive = rows.filter((r) => r.balance < 0).reduce((s, r) => s + inBase(r.overdue, r.person), 0)
+  const parts = rows.flatMap((r) => r.byCur)
+  const get = parts.filter((b) => b.balance > 0).reduce((s, b) => s + inBase(b.balance, b.cur), 0)
+  const give = parts.filter((b) => b.balance < 0).reduce((s, b) => s - inBase(b.balance, b.cur), 0)
+  const overdueGet = parts.filter((b) => b.balance > 0).reduce((s, b) => s + inBase(b.overdue, b.cur), 0)
+  const overdueGive = parts.filter((b) => b.balance < 0).reduce((s, b) => s + inBase(b.overdue, b.cur), 0)
   const byCur = totalsByCurrency(rows)
   // more than one currency (or one that is not my main one): show them apart instead of one converted sum
   const mixed = byCur.length > 1 || (byCur.length === 1 && byCur[0].cur !== getCurrency())
@@ -103,9 +148,10 @@ export function summarizeAll(people: Person[], debts: Debt[]) {
 export function myDueDebts(people: Person[], debts: Debt[]) {
   const out: { name: string; amount: number; date: string }[] = []
   for (const p of people) {
-    const s = summarize(p, debts)
-    if (s.balance >= 0) continue
-    for (const o of s.open) if (o.debt.dueDate) out.push({ name: `Pay back ${p.name}`, amount: round(inBase(o.left, p)), date: o.debt.dueDate })
+    for (const b of summarize(p, debts).byCur) {
+      if (b.balance >= 0) continue
+      for (const o of b.open) if (o.debt.dueDate) out.push({ name: `Pay back ${p.name}`, amount: round(inBase(o.left, o.cur)), date: o.debt.dueDate })
+    }
   }
   return out
 }
@@ -122,7 +168,7 @@ export function dueReminders(people: Person[], debts: Debt[]) {
     if (p.archived) continue
     const s = summarize(p, debts)
     if (!s.balance || !s.nextDue || s.nextDue > today) continue
-    const amt = `${curOf(p)} ${num(s.overdue || Math.abs(s.balance))}`
+    const amt = s.byCur.length > 1 ? owesText(s, s.balance > 0 ? 1 : -1) : `${s.cur} ${num(s.overdue || Math.abs(s.balance))}`
     out.push(s.balance > 0 ? `${p.name} should pay you back ${amt}${s.nextDue < today ? ' (overdue)' : ' today'}` : `Pay back ${p.name} ${amt}${s.nextDue < today ? ' (overdue)' : ' today'}`)
   }
   if (out.length) localStorage.setItem(key, '1')
@@ -130,11 +176,14 @@ export function dueReminders(people: Person[], debts: Debt[]) {
 }
 
 export function reminderText(s: PersonSummary) {
-  const amt = `${curOf(s.person)} ${num(Math.abs(s.balance))}`
   const due = s.nextDue ? ` (due ${new Date(s.nextDue + 'T00:00').toLocaleDateString('en-US', { day: 'numeric', month: 'short' })})` : ''
-  return s.balance > 0
-    ? `Hi ${s.person.name}, just a friendly reminder about the ${amt}${due} I lent you. No rush if it's difficult — thank you! 😊`
-    : `Hi ${s.person.name}, I haven't forgotten the ${amt}${due} I owe you. I'll pay you back soon — thank you for your help! 🙏`
+  const lent = owesText(s, 1)
+  const owe = owesText(s, -1)
+  // both directions in different currencies: say both
+  if (lent && owe) return `Hi ${s.person.name}, a quick update on our money: you owe me ${lent}, and I owe you ${owe}${due}. Thank you! 🙏`
+  return lent
+    ? `Hi ${s.person.name}, just a friendly reminder about the ${lent}${due} I lent you. No rush if it's difficult — thank you! 😊`
+    : `Hi ${s.person.name}, I haven't forgotten the ${owe}${due} I owe you. I'll pay you back soon — thank you for your help! 🙏`
 }
 
 // ───────── shareable history ("statement") link ─────────
@@ -148,11 +197,13 @@ export interface Statement {
   f: string
   t: string
   c: string
-  /** balance from my side: + they owe me, − I owe them */
+  /** balance from my side: + they owe me, − I owe them (in `c`) */
   b: number
+  /** several currencies: the balance in each (then `b`/`c` are the first one) */
+  bs?: [string, number][]
   at: number
-  /** [yyyy-mm-dd, 'g' = I gave | 'r' = I got, amount, note?, due?] newest first */
-  e: [string, 'g' | 'r', number, string?, string?][]
+  /** [yyyy-mm-dd, 'g' = I gave | 'r' = I got, amount, note?, due?, currency?] newest first (currency only when not `c`) */
+  e: [string, 'g' | 'r', number, string?, string?, string?][]
 }
 
 const b64url = (u: Uint8Array) => {
@@ -175,13 +226,17 @@ export async function statementLink(s: PersonSummary, debts: Debt[], myName: str
     v: 1,
     f: (myName || 'Your friend').slice(0, 40),
     t: s.person.name.slice(0, 40),
-    c: curOf(s.person),
-    b: s.balance,
+    c: s.byCur[0]?.cur ?? s.cur,
+    b: s.byCur[0]?.balance ?? 0,
+    ...(s.byCur.length > 1 ? { bs: s.byCur.map((b) => [b.cur, b.balance] as [string, number]) } : {}),
     at: Date.now(),
     e: list.map((x) => {
       const row: Statement['e'][number] = [x.date.slice(0, 10), x.kind === 'gave' ? 'g' : 'r', round(x.amount)]
-      if (x.note || x.dueDate) row.push((x.note ?? '').slice(0, 60))
-      if (x.dueDate) row.push(x.dueDate)
+      const c = debtCur(x, s.person)
+      const other = c !== (s.byCur[0]?.cur ?? s.cur) ? c : undefined
+      if (x.note || x.dueDate || other) row.push((x.note ?? '').slice(0, 60))
+      if (x.dueDate || other) row.push(x.dueDate ?? '')
+      if (other) row.push(other)
       return row
     }),
   }
@@ -230,7 +285,7 @@ export async function sendReminder(s: PersonSummary, history?: { debts: Debt[]; 
 // ───────── writes (keep the optional wallet transaction in sync) ─────────
 export async function saveDebt(d: Debt, opts: { recordInAccount: boolean; personName: string; currency?: string }) {
   const base = getCurrency()
-  const cur = opts.currency || base
+  const cur = d.currency || opts.currency || base
   return db.transaction('rw', [db.debts, db.transactions], async () => {
     const id = d.id ?? (await db.debts.add({ ...d }))
     let txId = d.txId
@@ -265,13 +320,26 @@ export async function deleteDebt(d: Debt) {
   })
 }
 
+/** settle every currency with this friend (one entry per currency) */
 export async function settleUp(s: PersonSummary, accountId?: number) {
-  const amount = Math.abs(s.balance)
-  if (!amount) return
-  await saveDebt(
-    { personId: s.person.id!, kind: s.balance > 0 ? 'got' : 'gave', amount, date: toLocalISO(new Date()), note: 'Settled up', accountId, createdAt: Date.now() },
-    { recordInAccount: accountId != null, personName: s.person.name, currency: s.person.currency },
-  )
+  for (const b of s.byCur) {
+    const amount = Math.abs(b.balance)
+    if (!amount) continue
+    await saveDebt(
+      { personId: s.person.id!, kind: b.balance > 0 ? 'got' : 'gave', amount, currency: b.cur, date: toLocalISO(new Date()), note: 'Settled up', accountId, createdAt: Date.now() },
+      { recordInAccount: accountId != null, personName: s.person.name, currency: b.cur },
+    )
+  }
+}
+
+/** Older entries have no currency of their own and follow the friend's. Before the friend's
+ *  currency changes, write the old one onto them so their amounts keep their meaning. */
+export async function pinDebtCurrencies(personId: number, cur: string) {
+  await db.debts
+    .where('personId')
+    .equals(personId)
+    .filter((x) => !x.currency)
+    .modify({ currency: cur })
 }
 
 export const PERSON_COLORS = ['#0A84FF', '#30D158', '#FF9F0A', '#BF5AF2', '#FF375F', '#64D2FF', '#5E5CE6', '#FF6B35', '#32ADE6', '#AC8E68']

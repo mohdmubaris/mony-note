@@ -417,16 +417,17 @@ export function plan(d: AppData, p: NotifPrefs, now = new Date()): Planned[] {
     for (const person of d.people) {
       if (person.archived) continue
       const s = summarize(person, d.debts)
-      if (!s.balance) continue
+      if (!s.byCur.length) continue
       for (const o of s.open) {
         if (!o.debt.dueDate) continue
-        const cc = person.currency || cur
-        const amt = `${cc} ${Math.round(o.left).toLocaleString()}`
+        // each open amount has its own currency (INR and AED with one friend stay apart)
+        const amt = `${o.cur} ${Math.round(o.left).toLocaleString()}`
+        const theyOwe = o.debt.kind === 'gave'
         add({
           kind: 'friends',
           at: at9(o.debt.dueDate),
-          title: s.balance > 0 ? `${person.name} should pay you back today` : `Pay back ${person.name} today`,
-          body: s.balance > 0 ? `${amt} is due today. Send a friendly reminder from Money Note.` : `${amt} is due today.`,
+          title: theyOwe ? `${person.name} should pay you back today` : `Pay back ${person.name} today`,
+          body: theyOwe ? `${amt} is due today. Send a friendly reminder from Money Note.` : `${amt} is due today.`,
         })
       }
     }
