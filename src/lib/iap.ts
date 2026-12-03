@@ -29,21 +29,22 @@ export const canBuyInApp = () => (platform() === 'ios' && !!KEYS.ios) || (platfo
 export const storeConfigured = () => !!(KEYS.ios || KEYS.android)
 
 type RC = typeof import('@revenuecat/purchases-capacitor').Purchases
-let rcP: Promise<RC> | null = null
+// the plugin is kept in a plain object: a Capacitor plugin returned from a promise never resolves (it looks "thenable")
+let rcP: Promise<{ P: RC }> | null = null
 let rcUser: string | null | undefined
-async function rc(uid: string | null): Promise<RC> {
+async function rcBox(uid: string | null): Promise<{ P: RC }> {
   const { Purchases } = await import('@revenuecat/purchases-capacitor')
   rcP ??= Purchases.configure({ apiKey: platform() === 'ios' ? KEYS.ios : KEYS.android, appUserID: uid ?? undefined }).then(() => {
     rcUser = uid
-    return Purchases
+    return { P: Purchases }
   })
-  const p = await rcP
+  const { P: p } = await rcP
   // signed in / switched account after the store was set up
   if (uid && uid !== rcUser) {
     await p.logIn({ appUserID: uid })
     rcUser = uid
   }
-  return p
+  return { P: p }
 }
 
 export interface StorePlan {
@@ -57,7 +58,7 @@ export interface StorePlan {
 /** monthly + yearly with the prices the store shows in this country */
 export async function storePlans(uid: string | null): Promise<StorePlan[]> {
   if (!canBuyInApp()) return []
-  const p = await rc(uid)
+  const { P: p } = await rcBox(uid)
   const o = (await p.getOfferings()).current
   if (!o) return []
   const out: StorePlan[] = []
@@ -79,7 +80,7 @@ async function remember(info: { entitlements: { active: Record<string, { expirat
 
 /** buy Monthly or Yearly; resolves with the new subscription, or null if cancelled */
 export async function buy(plan: StorePlan, uid: string | null): Promise<Entitlement | null> {
-  const p = await rc(uid)
+  const { P: p } = await rcBox(uid)
   try {
     const r = await p.purchasePackage({ aPackage: plan.pkg as never })
     return await remember(r.customerInfo as never)
@@ -91,7 +92,7 @@ export async function buy(plan: StorePlan, uid: string | null): Promise<Entitlem
 
 /** "Restore purchases" (Apple requires the button) */
 export async function restore(uid: string | null) {
-  const p = await rc(uid)
+  const { P: p } = await rcBox(uid)
   return remember((await p.restorePurchases()).customerInfo as never)
 }
 
@@ -102,7 +103,7 @@ export async function restore(uid: string | null) {
 export async function refreshStoreEntitlement(uid: string | null): Promise<Entitlement | null> {
   if (!storeConfigured()) return null
   try {
-    if (canBuyInApp()) return await remember((await (await rc(uid)).getCustomerInfo()).customerInfo as never)
+    if (canBuyInApp()) return await remember((await (await rcBox(uid)).P.getCustomerInfo()).customerInfo as never)
     if (!uid) return null
     const key = KEYS.android || KEYS.ios
     const res = await fetch(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(uid)}`, { headers: { Authorization: `Bearer ${key}`, 'X-Platform': KEYS.android ? 'android' : 'ios' } })

@@ -285,7 +285,13 @@ const isNative = () => typeof window !== 'undefined' && !!(window as unknown as 
 const platform = () => (window as unknown as { Capacitor?: { getPlatform?: () => string } }).Capacitor?.getPlatform?.() ?? 'web'
 
 let channelsReady = false
-async function ln() {
+/**
+ * The notifications plugin, wrapped in a plain object.
+ * NEVER return a Capacitor plugin itself from an async function: the plugin answers every
+ * property, including "then", so the promise treats it as a promise and waits for a reply
+ * that never comes. That froze every reminder (only water, which loads the plugin directly, worked).
+ */
+async function ln(): Promise<{ LN: typeof import('@capacitor/local-notifications').LocalNotifications }> {
   const { LocalNotifications } = await import('@capacitor/local-notifications')
   await checkIosTS().catch(() => {})
   if (!channelsReady && platform() === 'android') {
@@ -306,7 +312,7 @@ async function ln() {
       visibility: 0,
     }).catch(() => {})
   }
-  return LocalNotifications
+  return { LN: LocalNotifications }
 }
 /**
  * iPhone: "Time Sensitive" only when this install is allowed to send it. A sideloaded app (free Apple ID)
@@ -349,7 +355,7 @@ export async function send(kind: NotifKind, title: string, body: string, opts: {
   if (inQuiet(p, new Date()) && !k.ts && !opts.force) return false
   try {
     if (isNative()) {
-      const LN = await ln()
+      const { LN } = await ln()
       const snd = await soundFor(kind, p)
       await withTimeout(LN.schedule({
         notifications: [
@@ -528,7 +534,7 @@ async function scheduleAllInner(d: AppData, force: boolean, at: (step: string) =
   const key = JSON.stringify([NOTIF_FORMAT, iosTS, ...list.map((x) => [x.at.getTime(), x.title, x.repeat, kindPref(p, x.kind).ts, kindPref(p, x.kind).sound])])
   if (key === lastKey && !force) return null
   at('loading the notifications plugin')
-  const LN = await ln()
+  const { LN } = await ln()
   // no permission yet: ask (only when the person tapped "Set again"), otherwise try again later
   at('checking permission')
   let perm = await withTimeout(LN.checkPermissions(), 5000, 'permission check')
@@ -629,7 +635,7 @@ export function lastScheduleResult(): ScheduleResult | null {
 /** what is waiting on this phone right now (More → Notifications → Upcoming) */
 export async function upcomingReminders(): Promise<{ id: number; title: string; when: string }[]> {
   if (!isNative()) return []
-  const LN = await ln()
+  const { LN } = await ln()
   const r = await withTimeout(LN.getPending(), 5000, 'pending list').catch(() => ({
     notifications: [] as {
       id: number
