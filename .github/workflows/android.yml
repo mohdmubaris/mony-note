@@ -76,7 +76,7 @@ jobs:
           find android/app/build/outputs -name "*.aab" -exec cp {} out/ \; || true
           ls -la out
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: mony-note-android
           path: out/

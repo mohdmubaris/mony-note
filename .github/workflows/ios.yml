@@ -61,7 +61,7 @@ jobs:
           echo "Widgets inside the app:"; ls out/Payload/App.app/PlugIns || echo "(none)"
           cd out && zip -qry MoneyNote-unsigned.ipa Payload && rm -rf Payload && ls -la
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: mony-note-ios
           path: out/MoneyNote-unsigned.ipa
