@@ -130,7 +130,10 @@ export function toneEmoji(sound: string) {
 export interface NotifPrefs {
   kinds: Partial<Record<NotifKind, { on: boolean; ts: boolean; sound?: string; soundTitle?: string }>>
   quiet: { on: boolean; start: string; end: string }
+  /** first daily check time (kept for older screens) */
   dailyAt: string
+  /** every time of day for "Have you entered your spendings?" (1–4 times, every day) */
+  dailyTimes?: string[]
   /** vibrate with notifications (Android; iPhone follows its own Sounds & Haptics settings) */
   vibrate?: boolean
   summaryDay: number // 0 = Sunday
@@ -177,13 +180,21 @@ export async function setDailyReminder(s: Record<string, unknown>, patch: { on?:
     ...kindPref(p, 'daily'),
     ...(patch.on != null ? { on: patch.on } : {}),
   }
+  const times = dailyTimes(p)
   await setSetting('notifPrefs', {
     ...p,
     kinds: { ...p.kinds, daily },
-    ...(patch.at ? { dailyAt: patch.at } : {}),
+    ...(patch.at ? { dailyAt: patch.at, dailyTimes: [patch.at, ...times.slice(1)] } : {}),
   })
   if (patch.on != null) await setSetting('dailyReminder', patch.on)
   if (patch.at) await setSetting('reminderTime', patch.at)
+}
+
+/** the daily check times, sorted, without repeats (at least one) */
+export function dailyTimes(p: NotifPrefs): string[] {
+  const list = (p.dailyTimes?.length ? p.dailyTimes : [p.dailyAt]).filter((t) => /^\d{1,2}:\d{2}$/.test(t))
+  const out = [...new Set(list)].sort()
+  return out.length ? out.slice(0, 4) : ['20:00']
 }
 
 export function kindPref(p: NotifPrefs, k: NotifKind) {
@@ -304,11 +315,24 @@ async function ln() {
  * Lock Screen and in Notification Center.
  */
 let iosTS = false
+let iosChecked = false
 async function checkIosTS() {
-  if (platform() !== 'ios') return
+  if (platform() !== 'ios' || iosChecked) return
   const { iosTimeSensitiveAllowed } = await import('./iosWidget')
-  iosTS = await iosTimeSensitiveAllowed()
+  iosTS = await withTimeout(iosTimeSensitiveAllowed(), 2500, 'time-sensitive check').catch(() => false)
+  iosChecked = true
 }
+/** a native call that never answers must not block the reminders: give up after `ms` with a clear message */
+function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
+  return new Promise<T>((res, rej) => {
+    const t = setTimeout(() => rej(new Error(`${what} did not answer`)), ms)
+    p.then(
+      (v) => (clearTimeout(t), res(v)),
+      (e) => (clearTimeout(t), rej(e)),
+    )
+  })
+}
+const errText = (e: unknown) => String((e as Error)?.message ?? e ?? 'unknown error').slice(0, 140)
 const level = (ts: boolean) => (ts && (platform() !== 'ios' || iosTS) ? 'timeSensitive' : 'active') as 'timeSensitive' | 'active'
 /** can this phone really do Time Sensitive? (Notifications screen explains when it can't) */
 export async function timeSensitiveWorks() {
@@ -327,7 +351,7 @@ export async function send(kind: NotifKind, title: string, body: string, opts: {
     if (isNative()) {
       const LN = await ln()
       const snd = await soundFor(kind, p)
-      await LN.schedule({
+      await withTimeout(LN.schedule({
         notifications: [
           {
             id: Math.floor(Date.now() % 2147483) + 9_000_000,
@@ -339,7 +363,7 @@ export async function send(kind: NotifKind, title: string, body: string, opts: {
             extra: { kind },
           },
         ],
-      })
+      }), 8000, 'notification')
       return true
     }
     playTone(k.sound)
@@ -388,14 +412,16 @@ export function plan(d: AppData, p: NotifPrefs, now = new Date()): Planned[] {
     if (!x.repeat && (!Number.isFinite(at.getTime()) || at <= now || at > soon)) return
     out.push({ ...x, at, id: BASE + n++ })
   }
-  // daily log reminder (repeats every day)
-  const [dh, dm] = p.dailyAt.split(':').map(Number)
-  add({
-    kind: 'daily',
-    at: now,
-    repeat: { hour: Number.isFinite(dh) ? dh : 20, minute: dm || 0 },
-    title: '✍️ Have you entered your spendings?',
-    body: "Add today's expenses now — it takes 5 seconds.",
+  // daily check: every day, at each time chosen (More → Notifications → Timing)
+  const DAILY = [
+    { title: '✍️ Have you entered your spendings?', body: "Add today's expenses now. It takes 5 seconds." },
+    { title: '🧾 Anything spent since this morning?', body: 'Note it now so you don’t forget it later.' },
+    { title: '✍️ Quick check: today’s spending', body: 'Coffee, taxi, groceries? Add them in a few taps.' },
+    { title: '🌙 Before the day ends', body: "Have you entered today's spendings?" },
+  ]
+  dailyTimes(p).forEach((t, i) => {
+    const [dh, dm] = t.split(':').map(Number)
+    add({ kind: 'daily', at: now, repeat: { hour: Number.isFinite(dh) ? dh : 20, minute: dm || 0 }, ...DAILY[i % DAILY.length] })
   })
   // weekly summary (repeats every week)
   add({
@@ -481,27 +507,56 @@ let lastKey = ''
 /** bump to make every phone replace what it has waiting (e.g. after fixing how notifications are built) */
 const NOTIF_FORMAT = 2
 /** (re)schedule everything on the phone — cheap, runs when data or settings change */
-export async function scheduleAll(d: AppData, force = false) {
-  if (!isNative()) return
+export async function scheduleAll(d: AppData, force = false): Promise<ScheduleResult | null> {
+  if (!isNative()) return null
+  let step = 'preparing'
+  try {
+    return await scheduleAllInner(d, force, (s) => (step = s))
+  } catch (e) {
+    lastKey = ''
+    // every failure is shown in More → Notifications ("Waiting on this phone"), never swallowed
+    const r = { at: Date.now(), planned: 0, failed: 0, error: `${step}: ${errText(e)}` }
+    saveResult(r)
+    return r
+  }
+}
+
+async function scheduleAllInner(d: AppData, force: boolean, at: (step: string) => void): Promise<ScheduleResult | null> {
   const p = notifPrefs(d.settings)
   const list = plan(d, p)
   await checkIosTS().catch(() => {})
   const key = JSON.stringify([NOTIF_FORMAT, iosTS, ...list.map((x) => [x.at.getTime(), x.title, x.repeat, kindPref(p, x.kind).ts, kindPref(p, x.kind).sound])])
-  if (key === lastKey && !force) return
+  if (key === lastKey && !force) return null
+  at('loading the notifications plugin')
   const LN = await ln()
-  // no permission yet: try again later (don't remember this list as done)
-  const perm = await LN.checkPermissions().catch(() => ({ display: 'denied' }))
-  if (perm.display !== 'granted') return saveResult({ at: Date.now(), planned: list.length, failed: 0, skipped: `Notifications are not allowed (${perm.display})` })
-  lastKey = key
-  const pending = await LN.getPending().catch(() => ({
-    notifications: [] as { id: number }[],
-  }))
+  // no permission yet: ask (only when the person tapped "Set again"), otherwise try again later
+  at('checking permission')
+  let perm = await withTimeout(LN.checkPermissions(), 5000, 'permission check')
+  if (perm.display === 'prompt' && force) perm = await withTimeout(LN.requestPermissions(), 60000, 'permission prompt')
+  if (perm.display !== 'granted') {
+    const r = { at: Date.now(), planned: list.length, failed: 0, skipped: `Notifications are not allowed (${perm.display}). iPhone Settings → Money Note → Notifications → Allow.` }
+    saveResult(r)
+    return r
+  }
+  at('reading what is waiting')
+  const pending = await withTimeout(LN.getPending(), 5000, 'pending list').catch(() => ({ notifications: [] as { id: number }[] }))
   const mine = pending.notifications.filter((x) => x.id >= BASE && x.id < BASE + 1000).map((x) => ({ id: x.id }))
-  if (mine.length) await LN.cancel({ notifications: mine }).catch(() => {})
-  if (!list.length) return
+  at('clearing old reminders')
+  if (mine.length) await withTimeout(LN.cancel({ notifications: mine }), 5000, 'clearing').catch(() => {})
+  // iPhone keeps at most 64 waiting notifications in total: leave room for the water reminders
+  const others = pending.notifications.filter((x) => !(x.id >= BASE && x.id < BASE + 1000)).length
+  const room = Math.max(8, 62 - others)
+  const chosen = list.filter((x) => x.repeat).concat(list.filter((x) => !x.repeat).sort((a, b) => a.at.getTime() - b.at.getTime())).slice(0, room)
+  if (!chosen.length) {
+    lastKey = key
+    const r = { at: Date.now(), planned: 0, failed: 0 }
+    saveResult(r)
+    return r
+  }
+  at('preparing sounds')
   const sounds = new Map<NotifKind, Awaited<ReturnType<typeof soundFor>>>()
-  for (const x of list) if (!sounds.has(x.kind)) sounds.set(x.kind, await soundFor(x.kind, p))
-  const items = list.map((x) => {
+  for (const x of chosen) if (!sounds.has(x.kind)) sounds.set(x.kind, await withTimeout(soundFor(x.kind, p), 5000, 'sound setup').catch(() => ({ sound: undefined, channelId: undefined })))
+  const items = chosen.map((x) => {
     const ts = kindPref(p, x.kind).ts
     const snd = sounds.get(x.kind)!
     return {
@@ -527,23 +582,26 @@ export async function scheduleAll(d: AppData, force = false) {
           },
     }
   })
+  at('scheduling')
   let failed = 0
   let error = ''
   for (let i = 0; i < items.length; i += 10) {
     const chunk = items.slice(i, i + 10)
     try {
-      await LN.schedule({ notifications: chunk })
+      await withTimeout(LN.schedule({ notifications: chunk }), 8000, 'scheduling')
     } catch {
       // one bad item refuses the whole group: send them one by one
       for (const one of chunk)
-        await LN.schedule({ notifications: [one] }).catch((e) => {
+        await withTimeout(LN.schedule({ notifications: [one] }), 8000, 'scheduling').catch((e) => {
           failed++
-          error ||= `${one.title}: ${(e as Error)?.message ?? e}`
+          error ||= `${one.title}: ${errText(e)}`
         })
     }
   }
-  if (failed) lastKey = '' // try again on the next change / start
-  saveResult({ at: Date.now(), planned: items.length, failed, error })
+  lastKey = failed ? '' : key // try again on the next change / start
+  const r = { at: Date.now(), planned: items.length, failed, error }
+  saveResult(r)
+  return r
 }
 
 export interface ScheduleResult {
@@ -572,7 +630,7 @@ export function lastScheduleResult(): ScheduleResult | null {
 export async function upcomingReminders(): Promise<{ id: number; title: string; when: string }[]> {
   if (!isNative()) return []
   const LN = await ln()
-  const r = await LN.getPending().catch(() => ({
+  const r = await withTimeout(LN.getPending(), 5000, 'pending list').catch(() => ({
     notifications: [] as {
       id: number
       title?: string

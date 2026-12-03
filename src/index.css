@@ -5622,3 +5622,25 @@ body.ads-on .fab-acc {
   background: color-mix(in srgb, var(--ac, var(--accent)) 24%, transparent);
   border-color: var(--ac, var(--accent));
 }
+
+/* daily check: several times a day */
+.daily-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.daily-time {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.daily-time .input {
+  width: 128px;
+}
+.goals-card {
+  width: 100%;
+  text-align: left;
+  gap: 14px;
+  background: linear-gradient(135deg, color-mix(in srgb, #30b0c7 26%, var(--card)), var(--card));
+}

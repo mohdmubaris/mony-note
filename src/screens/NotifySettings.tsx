@@ -5,7 +5,23 @@ import { Icon } from '../components/Icon'
 import { Screen, Sheet, Toggle } from '../components/ui'
 import { setSetting } from '../db'
 import { pickPhoneTone } from '../lib/nativeCapture'
-import { kindPref, NOTIF_KINDS, notifPrefs, playTone, scheduleAll, testNotify, timeSensitiveWorks, toneEmoji, toneName, TONES, upcomingReminders, lastScheduleResult, type NotifKind, type NotifPrefs } from '../lib/notify'
+import {
+  dailyTimes,
+  kindPref,
+  NOTIF_KINDS,
+  notifPrefs,
+  playTone,
+  scheduleAll,
+  testNotify,
+  timeSensitiveWorks,
+  toneEmoji,
+  toneName,
+  TONES,
+  upcomingReminders,
+  lastScheduleResult,
+  type NotifKind,
+  type NotifPrefs,
+} from '../lib/notify'
 import { askNotifications, notificationState, type NotifState } from '../lib/permissions'
 import { disablePush, enablePush, pushAvailable } from '../lib/push'
 import { saveWater, waterSettings } from '../lib/water'
@@ -90,7 +106,7 @@ export function NotifySettings({ d }: { d: AppData }) {
           ? 'Priority alerts pop up on the screen and make a sound. Others arrive quietly.'
           : tsWorks
             ? 'Time Sensitive alerts stay on the Lock Screen and come through Focus and quiet hours. Others arrive normally.'
-            : 'Every alert arrives on the Lock Screen as a normal notification. This copy of Money Note was installed without Apple\'s Time Sensitive permission (it comes with the App Store version), so alerts can\'t break through Focus.'}
+            : "Every alert arrives on the Lock Screen as a normal notification. This copy of Money Note was installed without Apple's Time Sensitive permission (it comes with the App Store version), so alerts can't break through Focus."}
       </div>
 
       <div className="section-title sm">
@@ -159,21 +175,16 @@ export function NotifySettings({ d }: { d: AppData }) {
 
       <div className="section-title sm">Timing</div>
       <div className="card">
-        <div className="grid-2">
-          <div className="field">
-            <label>“Have you entered your spendings?” at</label>
-            <input className="input" type="time" value={p.dailyAt} onChange={(e) => save({ dailyAt: e.target.value || '20:00' })} />
-          </div>
-          <div className="field">
-            <label>Weekly summary on</label>
-            <select className="input" value={p.summaryDay} onChange={(e) => save({ summaryDay: Number(e.target.value) })}>
-              {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((n, i) => (
-                <option key={n} value={i}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </div>
+        <DailyTimes p={p} save={save} />
+        <div className="field">
+          <label>Weekly summary on</label>
+          <select className="input" value={p.summaryDay} onChange={(e) => save({ summaryDay: Number(e.target.value) })}>
+            {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((n, i) => (
+              <option key={n} value={i}>
+                {n}
+              </option>
+            ))}
+          </select>
         </div>
         <div className="row" style={{ padding: '4px 0' }}>
           <div className="main">
@@ -294,7 +305,12 @@ function Upcoming({ d }: { d: AppData }) {
   const { toast } = useUI()
   const [list, setList] = useState<{ id: number; title: string; when: string }[] | null>(null)
   const [open, setOpen] = useState(false)
-  const load = () => upcomingReminders().then(setList)
+  const [, setTick] = useState(0)
+  const load = () =>
+    upcomingReminders()
+      .then(setList)
+      .catch(() => setList([]))
+      .finally(() => setTick((x) => x + 1))
   useEffect(() => {
     load()
   }, [])
@@ -305,9 +321,12 @@ function Upcoming({ d }: { d: AppData }) {
         <button
           className="link"
           onClick={async () => {
-            await scheduleAll(d, true)
+            const r = await scheduleAll(d, true)
             await load()
-            toast('Reminders set again', '🔔')
+            if (!r) toast('Reminders set again', '🔔')
+            else if (r.skipped) toast(r.skipped, '⚠️')
+            else if (r.error) toast(`Problem: ${r.error}`, '⚠️')
+            else toast(`${r.planned - r.failed} reminders set on this phone`, '🔔')
           }}
         >
           Set again
@@ -327,7 +346,9 @@ function Upcoming({ d }: { d: AppData }) {
           list?.slice(0, 40).map((x) => (
             <div key={x.id} className="row" style={{ minHeight: 44 }}>
               <div className="main">
-                <div className="title" style={{ fontSize: 14.5 }}>{x.title}</div>
+                <div className="title" style={{ fontSize: 14.5 }}>
+                  {x.title}
+                </div>
                 <div className="sub">{x.when}</div>
               </div>
             </div>
@@ -338,6 +359,44 @@ function Upcoming({ d }: { d: AppData }) {
 }
 
 /** when the reminders were last set, and what went wrong (if anything) */
+/** "Have you entered your spendings?" — every day, at 1 to 4 times the person picks */
+function DailyTimes({ p, save }: { p: NotifPrefs; save: (patch: Partial<NotifPrefs>) => void }) {
+  const times = dailyTimes(p)
+  const set = (list: string[]) => {
+    const clean = [...new Set(list.filter(Boolean))].sort().slice(0, 4)
+    save({ dailyTimes: clean, dailyAt: clean[0] ?? '20:00' })
+  }
+  const label = (t: string) => {
+    const [h, m] = t.split(':').map(Number)
+    return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  }
+  return (
+    <div className="field" style={{ marginTop: 6 }}>
+      <label>“Have you entered your spendings?”: every day at</label>
+      <div className="daily-times">
+        {times.map((t, i) => (
+          <div key={t + i} className="daily-time">
+            <input className="input" type="time" value={t} aria-label={`Reminder time ${i + 1}`} onChange={(e) => e.target.value && set(times.map((x, j) => (j === i ? e.target.value : x)))} />
+            {times.length > 1 && (
+              <button className="icon-btn" onClick={() => set(times.filter((_, j) => j !== i))} aria-label={`Remove ${label(t)}`}>
+                <Icon name="close" size={16} />
+              </button>
+            )}
+          </div>
+        ))}
+        {times.length < 4 && (
+          <button className="chip" onClick={() => set([...times, times.includes('13:00') ? '17:00' : '13:00'])}>
+            <Icon name="plus" size={16} /> Add a time
+          </button>
+        )}
+      </div>
+      <span className="muted" style={{ fontSize: 12.5, margin: '4px 4px 0' }}>
+        Every day{times.length > 1 ? `, ${times.length} times` : ''}: {times.map(label).join(' · ')}. Turn it off with “Daily spending check” above.
+      </span>
+    </div>
+  )
+}
+
 function LastRun() {
   const r = lastScheduleResult()
   if (!r) return <div className="sub">Not set yet on this phone</div>

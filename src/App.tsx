@@ -23,7 +23,7 @@ import { db } from './db'
 import { autoBackupTick, watchChanges } from './lib/vault'
 import { startSync } from './lib/sync'
 import { primeRates } from './lib/fx'
-import { kindPref, migrateNotifDefaults, notifPrefs, scheduleAll } from './lib/notify'
+import { kindPref, migrateNotifDefaults, notifPrefs, scheduleAll, dailyTimes } from './lib/notify'
 import { autoSaveTick } from './lib/icloud'
 import { recordQuick } from './lib/nativeCapture'
 import { canNativeCapture, captureStatus, drainCaptured, onCaptured, pushCaptureConfig, pushWidgetData, setSecureScreen } from './lib/nativeCapture'
@@ -578,8 +578,8 @@ function Shell({ d, plan }: { d: AppData; plan: PlanState | null }) {
     const t = setInterval(() => {
       const now = new Date()
       const hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
-      const key = 'reminded-' + now.toDateString()
-      if (hm === p.dailyAt && !localStorage.getItem(key)) {
+      const key = 'reminded-' + now.toDateString() + '-' + hm
+      if (dailyTimes(p).includes(hm) && !localStorage.getItem(key)) {
         localStorage.setItem(key, '1')
         notify('Money Note', "Did you record today's spending? ✍️", 'daily')
       }

@@ -89,6 +89,20 @@ export function More({ d }: { d: AppData }) {
         </motion.button>
       </Reveal>
 
+      {/* savings goals: their own place */}
+      <Reveal>
+        <motion.button whileTap={{ scale: 0.98 }} onClick={() => push('goals')} className="card hstack mt goals-card">
+          <span style={{ fontSize: 34 }}>🎯</span>
+          <div className="grow">
+            <div style={{ fontSize: 19, fontWeight: 750 }}>Savings goals</div>
+            <div className="muted" style={{ fontSize: 14 }}>
+              {d.goals.filter((g) => !g.done).length ? `${d.goals.filter((g) => !g.done).length} active · set a target, save towards it, see progress` : 'Set a target (phone, trip, emergency fund) and save towards it'}
+            </div>
+          </div>
+          <span style={{ color: 'var(--text-3)' }}>›</span>
+        </motion.button>
+      </Reveal>
+
       {/* coming soon: a fitness & gym tracker from the makers of Money Note */}
       <Reveal>
         <div className="soon-card">

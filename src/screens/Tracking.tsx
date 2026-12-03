@@ -359,9 +359,15 @@ function Shortcuts({ d }: { d: AppData }) {
   const { setTab, push } = useUI()
   const spaces = useLiveQuery(() => db.spaces.toArray(), []) ?? []
   const sum = useMemo(() => summarizeAll(d.people, d.debts), [d.people, d.debts])
-  if (!d.people.length && !spaces.length) return null
+  const goals = d.goals.filter((g) => !g.done)
   return (
     <motion.div className="chips shortcuts" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
+      <button className="sc" onClick={() => push('goals')}>
+        <span className="sc-ic" style={{ background: '#30B0C7' }}>
+          <Icon name="flag" size={14} stroke={2.4} />
+        </span>
+        {goals.length ? `Goals · ${goals.length}` : 'Savings goals'}
+      </button>
       {d.people.length > 0 && (
         <button className="sc" onClick={() => setTab('friends')}>
           <span className="sc-ic" style={{ background: 'var(--green)' }}>

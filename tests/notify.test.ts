@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { afterQuiet, DEFAULT_PREFS, inQuiet, kindPref, notifPrefs, plan, type NotifPrefs } from '../src/lib/notify'
+import { afterQuiet, dailyTimes, DEFAULT_PREFS, inQuiet, kindPref, notifPrefs, plan, type NotifPrefs } from '../src/lib/notify'
 import type { AppData } from '../src/store'
 
 const P = (x: Partial<NotifPrefs> = {}): NotifPrefs => ({ ...DEFAULT_PREFS, ...x, quiet: { ...DEFAULT_PREFS.quiet, ...(x.quiet ?? {}) } })
@@ -50,5 +50,19 @@ describe('notifications', () => {
     const l = plan(data(), q, now)
     expect(l.find((x) => x.kind === 'friends')!.at.getHours()).toBe(10)
     expect(l.find((x) => x.kind === 'planned')!.at.getHours()).toBe(9)
+  })
+})
+
+describe('daily spending check, several times a day', () => {
+  it('schedules one repeating reminder per chosen time, every day', () => {
+    const p = { ...notifPrefs({}), dailyTimes: ['20:00', '13:30'] }
+    const daily = plan({ settings: {}, people: [], debts: [], planned: [], txs: [], goals: [], accounts: [], catMap: new Map() } as never, p).filter((x) => x.kind === 'daily')
+    expect(daily.map((x) => x.repeat)).toEqual([
+      { hour: 13, minute: 30 },
+      { hour: 20, minute: 0 },
+    ])
+  })
+  it('keeps at most 4 times and drops repeats', () => {
+    expect(dailyTimes({ ...notifPrefs({}), dailyTimes: ['09:00', '09:00', '12:00', '15:00', '18:00', '21:00'] })).toEqual(['09:00', '12:00', '15:00', '18:00'])
   })
 })

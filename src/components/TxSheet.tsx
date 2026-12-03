@@ -597,7 +597,9 @@ function TxForm({ d, onTitle }: { d: TxDraft; onTitle: (t: string | null) => voi
             style={{ background: 'var(--card-2)', border: 0, borderRadius: 10, padding: '6px 8px', fontWeight: 700, fontSize: 15 }}
           >
             {[base, ...allCurrencies().filter((c) => c !== base)].map((c) => (
-              <option key={c} value={c}>{currencyLabel(c)}</option>
+              <option key={c} value={c} title={currencyLabel(c)}>
+                {c}
+              </option>
             ))}
           </select>
           {coarse ? (
