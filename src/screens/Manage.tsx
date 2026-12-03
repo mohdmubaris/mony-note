@@ -8,6 +8,7 @@ import { addEvery, budgetPeriodLabel, budgetRange, budgetSpent } from '../lib/fi
 import { BudgetSheet } from './Budgets'
 import { CategorySheet } from '../components/CategorySheet'
 import { GoalSheet } from '../components/GoalSheet'
+import { IconLibrary } from '../components/IconLibrary'
 import { dayKey, todayISO, TYPE_META } from '../lib/format'
 import { accountBalance, goalSaved, totalBalance } from '../lib/insights'
 import { useUI, type AppData } from '../store'
@@ -374,7 +375,9 @@ export function CategoryDetail({ d, id }: { d: AppData; id: number }) {
 // ───────────────────────── Saving Goals ─────────────────────────
 export function Goals({ d }: { d: AppData }) {
   const [edit, setEdit] = useState<Partial<Goal> | null>(null)
-  const { openTx } = useUI()
+  // tap a goal's icon to change it straight away
+  const [iconFor, setIconFor] = useState<Goal | null>(null)
+  const { openTx, toast } = useUI()
   return (
     <Screen
       title="Saving Goals"
@@ -397,9 +400,14 @@ export function Goals({ d }: { d: AppData }) {
             return (
               <motion.div key={g.id} className="card" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
                 <div className="hstack" style={{ gap: 16 }}>
-                  <Ring value={pct} size={86} stroke={8} color={g.color}>
-                    <span style={{ fontSize: 34 }}>{pct >= 1 ? '🏆' : g.emoji}</span>
-                  </Ring>
+                  <button className="goal-icon-btn" onClick={() => setIconFor(g)} aria-label={`Change the icon of ${g.name}`}>
+                    <Ring value={pct} size={86} stroke={8} color={g.color}>
+                      <span style={{ fontSize: 34 }}>{pct >= 1 ? '🏆' : g.emoji}</span>
+                    </Ring>
+                    <span className="goal-icon-edit" aria-hidden>
+                      <Icon name="edit" size={12} />
+                    </span>
+                  </button>
                   <div className="grow" style={{ minWidth: 0 }}>
                     <div style={{ fontWeight: 700, fontSize: 18 }}>{g.name}</div>
                     <div style={{ fontSize: 15, marginTop: 2 }}>
@@ -434,6 +442,20 @@ export function Goals({ d }: { d: AppData }) {
         </div>
       )}
       <GoalSheet edit={edit} onClose={() => setEdit(null)} />
+      <Sheet open={!!iconFor} onClose={() => setIconFor(null)} title={iconFor ? `Icon for ${iconFor.name}` : 'Icon'}>
+        {iconFor && (
+          <IconLibrary
+            value={iconFor.emoji}
+            color={iconFor.color}
+            height={380}
+            onPick={async (emoji) => {
+              await db.goals.update(iconFor.id!, { emoji })
+              setIconFor(null)
+              toast('Icon changed', emoji)
+            }}
+          />
+        )}
+      </Sheet>
     </Screen>
   )
 }

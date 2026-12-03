@@ -42,3 +42,11 @@ functions/.secret.local
 
 .claude/settings.local.json
 
+
+# never commit signing keys or cloud credentials
+*.p12
+*.p8
+*.pem
+*.mobileprovision
+*service-account*.json
+*serviceAccount*.json

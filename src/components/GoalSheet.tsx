@@ -51,8 +51,11 @@ export function GoalSheet({ edit, onClose, onCreated }: { edit: Partial<Goal> | 
         <motion.span key={g.emoji} initial={{ scale: 0.6 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 18 }} className="cat-preview" style={{ background: `color-mix(in srgb, ${g.color} 24%, var(--card-2))`, boxShadow: `0 0 0 2px ${g.color}` }}>
           {g.emoji}
         </motion.span>
-        <input autoFocus className="input" placeholder="Goal name, e.g. New iPhone, Hajj, Car" value={g.name ?? ''} onChange={(e) => setG((x) => ({ ...x, name: e.target.value }))} />
+        <input autoFocus={!g.id} className="input" placeholder="Goal name, e.g. New iPhone, Hajj, Car" value={g.name ?? ''} onChange={(e) => setG((x) => ({ ...x, name: e.target.value }))} />
       </div>
+      <button type="button" className="chip" style={{ marginBottom: 12 }} onClick={() => document.getElementById('goal-icons')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+        {g.emoji} Change icon
+      </button>
       {!g.id && !g.name?.trim() && (
         <div className="sugg" style={{ marginBottom: 12 }}>
           {GOAL_IDEAS.map(([name, emoji, color]) => (
@@ -76,7 +79,7 @@ export function GoalSheet({ edit, onClose, onCreated }: { edit: Partial<Goal> | 
         <label>Color</label>
         <ColorPick value={g.color!} onPick={(color) => setG((x) => ({ ...x, color }))} />
       </div>
-      <div className="section-title sm" style={{ margin: '4px 4px 8px' }}>
+      <div id="goal-icons" className="section-title sm" style={{ margin: '4px 4px 8px' }}>
         Icon
       </div>
       <IconLibrary value={g.emoji} color={g.color} height={300} onPick={(emoji) => setG((x) => ({ ...x, emoji }))} />
