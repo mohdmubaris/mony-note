@@ -1,13 +1,14 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
-import { legalHtml, PRIVACY, TERMS } from './src/lib/legal.ts'
+import { legalHtml, PRIVACY, SUPPORT, TERMS } from './src/lib/legal.ts'
 
 /** Public /privacy.html and /terms.html (required by the App Store & Play Store), from the same text as the app */
 function legalPages(): Plugin {
   const pages: Record<string, () => string> = {
     'privacy.html': () => legalHtml(PRIVACY, { href: './terms.html', label: 'Terms of Use' }),
     'terms.html': () => legalHtml(TERMS, { href: './privacy.html', label: 'Privacy Policy' }),
+    'support.html': () => legalHtml(SUPPORT, { href: './privacy.html', label: 'Privacy Policy' }),
   }
   return {
     name: 'mony-legal-pages',
@@ -41,7 +42,7 @@ export default defineConfig({
         globIgnores: ['ocr/**', 'firebase-messaging-sw.js'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/^\/(privacy|terms)\.html$/],
+        navigateFallbackDenylist: [/^\/(privacy|terms|support)\.html$/],
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.pathname.includes('/ocr/'),

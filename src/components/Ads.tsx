@@ -11,6 +11,7 @@ import { Capacitor } from '@capacitor/core'
 import { motion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import type { PlanState } from '../lib/plan'
+import { hidePaidOnThisDevice } from '../lib/iap'
 import { useUI } from '../store'
 
 const env = import.meta.env as Record<string, string | undefined>
@@ -129,7 +130,8 @@ function HouseAd() {
 
 /** The ad slot shown on every screen while the plan has ads */
 export function AdBar({ plan }: { plan: PlanState }) {
-  const on = plan.ads
+  // iPhone without App Store subscriptions: no "Get Pro" banners (there is nothing to buy there yet)
+  const on = plan.ads && !(adKind === 'house' && hidePaidOnThisDevice())
   useEffect(() => {
     if (!on || adKind === 'admob') return
     document.body.classList.add('ads-on')

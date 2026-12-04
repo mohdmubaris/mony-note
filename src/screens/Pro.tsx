@@ -38,7 +38,7 @@ function Subscribe({ plan, cfg, session, onChanged }: { plan: PlanState; cfg: Pl
   const isAccount = session?.mode === 'account'
   const uid = isAccount ? (session?.uid ?? null) : null
   const inApp = canBuyInApp()
-  const webPay = cfg.enabled && !!cfg.checkoutUrl
+  const webPay = cfg.enabled && !!cfg.checkoutUrl && Capacitor.getPlatform() !== 'ios'
 
   useEffect(() => {
     if (inApp && plan.status !== 'pro') storePlans(uid).then(setPlans).catch(() => setPlans([]))

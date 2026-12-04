@@ -20,6 +20,10 @@ app_group = project.main_group.children.find { |g| g.respond_to?(:path) && g.pat
   app.source_build_phase.add_file_reference(ref)
 end
 app_group.new_reference('App.entitlements') unless app_group.files.any? { |f| f.path == 'App.entitlements' }
+# privacy manifest (App Store requirement for "required reason" APIs such as UserDefaults)
+unless app_group.files.any? { |f| f.path == 'PrivacyInfo.xcprivacy' }
+  app.resources_build_phase.add_file_reference(app_group.new_reference('PrivacyInfo.xcprivacy'))
+end
 
 # notification tones (iOS plays only sounds inside the app bundle)
 tones = app_group.new_group('tones', 'tones')
@@ -36,6 +40,7 @@ group = project.main_group.new_group('MonyWidget', 'MonyWidget')
 ext.add_file_references([group.new_reference('MonyWidget.swift')])
 group.new_reference('Info.plist')
 group.new_reference('MonyWidget.entitlements')
+ext.resources_build_phase.add_file_reference(group.new_reference('PrivacyInfo.xcprivacy'))
 ext.add_system_framework('WidgetKit')
 ext.add_system_framework('SwiftUI')
 ext.build_configurations.each do |c|
@@ -46,7 +51,7 @@ ext.build_configurations.each do |c|
   s['GENERATE_INFOPLIST_FILE'] = 'NO'
   s['CODE_SIGN_ENTITLEMENTS'] = 'MonyWidget/MonyWidget.entitlements'
   s['SWIFT_VERSION'] = '5.0'
-  s['TARGETED_DEVICE_FAMILY'] = '1,2'
+  s['TARGETED_DEVICE_FAMILY'] = '1'
   s['IPHONEOS_DEPLOYMENT_TARGET'] = '16.0'
   s['SKIP_INSTALL'] = 'YES'
   s['MARKETING_VERSION'] = version

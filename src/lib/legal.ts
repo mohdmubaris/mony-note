@@ -125,6 +125,37 @@ export const PRIVACY: LegalDocDef = {
   ],
 }
 
+/** Support page (App Store "Support URL"): how to get help, common questions */
+export const SUPPORT: LegalDocDef = {
+  title: 'Support',
+  intro: `Need help with Money Note? Write to us at ${CONTACT_EMAIL}, or use More → Support & Feedback inside the app. We usually reply within two working days.`,
+  sections: [
+    {
+      h: 'Contact',
+      p: [`E-mail: ${CONTACT_EMAIL}`, 'In the app: More → Support & Feedback (you can attach what happened and your rating).'],
+    },
+    {
+      h: 'Do I need an account?',
+      p: ['No. Tap “Continue without an account” and everything stays on your phone. An account is only needed to sync between your devices.'],
+    },
+    {
+      h: 'Reminders are not arriving',
+      p: [
+        'Allow notifications for Money Note in your phone settings, then open More → Notifications → Set again. “Waiting on this phone” shows the reminders that are scheduled.',
+        'On iPhone, also check Focus: allow Money Note, or turn on Time Sensitive notifications.',
+      ],
+    },
+    {
+      h: 'Export or delete my data',
+      p: ['Export: More → Import & Export (CSV or Excel).', 'Delete your account and online data: Profile → Delete account. Delete everything on this device: Settings → Delete all data.'],
+    },
+    {
+      h: 'Widgets',
+      p: ['Long-press your home screen or lock screen → Edit → add a Money Note widget. Open the app once after installing so the widgets have data.'],
+    },
+  ],
+}
+
 export const TERMS: LegalDocDef = {
   title: 'Terms of Use',
   intro: `These terms apply when you use Money Note on the web, iPhone, Android or Windows. By using the app you agree to them.`,

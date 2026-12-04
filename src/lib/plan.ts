@@ -17,7 +17,8 @@ import { db, getSetting, setSetting } from '../db'
 import type { Transaction } from '../types'
 import { authConfigured, fb, firebaseApp } from './auth'
 import { safeUrl } from './donate'
-import { storeConfigured } from './iap'
+import { canBuyInApp, storeConfigured } from './iap'
+import { Capacitor } from '@capacitor/core'
 
 export const DAY = 86400000
 
@@ -117,6 +118,12 @@ export function cleanPlan(c?: Partial<PlanConfig> | null): PlanConfig {
   }
 }
 
+function storeReadyHere(cfg: PlanConfig) {
+  const p = Capacitor.getPlatform()
+  if (p === 'ios' || p === 'android') return canBuyInApp()
+  return !!cfg.checkoutUrl || storeConfigured()
+}
+
 export function planState(i: PlanInput): PlanState {
   const cfg = i.cfg
   // the earliest known start wins: reinstalling or a second device never restarts the trial
@@ -128,7 +135,8 @@ export function planState(i: PlanInput): PlanState {
   const entriesLeft = Math.max(0, cfg.adFreeEntries - entries)
   const limitLeft = Math.max(0, cfg.limitEntries - entries)
   // nobody hits the entry limit while there is no way to pay (no store subscriptions and no payment link)
-  const enforced = cfg.enabled && (!!cfg.checkoutUrl || (i.storeReady ?? storeConfigured()))
+  // a phone can only enforce the limit when it can sell Pro itself (iPhone: no outside payment links)
+  const enforced = cfg.enabled && (i.storeReady ?? storeReadyHere(cfg))
   const base = { trialStart: start, trialEnds, daysLeft, entries, entriesLeft, limitLeft, enforced }
 
   const legacy = !!i.legacy && i.legacy.since > 0 && i.legacy.since < LEGACY_PRO_BEFORE

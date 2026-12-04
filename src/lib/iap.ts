@@ -25,6 +25,9 @@ export type StorePlanId = keyof typeof PRODUCTS
 const platform = () => Capacitor.getPlatform()
 /** this phone can buy Pro from its store */
 export const canBuyInApp = () => (platform() === 'ios' && !!KEYS.ios) || (platform() === 'android' && !!KEYS.android)
+/** iPhone without App Store subscriptions: hide Pro, donations, external payment links and "Get Pro" ads
+ *  (Apple only allows digital purchases through its own In-App Purchase). */
+export const hidePaidOnThisDevice = () => platform() === 'ios' && !canBuyInApp()
 /** the store subscriptions are set up at all (so other devices can check an account) */
 export const storeConfigured = () => !!(KEYS.ios || KEYS.android)
 

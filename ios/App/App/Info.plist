@@ -22,6 +22,12 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Money Note uses your location once to choose your currency (for example INR in India or AED in the UAE). It stays on your phone.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo of a receipt to add it to a transaction. The photo stays on your phone.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose a receipt photo to attach to a transaction. Only the photo you pick is used.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSContactsUsageDescription</key>
 	<string>Pick a friend from your contacts for the Friends ledger. Only the contact you choose is used and it stays on your phone.</string>
 	<key>UIApplicationShortcutItems</key>

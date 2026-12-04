@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion'
+import { hidePaidOnThisDevice } from '../lib/iap'
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { Logo } from '../components/Logo'
@@ -51,6 +52,7 @@ export function General({ d }: { d: AppData }) {
                 whileTap={{ scale: 0.93 }}
                 onClick={() => {
                   if (p.pro && !d.settings.pro) {
+                    if (hidePaidOnThisDevice()) return toast('This theme comes with Pro, which is not available on iPhone yet', '👑')
                     toast('Pro theme · donate any amount to unlock for life', '👑')
                     return push('donate')
                   }
