@@ -50,3 +50,4 @@ functions/.secret.local
 *.mobileprovision
 *service-account*.json
 *serviceAccount*.json
+store-shots/

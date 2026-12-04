@@ -108,8 +108,6 @@
 	<true/>
 	<key>GADApplicationIdentifier</key>
 	<string>ca-app-pub-3940256099942544~1458002511</string>
-	<key>NSUserTrackingUsageDescription</key>
-	<string>Money Note uses this only to show more relevant ads on the free plan. Your money data is never shared.</string>
 	<key>SKAdNetworkItems</key>
 	<array>
 		<dict>

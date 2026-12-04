@@ -95,6 +95,16 @@ Data is collected only when the user creates an optional account:
 - **Financial Info → Other Financial Info** (synced entries) — linked · App Functionality · not used for tracking
 Tracking: **No**. Everything else: not collected.
 
+## 7b. Version 1.1: $0.99/month Pro + ads (before turning them on)
+
+1.0 ships with no ads and no subscription on iPhone. For 1.1:
+- You: App Store Connect → Business → Paid Apps agreement + bank + tax; RevenueCat iOS public key; AdMob iOS app + banner unit.
+- Set `VITE_RC_IOS_KEY`, `VITE_ADMOB_IOS_BANNER`, and the real `GADApplicationIdentifier` in Info.plist.
+- **Put `NSUserTrackingUsageDescription` back into Info.plist** (removed in 1.0 because nothing asked for tracking;
+  Ads.tsx asks for it once an iOS banner id is set — without the key iOS would crash).
+- App Privacy: add "Advertising Data / Device ID — Third-Party Advertising, used for tracking" if personalised ads are on.
+- Create the auto-renewable subscription ($0.99/month) and attach it to the version.
+
 ## 8. Pricing & availability
 
 Price: **Free** · Availability: all countries (or start with your choice). No in-app purchases in 1.0
