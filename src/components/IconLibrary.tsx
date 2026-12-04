@@ -52,12 +52,16 @@ function remember(e: string) {
 /** Searchable icon library (drop-in for the old emoji grid) */
 export function IconLibrary({ value, onPick, color = 'var(--accent)', height = 300 }: { value?: string; onPick: (e: string) => void; color?: string; height?: number }) {
   const [q, setQ] = useState('')
-  const [group, setGroup] = useState<string>(() => (recent().length ? 'recent' : 'all'))
+  // always open on "All" (recently used first): opening on "Recent" showed one icon and looked like there were no others
+  const [group, setGroup] = useState<string>('all')
   const list = useMemo(() => {
     const s = q.trim().toLowerCase()
     if (s) return ALL.filter((i) => i.k.includes(s) || i.e === s)
     if (group === 'recent') return recent().map((e) => ALL.find((i) => i.e === e) ?? { e, k: '', g: '' })
-    if (group === 'all') return ALL
+    if (group === 'all') {
+      const r = recent()
+      return [...r.map((e) => ALL.find((i) => i.e === e)).filter((i): i is LibIcon => !!i), ...ALL.filter((i) => !r.includes(i.e))]
+    }
     return ALL.filter((i) => i.g === group)
   }, [q, group])
   const pick = (e: string) => {
