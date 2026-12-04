@@ -52,7 +52,7 @@ export function General({ d }: { d: AppData }) {
                 whileTap={{ scale: 0.93 }}
                 onClick={() => {
                   if (p.pro && !d.settings.pro) {
-                    if (hidePaidOnThisDevice()) return toast('This theme comes with Pro, which is not available on iPhone yet', '👑')
+                    if (hidePaidOnThisDevice()) return toast('This theme comes with Pro, which is not available in this app yet', '👑')
                     toast('Pro theme · donate any amount to unlock for life', '👑')
                     return push('donate')
                   }

@@ -9,8 +9,9 @@ android {
         applicationId "com.monynote.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // Google Play needs a higher versionCode for every upload: GitHub passes the run number (MONY_VERSION_CODE)
+        versionCode Integer.parseInt(System.getenv("MONY_VERSION_CODE") ?: "1")
+        versionName System.getenv("MONY_VERSION_NAME") ?: "1.0.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

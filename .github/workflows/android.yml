@@ -61,6 +61,8 @@ jobs:
           MONY_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           MONY_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           MONY_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          MONY_VERSION_CODE: ${{ github.run_number }}
+          MONY_VERSION_NAME: '1.0.0'
         run: |
           chmod +x gradlew
           if [ -n "$MONY_KEYSTORE_FILE" ]; then
