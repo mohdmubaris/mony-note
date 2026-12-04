@@ -15,7 +15,7 @@ Everything App Store Connect asks for, ready to paste. Bundle ID `com.monynote.a
    | `ASC_ISSUER_ID` | the Issuer ID |
    | `ASC_KEY_P8` | open the .p8 in Notepad, paste the whole text (including the BEGIN/END lines) |
    Then delete the .p8 from Downloads (keep a copy only in a password manager).
-3. **Support e-mail** — tell Claude which address to show on the privacy policy and support page (it is a placeholder today).
+3. **Support e-mail**: info@101dx.com (shown on the privacy policy and support page).
 
 ## 2. Build & upload
 
@@ -25,7 +25,7 @@ If it fails only at “Upload”, the app record below does not exist yet: creat
 
 ## 3. App record (App Store Connect → Apps → + → New App)
 
-- Platform: iOS · Name: **Money Note** (if taken: **Money Note: Budget Tracker**)
+- Platform: iOS · Name: **Money Note: Budget Tracker**
 - Primary language: English (U.S.) · Bundle ID: `com.monynote.app` · SKU: `money-note-ios` · User access: Full Access
 
 ## 4. App Information

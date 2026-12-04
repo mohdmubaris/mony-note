@@ -5,7 +5,7 @@
  * ⚠️ Before publishing: fill in OWNER, CONTACT_EMAIL and COUNTRY, and have a lawyer review the text.
  */
 export const OWNER = 'Money Note'
-export const CONTACT_EMAIL = 'support@your-domain.com'
+export const CONTACT_EMAIL = 'info@101dx.com'
 export const COUNTRY = 'the United Arab Emirates'
 export const UPDATED = '25 November 2026'
 
