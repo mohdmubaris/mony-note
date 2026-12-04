@@ -68,6 +68,8 @@ service cloud.firestore {
       // {coll}/{rest=**}: sub-collections only. ({private=**} also matched users/{uid} itself, skipping the field checks above.)
       match /{coll}/{rest=**} {
         allow read, write: if isSelf(uid) && verifiedOrSocial();
+        // deleting your own data is always allowed (also before the e-mail is confirmed), so "Delete account" never gets stuck
+        allow delete: if isSelf(uid);
       }
     }
 

@@ -4,7 +4,7 @@ import { Icon } from '../components/Icon'
 import { AppleIcon, FacebookIcon, GoogleIcon } from '../components/Logo'
 import { confirmDialog, Row, Screen, Sheet } from '../components/ui'
 import { setSetting } from '../db'
-import { authConfigured, MIN_PASSWORD, changePassword, deleteUser, passwordStrength, resendVerification, signOutUser, updateName, watchUser, type AppUser } from '../lib/auth'
+import { authConfigured, MIN_PASSWORD, changePassword, deleteUser, passwordStrength, reauthWithPassword, resendVerification, signOutUser, updateName, watchUser, type AppUser } from '../lib/auth'
 import { compressImage } from '../lib/ocr'
 import { deleteMyCloudData, onSyncStatus, syncNow, syncStatus, type SyncStatus } from '../lib/sync'
 import { useUI, type AppData } from '../store'
@@ -105,6 +105,7 @@ export function ProfileScreen({ d }: { d: AppData }) {
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
   const [pwOpen, setPwOpen] = useState(false)
+  const [delOpen, setDelOpen] = useState(false)
   const file = useRef<HTMLInputElement>(null)
   const up = (x: Partial<Profile>) => {
     setP((s) => ({ ...s, ...x }))
@@ -222,16 +223,7 @@ export function ProfileScreen({ d }: { d: AppData }) {
             color="#FF453A"
             title="Delete account"
             danger
-            onClick={async () => {
-              if (!(await confirmDialog({ title: 'Delete your account?', text: 'Your online account and everything synced or backed up online will be permanently deleted. Data on this device stays until you remove it in Data settings.', ok: 'Delete', danger: true }))) return
-              try {
-                await deleteMyCloudData()
-                await deleteUser()
-                await setSetting('session', null)
-              } catch (e) {
-                toast((e as Error).message, '⚠️')
-              }
-            }}
+            onClick={() => setDelOpen(true)}
           />
         </div>
       ) : (
@@ -256,6 +248,7 @@ export function ProfileScreen({ d }: { d: AppData }) {
       )}
 
       <ChangePassword open={pwOpen} onClose={() => setPwOpen(false)} />
+      <DeleteAccount open={delOpen} onClose={() => setDelOpen(false)} needsPassword={provider === 'password'} />
     </Screen>
   )
 }
@@ -299,6 +292,51 @@ function ChangePassword({ open, onClose }: { open: boolean; onClose: () => void 
         }}
       >
         {busy ? <Spinner /> : 'Update password'}
+      </button>
+    </Sheet>
+  )
+}
+
+/** Delete the account: password again (e-mail accounts), then the online data, then the account itself. */
+function DeleteAccount({ open, onClose, needsPassword }: { open: boolean; onClose: () => void; needsPassword: boolean }) {
+  const { toast } = useUI()
+  const [pw, setPw] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  return (
+    <Sheet open={open} onClose={onClose} title="Delete account">
+      <p className="muted" style={{ marginTop: 0 }}>
+        Your online account and everything synced or backed up online will be permanently deleted. Data on this device stays until you remove it in Data settings.
+      </p>
+      {needsPassword && (
+        <div className="field">
+          <label>Your password</label>
+          <input className="input" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} />
+        </div>
+      )}
+      {err && <div className="auth-err">{err}</div>}
+      <button
+        className="btn danger block"
+        disabled={busy || (needsPassword && !pw)}
+        onClick={async () => {
+          setBusy(true)
+          setErr(null)
+          try {
+            if (needsPassword) await reauthWithPassword(pw)
+            await deleteMyCloudData()
+            await deleteUser()
+            await setSetting('session', null)
+            setPw('')
+            onClose()
+            toast('Your account was deleted', '🗑️')
+          } catch (e) {
+            setErr((e as Error).message || 'Could not delete the account. Please try again.')
+          } finally {
+            setBusy(false)
+          }
+        }}
+      >
+        {busy ? <Spinner /> : 'Delete my account'}
       </button>
     </Sheet>
   )

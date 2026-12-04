@@ -223,6 +223,16 @@ export function deleteUser() {
   })
 }
 
+/** Confirm the password again right before deleting (Firebase refuses to delete an account signed in long ago). */
+export function reauthWithPassword(password: string) {
+  return wrap(async () => {
+    const { auth, m } = await fb()
+    const u = auth.currentUser
+    if (!u?.email) throw new AuthError('requires-recent-login')
+    await m.reauthenticateWithCredential(u, m.EmailAuthProvider.credential(u.email, password))
+  })
+}
+
 /** Subscribe to sign-in changes. Calls back with null when signed out. */
 export function watchUser(cb: (u: AppUser | null) => void): () => void {
   if (!authConfigured) return () => {}
