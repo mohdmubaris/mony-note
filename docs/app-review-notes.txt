@@ -1,0 +1,28 @@
+SCREEN RECORDING (iPhone, latest iOS): see the attached video. It starts at app launch and shows: using the app without an account, adding an expense, budgets, bills, friends, then creating an account, signing out, signing in, and deleting the account (Profile > Delete account).
+
+1. PURPOSE AND AUDIENCE
+Money Note is a personal budget tracker for adults who want to know where their money goes. It solves "I don't know where my salary went": the user records expenses and income in a few taps, sets monthly budgets, keeps track of bills, subscriptions and credit-card due dates with reminders, records money lent to or borrowed from friends, and saves toward goals. There are no ads, no purchases and no paid features in this version.
+
+2. HOW TO USE IT (no login needed)
+- Launch the app and tap "Continue without an account". All features work offline and the data stays on the iPhone.
+- Add an expense: tap the + button, pick a category, type the amount, tap the check mark.
+- Budgets tab: tap + to create a monthly budget for one or more categories.
+- Tracking tab > "Coming up": add a bill or subscription and its reminder.
+- Friends tab: add a friend and record money you gave or got.
+- Widgets: long-press the Home Screen > + > Money Note.
+- Optional account (only to sync between the user's own devices): Profile > Create account with any e-mail and password. Delete it any time in Profile > Delete account; this deletes the account and all synced data immediately.
+No demo account is needed: everything works without signing in, and the reviewer can create an account with any e-mail address.
+
+3. EXTERNAL SERVICES
+- Google Firebase: Authentication (optional e-mail and password account; no third-party sign-in in the iPhone app), Cloud Firestore (sync of the user's own data), Hosting (privacy policy and support pages).
+- open.er-api.com: daily currency exchange rates (no user data sent).
+- On-device only: receipt text recognition, location used once to suggest a currency, local notifications for reminders.
+No payment processors, ad networks, analytics or AI services are used.
+
+4. REGIONS
+The app works the same in every region. The only regional difference is the suggested default currency (for example AED in the UAE, INR in India), which the user can change.
+
+5. REGULATED INDUSTRY
+Not applicable. Money Note is a personal record-keeping tool. It does not connect to bank accounts, move money, give financial advice, offer loans or handle payments, and contains no third-party protected material.
+
+Contact: info@101dx.com, +971 55 877 9463.
