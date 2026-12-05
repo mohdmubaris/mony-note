@@ -40,7 +40,7 @@
         "@capacitor/cli": "^8.6.2",
         "@firebase/rules-unit-testing": "^6.0.0",
         "@tesseract.js-data/eng": "^1.0.0",
-        "@types/node": "^24.19.2",
+        "@types/node": "^26.6.11",
         "@types/qrcode": "^1.5.6",
         "@types/react": "^19.3.0",
         "@types/react-dom": "^19.3.0",
