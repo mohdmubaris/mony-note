@@ -1,4 +1,4 @@
-SCREEN RECORDING (iPhone, latest iOS): see the attached video. It starts at app launch and shows: using the app without an account, adding an expense, budgets, bills, friends, then creating an account, signing out, signing in, and deleting the account (Profile > Delete account).
+SCREEN RECORDING (iPhone, latest iOS): https://drive.google.com/file/d/1MLNLxpPhuRt337dW9TRYjL7ogE_xfnRc/view It starts at app launch and shows: using the app without an account, adding an expense, budgets, bills, friends, then creating an account, signing out, signing in, and deleting the account (Profile > Delete account).
 
 1. PURPOSE AND AUDIENCE
 Money Note is a personal budget tracker for adults who want to know where their money goes. It solves "I don't know where my salary went": the user records expenses and income in a few taps, sets monthly budgets, keeps track of bills, subscriptions and credit-card due dates with reminders, records money lent to or borrowed from friends, and saves toward goals. There are no ads, no purchases and no paid features in this version.
