@@ -84,7 +84,7 @@ function BurstFx({ b }: { b: Burst }) {
 }
 
 export function Overlays() {
-  const { burst, toasts } = useUI()
+  const { burst, toasts, dismissToast } = useUI()
   return (
     <>
       <AnimatePresence>{burst && <BurstFx key={burst.id} b={burst} />}</AnimatePresence>
@@ -102,6 +102,17 @@ export function Overlays() {
             >
               {t.icon && <span style={{ fontSize: 18 }}>{t.icon}</span>}
               {t.text}
+              {t.action && (
+                <button
+                  className="toast-action"
+                  onClick={() => {
+                    t.action!.run()
+                    dismissToast(t.id)
+                  }}
+                >
+                  {t.action.label}
+                </button>
+              )}
             </motion.div>
           ))}
         </AnimatePresence>

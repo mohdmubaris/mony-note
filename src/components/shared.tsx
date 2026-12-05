@@ -1,5 +1,5 @@
-import { motion } from 'framer-motion'
-import { useState } from 'react'
+import { animate, motion, useMotionValue, useTransform, type PanInfo } from 'framer-motion'
+import { useRef, useState } from 'react'
 import { accountBalance, totalBalance } from '../lib/insights'
 import { db } from '../db'
 import { prettyTime, TYPE_META } from '../lib/format'
@@ -22,8 +22,29 @@ export function txEmoji(x: Transaction, d: AppData) {
   return c?.emoji ?? TYPE_META[x.type].emoji
 }
 
+const DEL_W = 88 // width of the red Delete button revealed by the first swipe
+
+/** Delete a transaction and offer Undo (puts the very same record back, same id) */
+export function useDeleteTx() {
+  const { toast } = useUI()
+  return async (x: Transaction) => {
+    if (x.id == null) return
+    const copy = { ...x }
+    await db.transactions.delete(x.id)
+    toast('Transaction deleted', '🗑️', {
+      label: 'Undo',
+      // without "mt" the sync hook stamps it as a new local change (newer than the delete), so other devices get it back too
+      run: () => {
+        const { mt: _mt, ...back } = copy as Transaction & { mt?: number }
+        void db.transactions.put(back as Transaction)
+      },
+    })
+  }
+}
+
 export function TxRow({ x, d, accountId }: { x: Transaction; d: AppData; accountId?: number }) {
   const { openTx } = useUI()
+  const del = useDeleteTx()
   const c = x.categoryId != null ? d.catMap.get(x.categoryId) : undefined
   const signed = signedAmount(x, accountId)
   const subBits = [
@@ -32,16 +53,59 @@ export function TxRow({ x, d, accountId }: { x: Transaction; d: AppData; account
     d.accounts.length > 1 && x.type !== 'transfer' ? d.accMap.get(x.accountId)?.name : null,
     prettyTime(x.date),
   ].filter(Boolean)
+
+  // swipe left once → red Delete button; swipe left again (or tap Delete) → deleted, with Undo
+  const dx = useMotionValue(0)
+  const open = useRef(false)
+  const dragged = useRef(false)
+  const delOpacity = useTransform(dx, [-DEL_W, -20, 0], [1, 0.4, 0])
+  const settle = (to: number) => {
+    open.current = to !== 0
+    animate(dx, to, { type: 'spring', stiffness: 500, damping: 40 })
+  }
+  const remove = () => {
+    animate(dx, -window.innerWidth, { duration: 0.2 })
+    setTimeout(() => void del(x), 160)
+  }
+  const onDragEnd = (_: unknown, info: PanInfo) => {
+    const far = info.offset.x < -window.innerWidth * 0.45 || info.velocity.x < -900
+    if (open.current) {
+      if (info.offset.x < -24 || far) remove() // second swipe left → delete
+      else settle(info.offset.x > 24 ? 0 : -DEL_W)
+    } else if (far) remove() // one long fast swipe also deletes
+    else settle(info.offset.x < -DEL_W / 2 ? -DEL_W : 0)
+    setTimeout(() => (dragged.current = false), 0)
+  }
+
   return (
-    <motion.button
+    <motion.div
       layout="position"
-      className="row"
-      onClick={() => openTx({ ...x })}
+      className="row-wrap swipe-row"
       initial={{ opacity: 0, x: -12 }}
       animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: 40, height: 0, minHeight: 0, paddingTop: 0, paddingBottom: 0 }}
+      exit={{ opacity: 0, height: 0, transition: { duration: 0.22 } }}
       transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
     >
+      <motion.button className="swipe-del" style={{ opacity: delOpacity }} onClick={remove} aria-label="Delete transaction" tabIndex={-1}>
+        <Icon name="trash" size={20} />
+        <span>Delete</span>
+      </motion.button>
+      <motion.button
+        className="row swipe-front"
+        style={{ x: dx }}
+        drag="x"
+        dragDirectionLock
+        dragConstraints={{ left: -window.innerWidth, right: 0 }}
+        dragElastic={{ left: 0.05, right: 0.1 }}
+        dragMomentum={false}
+        onDragStart={() => (dragged.current = true)}
+        onDragEnd={onDragEnd}
+        onClick={() => {
+          if (dragged.current) return
+          if (open.current) return settle(0)
+          openTx({ ...x })
+        }}
+      >
       <span className="ico" style={{ '--c': c?.color } as React.CSSProperties}>
         {txEmoji(x, d)}
       </span>
@@ -66,7 +130,8 @@ export function TxRow({ x, d, accountId }: { x: Transaction; d: AppData; account
           </span>
         )}
       </div>
-    </motion.button>
+      </motion.button>
+    </motion.div>
   )
 }
 

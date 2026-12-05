@@ -108,10 +108,15 @@ export interface Burst {
   amount: number
 }
 
+export interface ToastAction {
+  label: string
+  run: () => void
+}
 interface Toast {
   id: number
   text: string
   icon?: string
+  action?: ToastAction
 }
 
 interface UI {
@@ -124,7 +129,8 @@ interface UI {
   openTx: (d?: TxDraft) => void
   closeTx: () => void
   toasts: Toast[]
-  toast: (text: string, icon?: string) => void
+  toast: (text: string, icon?: string, action?: ToastAction) => void
+  dismissToast: (id: number) => void
   burst: Burst | null
   celebrate: (type: TxType, amount: number) => void
   privacy: boolean
@@ -182,11 +188,13 @@ export function UIProvider({ children }: { children: ReactNode }) {
   }, [])
   const closeTx = useCallback(() => history.back(), [])
 
-  const toast = useCallback((text: string, icon?: string) => {
+  // a toast with an action (e.g. Undo) stays a little longer so there is time to tap it
+  const toast = useCallback((text: string, icon?: string, action?: ToastAction) => {
     const id = seq++
-    setToasts((t) => [...t.slice(-2), { id, text, icon }])
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 2600)
+    setToasts((t) => [...t.slice(-2), { id, text, icon, action }])
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), action ? 5000 : 2600)
   }, [])
+  const dismissToast = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), [])
 
   const celebrate = useCallback((type: TxType, amount: number) => {
     const id = seq++
@@ -211,8 +219,8 @@ export function UIProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo(
-    () => ({ tab, setTab, stack, push, pop, txDraft, openTx, closeTx, toasts, toast, burst, celebrate, privacy, togglePrivacy, accountId, setAccountId }),
-    [tab, setTab, stack, push, pop, txDraft, openTx, closeTx, toasts, toast, burst, celebrate, privacy, togglePrivacy, accountId, setAccountId],
+    () => ({ tab, setTab, stack, push, pop, txDraft, openTx, closeTx, toasts, toast, dismissToast, burst, celebrate, privacy, togglePrivacy, accountId, setAccountId }),
+    [tab, setTab, stack, push, pop, txDraft, openTx, closeTx, toasts, toast, dismissToast, burst, celebrate, privacy, togglePrivacy, accountId, setAccountId],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

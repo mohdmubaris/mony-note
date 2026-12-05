@@ -735,6 +735,38 @@ textarea {
   height: 1px;
   background: var(--sep);
 }
+/* swipe a transaction left: Delete button behind the row */
+.swipe-row {
+  position: relative;
+  overflow: hidden;
+}
+.swipe-front {
+  background: var(--card);
+  touch-action: pan-y;
+}
+.swipe-del {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 88px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background: var(--red);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.toast-action {
+  margin-left: 6px;
+  padding: 6px 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 14px;
+}
 .list.no-icon .row + .row::before {
   left: 18px;
 }
