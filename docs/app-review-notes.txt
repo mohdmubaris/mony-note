@@ -10,11 +10,12 @@ Money Note is a personal budget tracker for adults who want to know where their 
 - Tracking tab > "Coming up": add a bill or subscription and its reminder.
 - Friends tab: add a friend and record money you gave or got.
 - Widgets: long-press the Home Screen > + > Money Note.
-- Optional account (only to sync between the user's own devices): Profile > Create account with any e-mail and password. Delete it any time in Profile > Delete account; this deletes the account and all synced data immediately.
+- Optional account (only to sync between the user's own devices): Profile > Create account with e-mail and password, Sign in with Apple, or Sign in with Google. Delete it any time in Profile > Delete account (the user confirms with their password, or with Apple / Google); this deletes the account and all synced data immediately.
+- Delete a transaction: swipe it left (Delete button), swipe again to delete; Undo restores it.
 No demo account is needed: everything works without signing in, and the reviewer can create an account with any e-mail address.
 
 3. EXTERNAL SERVICES
-- Google Firebase: Authentication (optional e-mail and password account; no third-party sign-in in the iPhone app), Cloud Firestore (sync of the user's own data), Hosting (privacy policy and support pages).
+- Google Firebase: Authentication (optional account: e-mail and password, Sign in with Apple, or Google Sign-In), Cloud Firestore (sync of the user's own data), Hosting (privacy policy and support pages).
 - open.er-api.com: daily currency exchange rates (no user data sent).
 - On-device only: receipt text recognition, location used once to suggest a currency, local notifications for reminders.
 No payment processors, ad networks, analytics or AI services are used.
