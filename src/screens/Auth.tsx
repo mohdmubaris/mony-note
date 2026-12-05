@@ -6,7 +6,7 @@ import { AppleIcon, FacebookIcon, GoogleIcon, Logo } from '../components/Logo'
 import { Segmented, Sheet } from '../components/ui'
 import { PRIVACY, TERMS } from '../lib/legal'
 import { LegalBody } from './Legal'
-import { authConfigured, MIN_PASSWORD, passwordStrength, sendReset, signIn, signInWith, signUp, type AppUser, type SocialProvider } from '../lib/auth'
+import { authConfigured, MIN_PASSWORD, nativeSocialAvailable, passwordStrength, sendReset, signIn, signInWith, signUp, type AppUser, type SocialProvider } from '../lib/auth'
 
 type Mode = 'signin' | 'signup' | 'forgot'
 
@@ -30,7 +30,9 @@ export function AuthScreen({ onAuthed, onGuest }: { onAuthed: (u: AppUser, remem
   // inside the iPhone / Android apps, web pop-up sign-in (Google, Apple, Facebook) is blocked by the
   // providers ("disallowed_useragent"), so the apps offer e-mail sign-in; the website shows all of them
   const nativeApp = !!(window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
-  const show = (p: 'email' | 'google' | 'apple' | 'facebook') => (p === 'email' || (authConfigured && !nativeApp)) && (!methods || methods[p] !== false)
+  // phone app: Google (iPhone + Android) and Apple (iPhone) use the native sign-in sheets; Facebook only on the web
+  const show = (p: 'email' | 'google' | 'apple' | 'facebook') =>
+    (p === 'email' || (authConfigured && (!nativeApp || (p !== 'facebook' && nativeSocialAvailable(p))))) && (!methods || methods[p] !== false)
   const anySocial = show('apple') || show('google') || show('facebook')
 
   const fail = (e: unknown) => {

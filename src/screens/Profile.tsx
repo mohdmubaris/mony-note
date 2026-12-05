@@ -4,7 +4,7 @@ import { Icon } from '../components/Icon'
 import { AppleIcon, FacebookIcon, GoogleIcon } from '../components/Logo'
 import { confirmDialog, Row, Screen, Sheet } from '../components/ui'
 import { setSetting } from '../db'
-import { authConfigured, MIN_PASSWORD, changePassword, deleteUser, passwordStrength, reauthWithPassword, resendVerification, signOutUser, updateName, watchUser, type AppUser } from '../lib/auth'
+import { authConfigured, MIN_PASSWORD, changePassword, deleteUser, passwordStrength, reauthWithPassword, reauthWithSocial, resendVerification, signOutUser, updateName, watchUser, type AppUser } from '../lib/auth'
 import { compressImage } from '../lib/ocr'
 import { deleteMyCloudData, onSyncStatus, syncNow, syncStatus, type SyncStatus } from '../lib/sync'
 import { useUI, type AppData } from '../store'
@@ -248,7 +248,7 @@ export function ProfileScreen({ d }: { d: AppData }) {
       )}
 
       <ChangePassword open={pwOpen} onClose={() => setPwOpen(false)} />
-      <DeleteAccount open={delOpen} onClose={() => setDelOpen(false)} needsPassword={provider === 'password'} />
+      <DeleteAccount open={delOpen} onClose={() => setDelOpen(false)} provider={provider} />
     </Screen>
   )
 }
@@ -298,8 +298,10 @@ function ChangePassword({ open, onClose }: { open: boolean; onClose: () => void 
 }
 
 /** Delete the account: password again (e-mail accounts), then the online data, then the account itself. */
-function DeleteAccount({ open, onClose, needsPassword }: { open: boolean; onClose: () => void; needsPassword: boolean }) {
+function DeleteAccount({ open, onClose, provider }: { open: boolean; onClose: () => void; provider: AppUser['provider'] | undefined }) {
   const { toast } = useUI()
+  const needsPassword = provider === 'password'
+  const social = provider === 'google' || provider === 'apple' || provider === 'facebook' ? provider : null
   const [pw, setPw] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -314,6 +316,7 @@ function DeleteAccount({ open, onClose, needsPassword }: { open: boolean; onClos
           <input className="input" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} />
         </div>
       )}
+      {social && <p className="muted">To confirm it's you, {social === 'apple' ? 'Apple' : social === 'google' ? 'Google' : 'Facebook'} will ask you to sign in once more.</p>}
       {err && <div className="auth-err">{err}</div>}
       <button
         className="btn danger block"
@@ -323,6 +326,7 @@ function DeleteAccount({ open, onClose, needsPassword }: { open: boolean; onClos
           setErr(null)
           try {
             if (needsPassword) await reauthWithPassword(pw)
+            else if (social) await reauthWithSocial(social)
             await deleteMyCloudData()
             await deleteUser()
             await setSetting('session', null)

@@ -8,6 +8,8 @@ const config: CapacitorConfig = {
   android: { allowMixedContent: false },
   ios: { contentInset: 'never', scrollEnabled: true },
   server: { androidScheme: 'https' },
+  // Google (iPhone + Android) and Apple (iPhone) sign-in sheets; Facebook / Twitter SDKs are not bundled
+  plugins: { SocialLogin: { providers: { google: true, apple: true, facebook: false, twitter: false }, logLevel: 1 } },
 }
 
 export default config

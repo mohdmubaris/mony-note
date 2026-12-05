@@ -99,6 +99,8 @@ function friendly(code: string) {
     'account-exists-with-different-credential': 'This email is already linked to another sign-in method. Use that one.',
     'requires-recent-login': 'For security, please sign in again and retry.',
     'operation-not-allowed': 'This sign-in method is not enabled yet.',
+    'social-cancelled': 'Sign-in was cancelled.',
+    'social-failed': 'Could not sign in. Please try again.',
   }
   return map[c] ?? 'Something went wrong. Please try again.'
 }
@@ -154,11 +156,87 @@ export function signUp(name: string, email: string, password: string, remember: 
   })
 }
 
+// ── Google / Apple inside the iPhone & Android app: the native sign-in sheet gives an ID token, Firebase signs in with it ──
+// (OAuth client IDs are public identifiers, not secrets)
+const GOOGLE_WEB_CLIENT = '956209392457-c5qbet0819del9ilkp6jhe6pmh0u6dbm.apps.googleusercontent.com'
+const GOOGLE_IOS_CLIENT = '956209392457-h8ac6fh0kl29p3uapddkef76ggn1d1mm.apps.googleusercontent.com'
+const nativePlatform = () => (globalThis as { Capacitor?: { getPlatform?: () => string } }).Capacitor?.getPlatform?.() ?? 'web'
+/** which sign-in buttons the phone app can show: Google on iPhone + Android, Apple on iPhone */
+export const nativeSocialAvailable = (p: SocialProvider) => (p === 'google' && ['ios', 'android'].includes(nativePlatform())) || (p === 'apple' && nativePlatform() === 'ios')
+
+type SL = typeof import('@capgo/capacitor-social-login').SocialLogin
+// kept in a plain object: a Capacitor plugin returned from a promise never resolves (it looks "thenable")
+let slP: Promise<{ sl: SL }> | null = null
+function socialLogin() {
+  slP ??= import('@capgo/capacitor-social-login').then(async ({ SocialLogin }) => {
+    await SocialLogin.initialize({
+      google: { webClientId: GOOGLE_WEB_CLIENT, iOSClientId: GOOGLE_IOS_CLIENT, iOSServerClientId: GOOGLE_WEB_CLIENT, mode: 'online' },
+      ...(nativePlatform() === 'ios' ? { apple: {} } : {}),
+    })
+    return { sl: SocialLogin }
+  })
+  slP.catch(() => (slP = null))
+  return slP
+}
+
+function randomNonce() {
+  const b = crypto.getRandomValues(new Uint8Array(32))
+  return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('')
+}
+async function sha256Hex(s: string) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))
+  return Array.from(new Uint8Array(d), (x) => x.toString(16).padStart(2, '0')).join('')
+}
+
+/** Native Google / Apple sheet → a Firebase credential (plus the name Apple shares only the first time) */
+async function nativeCredential(p: SocialProvider, m: typeof import('firebase/auth')) {
+  if (!nativeSocialAvailable(p)) throw new AuthError('operation-not-allowed')
+  const { sl } = await socialLogin()
+  try {
+    if (p === 'google') {
+      const r = await sl.login({ provider: 'google', options: { scopes: ['email', 'profile'] } })
+      const idToken = (r.result as { idToken?: string | null }).idToken
+      if (!idToken) throw new AuthError('social-failed')
+      return { cred: m.GoogleAuthProvider.credential(idToken), name: null as string | null }
+    }
+    const raw = randomNonce()
+    const r = await sl.login({ provider: 'apple', options: { scopes: ['email', 'name'], nonce: await sha256Hex(raw) } })
+    const res = r.result as { idToken?: string | null; profile?: { givenName?: string | null; familyName?: string | null } }
+    if (!res.idToken) throw new AuthError('social-failed')
+    const name = [res.profile?.givenName, res.profile?.familyName].filter(Boolean).join(' ') || null
+    return { cred: new m.OAuthProvider('apple.com').credential({ idToken: res.idToken, rawNonce: raw }), name }
+  } catch (e) {
+    if (e instanceof AuthError) throw e
+    const msg = String((e as Error)?.message ?? e).toLowerCase()
+    throw new AuthError(/cancel|1001|12501|dismiss/.test(msg) ? 'social-cancelled' : 'social-failed')
+  }
+}
+
+/** Ask Google / Apple again right before deleting the account (Firebase wants a fresh sign-in) */
+export function reauthWithSocial(p: SocialProvider) {
+  return wrap(async () => {
+    const { auth, m } = await fb()
+    if (!auth.currentUser) throw new AuthError('requires-recent-login')
+    if (isNative()) {
+      const { cred } = await nativeCredential(p, m)
+      await m.reauthenticateWithCredential(auth.currentUser, cred)
+    } else {
+      const provider = p === 'google' ? new m.GoogleAuthProvider() : p === 'facebook' ? new m.FacebookAuthProvider() : new m.OAuthProvider('apple.com')
+      await m.reauthenticateWithPopup(auth.currentUser, provider)
+    }
+  }, 120_000)
+}
+
 export function signInWith(p: SocialProvider, remember: boolean) {
   return wrap(async () => {
     await persistence(remember)
     const { auth, m } = await fb()
-    if (isNative()) throw new AuthError('operation-not-allowed')
+    if (isNative()) {
+      const { cred, name } = await nativeCredential(p, m)
+      const { user } = await m.signInWithCredential(auth, cred)
+      if (name && !user.displayName) await m.updateProfile(user, { displayName: name }).catch(() => {})
+      return toUser(user)
+    }
     const provider =
       p === 'google' ? new m.GoogleAuthProvider() : p === 'facebook' ? new m.FacebookAuthProvider() : new m.OAuthProvider('apple.com')
     if (p === 'apple') {
@@ -166,7 +244,7 @@ export function signInWith(p: SocialProvider, remember: boolean) {
       ;(provider as InstanceType<typeof m.OAuthProvider>).addScope('name')
     }
     return toUser((await m.signInWithPopup(auth, provider)).user)
-  })
+  }, 120_000)
 }
 
 /** Always looks the same whether or not the e-mail has an account (no account enumeration). */
@@ -212,6 +290,9 @@ export function resendVerification() {
 export function signOutUser() {
   return wrap(async () => {
     const { auth, m } = await fb()
+    // forget the Google account on the phone too, so the next sign-in can pick another one
+    if (isNative() && slP && auth.currentUser?.providerData.some((d) => d.providerId === 'google.com'))
+      await slP.then(({ sl }) => sl.logout({ provider: 'google' })).catch(() => {})
     await m.signOut(auth)
   })
 }

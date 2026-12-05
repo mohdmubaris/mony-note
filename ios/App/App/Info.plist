@@ -59,6 +59,14 @@
 				<string>monynote</string>
 			</array>
 		</dict>
+			<dict>
+			<key>CFBundleURLName</key>
+			<string>google-sign-in</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.956209392457-h8ac6fh0kl29p3uapddkef76ggn1d1mm</string>
+			</array>
+		</dict>
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
