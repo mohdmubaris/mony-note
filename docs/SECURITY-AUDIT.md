@@ -135,3 +135,38 @@ Also fixed while auditing (functional): Permissions-Policy blocked location on t
 7. **Windows code signing**: buy an OV/EV Authenticode certificate; set `CSC_LINK` / `CSC_KEY_PASSWORD` for electron-builder. (No auto-updater is shipped, so no update-signature channel exists to protect.)
 8. **GitHub**: enable *Secret scanning + push protection*, *Dependabot alerts*, *branch protection* on `main` (require the **Security** workflow to pass), 2FA on the account.
 9. **Firebase billing alerts** (even on Spark, set a budget alert if you ever upgrade) and keep Firestore usage dashboard monitored for spikes.
+
+---
+
+# Addendum — Money Note 1.0.1 (7 Dec 2026, Secu28)
+Scope: everything changed since the 1.0.0 audit (`9f24a4a..HEAD`): native Google/Apple sign-in (`src/lib/auth.ts`), Delete account
+(`src/screens/Profile.tsx`, `firestore.rules`), swipe delete + Undo, sync progress (`src/lib/sync.ts`, `syncCore.ts`, `notices.ts`),
+iOS/Android config (Info.plist, entitlements, AndroidManifest, capacitor.config.ts), CI workflows (Xcode 27); plus dependency audit,
+secret scan of tracked files and Git history. `admin/`, `electron/`, `functions/src`, `firebase.json` are unchanged since 1.0.0.
+
+| # | Severity | Title | Location | Standard / CWE | Status |
+|---|---|---|---|---|---|
+| A1 | HIGH (dev only) | `cross-spawn` command/argument injection on Windows (build tooling) | `package-lock.json` | A06:2021 · CWE-78 | Fixed (`npm audit fix`) |
+| A2 | MEDIUM (not deployed) | `websocket-driver` memory exhaustion in Cloud Functions deps | `functions/package-lock.json` | A06:2021 · CWE-400 | Fixed (`npm audit fix`) |
+| A3 | LOW | Old test builds (IPA, iOS/Android zips from 26 Nov) committed to the public repo | `Final apps test'/` | MASVS-CODE-4 · CWE-538 | Fixed (untracked + `.gitignore`; still in Git history) |
+| A4 | LOW | App Store Connect `.p8` keys stored inside the project folder (ignored by `*.p8`, never committed) | `Keeeeeeeeeeeeeeeeeeeey/` | ASVS V6.4 · CWE-522 | Folder ignored; **move the keys out of the project** (checklist) |
+| A5 | LOW | Android build version from a workflow input was not validated | `.github/workflows/android.yml` | CWE-20 | Fixed (digits and dots only) |
+| A6 | INFO | `tar` <=8.0.1 advisory via `@capacitor/cli` / `electron-builder` (build-time only, extracts trusted archives; fix needs a major upgrade upstream) | `package-lock.json` | A06:2021 | Not fixed — waits for upstream |
+| A7 | INFO | GitHub Actions pinned to tags, not commit SHAs (GitHub-owned actions only) | `.github/workflows/*.yml` | CI/CD hardening | Recommendation |
+
+Reviewed, no issue found:
+- **Apple sign-in** uses a 256-bit CSPRNG nonce; only its SHA-256 goes to Apple, the raw nonce to Firebase (replay protection). **Google** ID token is verified by Firebase (signature, audience, expiry). OAuth client IDs in code are public identifiers.
+- **Re-auth before deleting**: `reauthenticateWithCredential` refuses a credential for a different account (`auth/user-mismatch`).
+- **`allow delete: if isSelf(uid)`** lets only the signed-in owner delete their own sub-collections (also before e-mail verification); reading and writing still need verification. New rules tests added (`tests-rules/`), run in `security.yml`.
+- **Sync progress / quiet alerts**: no new inputs or sinks; alerts made from merged data are stored as read, not sent.
+- **Undo** re-writes the user's own record locally; sync rules unchanged.
+- **Production dependencies: 0 known vulnerabilities** (`npm audit --omit=dev`).
+- Secret scan: only the public Firebase web config (`.env.production`, by design, protected by rules); no private keys in tracked files or history.
+
+Verification: 141 unit tests pass, type-check and production build pass. The Firestore rules tests could not run on this PC (no Java); they run in GitHub `security.yml` on push — **not runtime-verified locally**.
+
+Your checklist (outside the code):
+- [ ] Move `Keeeeeeeeeeeeeeeeeeeey/` (two App Store Connect `.p8` keys) out of the project, e.g. to `C:\keys\appstore\`. If either key was ever shared or uploaded anywhere, revoke it in App Store Connect → Users and Access → Integrations and make a new one.
+- [ ] Google Cloud console → APIs & Services → Credentials: restrict the Firebase browser API key to the needed APIs and your app/website.
+- [ ] Firebase → Authentication → Settings → Password policy: minimum 12 characters (enforce server-side too).
+- [ ] The old test builds stay in Git history; they contain no secrets, so a history rewrite is optional.

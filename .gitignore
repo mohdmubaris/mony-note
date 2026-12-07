@@ -51,3 +51,10 @@ functions/.secret.local
 *service-account*.json
 *serviceAccount*.json
 store-shots/
+
+# built apps and local key folders never go into the (public) repository
+*.ipa
+*.apk
+*.aab
+Final apps test'/
+Keeeeeeeeeeeeeeeeeeeey/

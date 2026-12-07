@@ -112,6 +112,11 @@ describe('security audit: verified e-mail, rate limits, anonymous writes', () =>
   it('a Google sign-in counts as verified', () =>
     assertSucceeds(as('alice', { email_verified: true, firebase: { sign_in_provider: 'google.com' } }).doc('users/alice/sync/meta').set({ rev: 1 })))
   it("nobody can read someone else's synced data", () => assertFails(as('bob', pw(true)).doc('users/alice/sync/key').get()))
+  it('an unverified owner can still delete their own data (Delete account)', () =>
+    assertSucceeds(as('alice', pw(false)).doc('users/alice/sync/meta').delete()))
+  it('…but cannot read it before verifying', () => assertFails(as('alice', pw(false)).doc('users/alice/sync/key').get()))
+  it("nobody can delete someone else's data", () => assertFails(as('bob', pw(true)).doc('users/alice/sync/meta').delete()))
+  it('signed-out visitors cannot delete anything', () => assertFails(as(null).doc('users/alice/sync/meta').delete()))
 
   const minute = () => Math.floor(Date.now() / 60000)
   const report = { message: 'x', uid: 'alice', platform: 'web', version: '1', at: serverTimestamp() }
