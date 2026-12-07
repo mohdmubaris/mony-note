@@ -188,3 +188,22 @@ describe('two devices', () => {
     expect(rules[0].hits).toBe(3)
   })
 })
+
+describe('sync progress (returning user)', () => {
+  it('reports merge progress up to all records, in order', async () => {
+    const phone = await seeded()
+    await phone.transactions.bulkAdd(
+      Array.from({ length: 1200 }, (_, i) => ({ type: 'expense', amount: i + 1, date: '2026-11-26T10:00', accountId: accountId('Wallet'), source: 'manual', createdAt: i })) as never[],
+    )
+    const laptop = fresh()
+    const seen: [number, number][] = []
+    const snap = await buildSnapshot(phone)
+    await applySnapshot(laptop, snap, true, false, (done, total) => seen.push([done, total]))
+    const total = Object.values(snap.tables).reduce((a, r) => a + (r?.length ?? 0), 0)
+    expect(seen.length).toBeGreaterThan(1)
+    expect(seen.every(([, t]) => t === total)).toBe(true)
+    expect(seen.map(([d]) => d)).toEqual([...seen.map(([d]) => d)].sort((a, b) => a - b))
+    expect(seen.at(-1)![0]).toBe(total)
+    expect(await laptop.transactions.count()).toBe(1200)
+  })
+})

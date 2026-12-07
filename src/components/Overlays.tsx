@@ -4,6 +4,7 @@ import { money, TYPE_META } from '../lib/format'
 import { useUI, type Burst } from '../store'
 import type { TxType } from '../types'
 import { Icon, type IconName } from './Icon'
+import { SyncBar } from './SyncBar'
 
 const PARTICLE: Record<TxType, string> = {
   income: '🪙',
@@ -89,6 +90,7 @@ export function Overlays() {
     <>
       <AnimatePresence>{burst && <BurstFx key={burst.id} b={burst} />}</AnimatePresence>
       <div className="toast-wrap" aria-live="polite">
+        <SyncBar />
         <AnimatePresence initial={false}>
           {toasts.map((t) => (
             <motion.div

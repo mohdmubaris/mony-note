@@ -21,7 +21,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { confirmDialog } from './components/ui'
 import { db } from './db'
 import { autoBackupTick, watchChanges } from './lib/vault'
-import { startSync } from './lib/sync'
+import { startSync, syncShowedBar } from './lib/sync'
 import { primeRates } from './lib/fx'
 import { kindPref, migrateNotifDefaults, notifPrefs, scheduleAll, dailyTimes } from './lib/notify'
 import { autoSaveTick } from './lib/icloud'
@@ -277,7 +277,7 @@ function Shell({ d, plan }: { d: AppData; plan: PlanState | null }) {
     if (!accountUid) return
     let stop: (() => void) | undefined
     let dead = false
-    startSync((n) => n > 0 && toast('Synced with your other devices', '☁️'))
+    startSync((n) => n > 0 && !syncShowedBar() && toast('Synced with your other devices', '☁️'))
       .then((s) => (dead ? s() : (stop = s)))
       .catch(() => {})
     return () => {

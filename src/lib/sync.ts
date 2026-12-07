@@ -18,6 +18,17 @@ export interface SyncStatus {
   state: SyncState
   at: number | null
   error?: string
+  /** while a download is merged in: how far it is (0–1) and how many records */
+  progress?: SyncProgress
+}
+export interface SyncProgress {
+  phase: 'download' | 'merge'
+  /** 0–1 */
+  pct: number
+  done: number
+  total: number
+  /** a big catch-up (new device / many changes): show the bar */
+  big: boolean
 }
 
 const CHUNK = 700_000
@@ -29,6 +40,14 @@ const set = (s: Partial<SyncStatus>) => {
   listeners.forEach((l) => l(status))
 }
 export const syncStatus = () => status
+
+// Alerts made from your own data (budgets, bills, friends…) stay quiet while a sync merges records in,
+// and for a short moment after, so a returning user isn't flooded with alerts about old data.
+let quietUntil = 0
+let shownBar = false
+/** true when the last sync showed the progress bar (it already says "synced", so no extra toast) */
+export const syncShowedBar = () => shownBar
+export const syncQuiet = () => status.state === 'syncing' || Date.now() < quietUntil
 export function onSyncStatus(l: (s: SyncStatus) => void) {
   listeners.add(l)
   return () => void listeners.delete(l)
@@ -103,13 +122,33 @@ async function pull(c: Ctx): Promise<number> {
     if (!meta.exists()) return 0
     const rev = meta.get('rev') as number
     if (rev === getRev(uid)) return 0
-    const parts = await Promise.all(Array.from({ length: meta.get('chunks') as number }, (_, i) => m.getDoc(m.doc(store, 'users', uid, 'sync', 'c' + i))))
+    const firstSync = getRev(uid) == null
+    const chunks = (meta.get('chunks') as number) || 1
+    // a new device, or a big copy: show the progress bar from the start
+    const big = firstSync || ((meta.get('size') as number) ?? 0) > CHUNK
+    quietUntil = Date.now() + 30_000
+    let got = 0
+    shownBar = big
+    const bar = (p: Omit<SyncProgress, 'big'>) => set({ progress: { ...p, big } })
+    bar({ phase: 'download', pct: 0.02, done: 0, total: chunks })
+    const parts = await Promise.all(
+      Array.from({ length: chunks }, (_, i) =>
+        m.getDoc(m.doc(store, 'users', uid, 'sync', 'c' + i)).then((p) => {
+          got++
+          bar({ phase: 'download', pct: 0.02 + (got / chunks) * 0.38, done: got, total: chunks })
+          return p
+        }),
+      ),
+    )
     if (parts.some((p) => p.get('rev') !== rev)) continue // another device was writing — read again
     const snap = await unseal<Snapshot>(c.key, meta.get('iv'), parts.map((p) => p.get('d')).join(''))
-    const firstSync = getRev(uid) == null
     // this device's data belongs to another account → show this account's data instead of mixing them
     const owner = localStorage.getItem('sync-owner')
-    const n = await applySnapshot(db, snap, firstSync, firstSync && !!owner && owner !== uid)
+    const n = await applySnapshot(db, snap, firstSync, firstSync && !!owner && owner !== uid, (done, total) =>
+      bar({ phase: 'merge', pct: 0.4 + (total ? done / total : 1) * 0.6, done, total }),
+    )
+    // alerts about the merged data stay quiet until the screens have caught up
+    quietUntil = Date.now() + 20_000
     localStorage.setItem('sync-owner', uid)
     setRev(uid, rev)
     return n
@@ -174,11 +213,11 @@ export function syncNow(): Promise<number> {
     set({ state: 'syncing' })
     try {
       const n = await cycle()
-      set({ state: 'synced', at: Date.now(), error: undefined })
+      set({ state: 'synced', at: Date.now(), error: undefined, progress: undefined })
       return n
     } catch (e) {
       const msg = (e as Error).message || String(e)
-      set({ state: /offline|network|unavailable/i.test(msg) ? 'offline' : 'error', error: msg })
+      set({ state: /offline|network|unavailable/i.test(msg) ? 'offline' : 'error', error: msg, progress: undefined })
       return 0
     }
   })
@@ -263,7 +302,7 @@ export function stopSync() {
   document.removeEventListener('visibilitychange', onVisible)
   window.removeEventListener('online', onOnline)
   ctx = null
-  set({ state: 'off' })
+  set({ state: 'off', progress: undefined })
 }
 
 /** Account deletion: removes everything stored for me online (sync copy + key, encrypted backup, profile). */

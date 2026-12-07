@@ -280,7 +280,20 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
  * `replace`: a different account signed in on this device → its data replaces what is here (no mixing).
  * Returns how many records were added/changed/removed here.
  */
-export async function applySnapshot(d: Dexie, snap: Snapshot, firstSync: boolean, replace = false): Promise<number> {
+export async function applySnapshot(
+  d: Dexie,
+  snap: Snapshot,
+  firstSync: boolean,
+  replace = false,
+  onProgress?: (done: number, total: number) => void,
+): Promise<number> {
+  const total = SYNC_TABLES.reduce((a, t) => a + (snap.tables[t]?.length ?? 0), 0)
+  let done = 0
+  const tick = (k: number) => {
+    done += k
+    onProgress?.(Math.min(done, total), total)
+  }
+  tick(0)
   if (replace) {
     let n = 0
     await silently(d, () =>
@@ -296,7 +309,10 @@ export async function applySnapshot(d: Dexie, snap: Snapshot, firstSync: boolean
             for (const k of Object.keys(x)) if (x[k] === undefined) delete x[k]
             return x
           })
-          await table.bulkPut(rows)
+          for (let i = 0; i < rows.length; i += 400) {
+            await table.bulkPut(rows.slice(i, i + 400))
+            tick(Math.min(400, rows.length - i))
+          }
           n += rows.length
         }
       }),
@@ -350,7 +366,8 @@ export async function applySnapshot(d: Dexie, snap: Snapshot, firstSync: boolean
         const tb = tombAt.get(t + ':' + pkOf(t, l))
         return tb != null && tb > Number(l.mt ?? 0)
       })
-      if (puts.length) await table.bulkPut(puts)
+      for (let i = 0; i < puts.length; i += 400) await table.bulkPut(puts.slice(i, i + 400))
+      tick(snap.tables[t]?.length ?? 0)
       if (dels.length) await silently(d, () => table.bulkDelete(dels.map((l) => pkOf(t, l))))
       n += puts.length + dels.length
     }

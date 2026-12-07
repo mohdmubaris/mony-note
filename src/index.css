@@ -1180,6 +1180,43 @@ textarea.input {
   max-width: calc(100vw - 32px);
 }
 
+/* sync progress (signing in again / new device) */
+.sync-bar {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: min(360px, calc(100vw - 32px));
+}
+.sync-bar-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sync-bar-txt {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sync-bar-pct {
+  font-size: 13px;
+  opacity: 0.7;
+}
+.sync-bar-track {
+  height: 6px;
+  border-radius: 99px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  overflow: hidden;
+}
+.sync-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--accent, #3b82f6);
+  transform-origin: left center;
+}
+
 /* ───────── Money burst animation ───────── */
 .burst {
   position: fixed;

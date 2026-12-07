@@ -12,6 +12,7 @@ import { dayKey, money, todayISO } from './format'
 import { detectSubscriptions, goalSaved } from './insights'
 import { curText, myDueDebts, summarizeAll } from './ledger'
 import { notify } from './data'
+import { syncQuiet } from './sync'
 
 type NewNotice = Omit<Notice, 'id' | 'read' | 'at'> & { at?: number }
 
@@ -19,6 +20,12 @@ type NewNotice = Omit<Notice, 'id' | 'read' | 'at'> & { at?: number }
 export async function addNotice(n: NewNotice, opts: { system?: boolean } = {}) {
   try {
     if (await db.notices.where('key').equals(n.key).count()) return false
+    // made while a sync merges your records in (signing in again, a new phone): it's about old data,
+    // so it goes into the list quietly — no alert, no unread badge
+    if (syncQuiet()) {
+      await db.notices.add({ ...n, at: n.at ?? Date.now(), read: 1 })
+      return true
+    }
     await db.notices.add({ ...n, at: n.at ?? Date.now(), read: 0 })
   } catch {
     return false // unique key race: already added

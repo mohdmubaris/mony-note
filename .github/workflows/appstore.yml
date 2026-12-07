@@ -15,7 +15,7 @@ on:
       version:
         description: 'Version shown in the App Store (e.g. 1.0.0)'
         required: true
-        default: '1.0.0'
+        default: '1.0.1'
 
 permissions:
   contents: read
@@ -26,10 +26,18 @@ concurrency:
 
 jobs:
   appstore:
-    runs-on: macos-latest
+    # Xcode 27 image = iOS 27 SDK (App Store builds must use the current SDK)
+    runs-on: xcode-27
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+
+      - name: Use Xcode 27 (iOS 27 SDK)
+        run: |
+          xcodebuild -version
+          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iOS SDK: $sdk"
+          case "$sdk" in 27*) ;; *) echo "::error::Expected the iOS 27 SDK, got $sdk"; exit 1;; esac
 
       - name: Check the secrets are set
         env:

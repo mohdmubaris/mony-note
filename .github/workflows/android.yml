@@ -4,6 +4,11 @@ name: Build Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version shown in Google Play (e.g. 1.0.1)'
+        required: true
+        default: '1.0.1'
   push:
     tags: ['v*']
 
@@ -62,7 +67,7 @@ jobs:
           MONY_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           MONY_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           MONY_VERSION_CODE: ${{ github.run_number }}
-          MONY_VERSION_NAME: '1.0.0'
+          MONY_VERSION_NAME: ${{ inputs.version || '1.0.1' }}
         run: |
           chmod +x gradlew
           if [ -n "$MONY_KEYSTORE_FILE" ]; then
