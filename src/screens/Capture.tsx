@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { TxRow } from '../components/shared'
@@ -669,18 +670,20 @@ export function MonthBalance({ d }: { d: AppData }) {
 export function Photos({ d }: { d: AppData }) {
   const { openTx } = useUI()
   const [view, setView] = useState<string | null>(null)
+  const invest = useLiveQuery(() => db.investments.toArray(), [])
   const list = useMemo(() => {
     const who = new Map(d.people.map((p) => [p.id, p.name]))
     return [
       ...d.txs.filter((x) => x.photo).map((x) => ({ key: 't' + x.id, photo: x.photo!, label: money(x.amount), at: x.createdAt, open: () => openTx({ ...x }) })),
       ...d.debts.filter((x) => x.photo).map((x) => ({ key: 'd' + x.id, photo: x.photo!, label: who.get(x.personId) ?? 'Friend', at: x.createdAt, open: () => setView(x.photo!) })),
       ...d.planned.filter((x) => x.photo).map((x) => ({ key: 'p' + x.id, photo: x.photo!, label: x.note || 'Bill', at: 0, open: () => setView(x.photo!) })),
+      ...(invest ?? []).filter((x) => x.photo).map((x) => ({ key: 'i' + x.id, photo: x.photo!, label: x.name, at: x.createdAt, open: () => setView(x.photo!) })),
     ].sort((a, b) => b.at - a.at)
-  }, [d.txs, d.debts, d.planned, d.people, openTx])
+  }, [d.txs, d.debts, d.planned, d.people, invest, openTx])
   return (
     <Screen title="Attachments" back pushed>
       {list.length === 0 ? (
-        <Empty emoji="🧾" title="No attachments yet" text="Attach a photo or PDF to any transaction, friends entry or bill." />
+        <Empty emoji="🧾" title="No attachments yet" text="Attach a photo or PDF to any transaction, friends entry, bill or investment." />
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 10 }}>
           {list.map((x, i) => (
