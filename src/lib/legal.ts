@@ -27,7 +27,7 @@ export const PRIVACY: LegalDocDef = {
       h: 'The short version',
       p: [
         'Without an account, your transactions, balances, budgets, goals, friends ledger, receipts and bank messages stay on your device.',
-        'With an account, the same data (except receipt photos and captured bank messages) is synced between your own devices as an encrypted copy that only your signed-in account can open.',
+        'With an account, the same data (except attached photos and files, and captured bank messages) is synced between your own devices as an encrypted copy that only your signed-in account can open.',
         'We never sell your data, and your money data is never used for ads.',
         'On the free plan, after the first 60 days or 300 entries, the app shows ads. On iPhone and Android these come from Google AdMob, on the website from Google AdSense. Google may use your device\'s advertising identifier and cookies to show and measure ads, only as allowed by the consent you give (you are asked first where the law requires it; on iPhone, Apple asks whether apps may track you). The Windows app shows only our own Money Note Pro banner. Pro has no ads.',
         'If you turn on cloud backup, it is encrypted on your device with a passphrase only you know — we cannot read it.',
@@ -37,7 +37,7 @@ export const PRIVACY: LegalDocDef = {
     {
       h: 'Data that stays on your device',
       p: [
-        'Transactions, amounts, notes, merchants, categories, accounts and balances, budgets, saving goals, planned payments, widgets, your friends ledger (names, phone numbers and amounts you enter) and receipt photos are stored in the app on your device. If you sign in, they are also synced (see "Sync between your devices"); receipt photos never leave the device where they were taken.',
+        'Transactions, amounts, notes, merchants, categories, accounts and balances, budgets, saving goals, planned payments, widgets, your friends ledger (names, phone numbers and amounts you enter) and attached photos and files are stored in the app on your device. If you sign in, they are also synced (see "Sync between your devices"); attached photos and files never leave the device where they were taken.',
         'Receipt and PDF scanning runs on your device. Images and documents are not uploaded.',
         'Bank SMS, notifications and e-mails you capture or paste are read on your device only, to suggest a transaction. They are never uploaded.',
         'The optional app lock PIN is stored only as a salted, slow hash on your device.',

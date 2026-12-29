@@ -258,13 +258,16 @@ export interface Snapshot {
   tombs: Tomb[]
 }
 
-/** Everything that syncs, as plain data. Receipt photos stay on the device where they were taken. */
+/** tables whose rows can carry an attachment (`photo`) */
+export const PHOTO_TABLES = new Set<string>(['transactions', 'debts', 'planned', 'investments'])
+
+/** Everything that syncs, as plain data. Attachments stay on the device where they were taken. */
 export async function buildSnapshot(d: Dexie): Promise<Snapshot> {
   const tables: Snapshot['tables'] = {}
   for (const t of SYNC_TABLES) {
     let rows = (await d.table(t).toArray()) as Row[]
     if (t === 'settings') rows = rows.filter((r) => !LOCAL_SETTINGS.has(r.key as string))
-    if (t === 'transactions') rows = rows.map((r) => (r.photo ? { ...r, photo: undefined, hasPhoto: true } : r))
+    if (PHOTO_TABLES.has(t)) rows = rows.map((r) => (r.photo ? { ...r, photo: undefined, hasPhoto: true } : r))
     if (t === 'spaces') rows = rows.map((r) => ({ ...r, published: undefined }))
     tables[t] = rows
   }
@@ -345,7 +348,7 @@ export async function applySnapshot(
           if (!takeTheirs) continue
           if (t === 'settings' && k === 'spaceIdentity') continue // keep this device's keys once it has them
           // device-only parts survive
-          if (t === 'transactions' && l.photo && !r.photo) r = { ...r, photo: l.photo }
+          if (PHOTO_TABLES.has(t) && l.photo && !r.photo) r = { ...r, photo: l.photo }
           if (t === 'spaces') r = { ...r, published: l.published, key: r.key ?? l.key }
           delete r.hasPhoto
           if (same({ ...r, mt: 0 }, { ...l, mt: 0 })) continue

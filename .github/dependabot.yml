@@ -4,14 +4,18 @@ updates:
   - package-ecosystem: npm
     directory: /
     schedule: { interval: weekly }
+    cooldown: { default-days: 7 } # skip brand-new releases (supply-chain attacks are usually caught within days)
     open-pull-requests-limit: 5
   - package-ecosystem: npm
     directory: /functions
     schedule: { interval: weekly }
+    cooldown: { default-days: 7 } # skip brand-new releases (supply-chain attacks are usually caught within days)
     open-pull-requests-limit: 3
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
+    cooldown: { default-days: 7 } # skip brand-new releases (supply-chain attacks are usually caught within days)
   - package-ecosystem: gradle
     directory: /android
     schedule: { interval: monthly }
+    cooldown: { default-days: 7 } # skip brand-new releases (supply-chain attacks are usually caught within days)

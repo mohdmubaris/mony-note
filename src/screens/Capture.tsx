@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useMemo, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { TxRow } from '../components/shared'
-import { Amount, Empty, Reveal, Row, Screen, Segmented } from '../components/ui'
+import { Amount, Empty, Reveal, Row, Screen, Segmented, Sheet } from '../components/ui'
 import { db } from '../db'
 import { captureKey, ingest, saveFromInbox } from '../lib/capture'
 import { limitReached } from './Pro'
@@ -668,23 +668,34 @@ export function MonthBalance({ d }: { d: AppData }) {
 // ───────────────────────── Attached photos ─────────────────────────
 export function Photos({ d }: { d: AppData }) {
   const { openTx } = useUI()
-  const list = d.txs.filter((x) => x.photo)
+  const [view, setView] = useState<string | null>(null)
+  const list = useMemo(() => {
+    const who = new Map(d.people.map((p) => [p.id, p.name]))
+    return [
+      ...d.txs.filter((x) => x.photo).map((x) => ({ key: 't' + x.id, photo: x.photo!, label: money(x.amount), at: x.createdAt, open: () => openTx({ ...x }) })),
+      ...d.debts.filter((x) => x.photo).map((x) => ({ key: 'd' + x.id, photo: x.photo!, label: who.get(x.personId) ?? 'Friend', at: x.createdAt, open: () => setView(x.photo!) })),
+      ...d.planned.filter((x) => x.photo).map((x) => ({ key: 'p' + x.id, photo: x.photo!, label: x.note || 'Bill', at: 0, open: () => setView(x.photo!) })),
+    ].sort((a, b) => b.at - a.at)
+  }, [d.txs, d.debts, d.planned, d.people, openTx])
   return (
-    <Screen title="Attached Photos" back pushed>
+    <Screen title="Attachments" back pushed>
       {list.length === 0 ? (
-        <Empty emoji="🧾" title="No photos yet" text="Attach a receipt photo or scan one when adding a transaction." />
+        <Empty emoji="🧾" title="No attachments yet" text="Attach a photo or PDF to any transaction, friends entry or bill." />
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 10 }}>
           {list.map((x, i) => (
-            <motion.button key={x.id} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: Math.min(i, 12) * 0.03 }} whileHover={{ scale: 1.03 }} onClick={() => openTx({ ...x })} style={{ position: 'relative', borderRadius: 16, overflow: 'hidden', aspectRatio: '3/4' }}>
-              <img src={x.photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            <motion.button key={x.key} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: Math.min(i, 12) * 0.03 }} whileHover={{ scale: 1.03 }} onClick={x.open} style={{ position: 'relative', borderRadius: 16, overflow: 'hidden', aspectRatio: '3/4' }}>
+              <img src={x.photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top' }} />
               <span className="glass amt num" style={{ position: 'absolute', left: 6, bottom: 6, right: 6, borderRadius: 10, padding: '4px 8px', fontSize: 13, fontWeight: 700, boxShadow: 'none' }}>
-                {money(x.amount)}
+                {x.label}
               </span>
             </motion.button>
           ))}
         </div>
       )}
+      <Sheet open={!!view} onClose={() => setView(null)} title="Attachment">
+        {view && <img src={view} alt="Attachment" style={{ width: '100%', borderRadius: 16, display: 'block' }} />}
+      </Sheet>
     </Screen>
   )
 }

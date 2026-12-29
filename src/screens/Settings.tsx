@@ -486,8 +486,8 @@ export function DataScreen({ d }: { d: AppData }) {
         <Row icon="upload" color="#5E5CE6" title="Restore backup" sub="Replaces current data" onClick={() => file.current?.click()} />
         <div className="row">
           <div className="main">
-            <div className="title">Include photos</div>
-            <div className="sub">Bigger file</div>
+            <div className="title">Include attachments</div>
+            <div className="sub">Photos and PDFs you attached · bigger file</div>
           </div>
           <Toggle on={photos} onChange={setPhotos} />
         </div>

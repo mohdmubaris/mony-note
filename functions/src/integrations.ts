@@ -46,7 +46,7 @@ function seal(plain: string) {
   return { iv: iv.toString('base64'), ct: ct.toString('base64'), tag: c.getAuthTag().toString('base64') }
 }
 function open(s: { iv: string; ct: string; tag: string }) {
-  const d = createDecipheriv('aes-256-gcm', key(), Buffer.from(s.iv, 'base64'))
+  const d = createDecipheriv('aes-256-gcm', key(), Buffer.from(s.iv, 'base64'), { authTagLength: 16 })
   d.setAuthTag(Buffer.from(s.tag, 'base64'))
   return Buffer.concat([d.update(Buffer.from(s.ct, 'base64')), d.final()]).toString('utf8')
 }

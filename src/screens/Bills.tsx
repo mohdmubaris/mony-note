@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { AttachField } from '../components/AttachField'
 import { Icon } from '../components/Icon'
 import { Amount, confirmDialog, Empty, Screen, Sheet, Toggle } from '../components/ui'
 import { db, setSetting } from '../db'
@@ -219,6 +220,7 @@ function BillRow({ d, p, days, onOpen }: { d: AppData; p: Planned; days: number;
         <div className={`sub due-${tone}`}>
           {p.active ? dueLabel(days, p.next) : loan && loan.left === 0 ? 'Fully repaid 🎉' : 'Paused'} · every {p.every}
           {p.auto ? ' · auto' : ''}
+          {p.photo ? ' · 📎' : ''}
         </div>
         {loan && (
           <div className="loan-bar">
@@ -462,6 +464,8 @@ export function BillSheet({ d, edit, onClose }: { d: AppData; edit: Partial<Plan
                   ))}
               </div>
             </div>
+
+            <AttachField value={p.photo} onChange={(photo) => set({ photo })} />
 
             <div className="list mb">
               {kind === 'subscription' && (

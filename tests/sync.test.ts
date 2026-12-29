@@ -207,3 +207,23 @@ describe('sync progress (returning user)', () => {
     expect(await laptop.transactions.count()).toBe(1200)
   })
 })
+
+describe('attachments stay on the device', () => {
+  const photo = 'data:image/jpeg;base64,AAAA'
+  it('are never in the synced copy, and survive a newer version from another device', async () => {
+    const phone = await seeded()
+    const debt = await phone.debts.add({ personId: 1, kind: 'gave', amount: 5, date: '2026-12-01T10:00', createdAt: 1, photo } as never)
+    await phone.planned.add({ type: 'expense', amount: 5, accountId: 1, every: 'month', next: '2027-01-01', auto: false, active: true, photo } as never)
+    await phone.investments.add({ name: 'Gold', kind: 'gold', invested: 1, value: 1, createdAt: 1, updatedAt: 1, photo } as never)
+    const snap = await buildSnapshot(phone)
+    expect(JSON.stringify(snap)).not.toContain('base64')
+
+    const laptop = fresh()
+    await applySnapshot(laptop, snap, true)
+    expect(await laptop.debts.get(debt)).not.toHaveProperty('hasPhoto')
+    await new Promise((r) => setTimeout(r, 5))
+    await laptop.debts.update(debt, { amount: 9 })
+    await sync(laptop, phone)
+    expect(await phone.debts.get(debt)).toMatchObject({ amount: 9, photo })
+  })
+})

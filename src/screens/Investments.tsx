@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { motion } from 'framer-motion'
 import { useEffect, useMemo, useState } from 'react'
+import { AttachField } from '../components/AttachField'
 import { Icon } from '../components/Icon'
 import { Amount, confirmDialog, Empty, Reveal, Screen, Sheet } from '../components/ui'
 import { db } from '../db'
@@ -215,7 +216,7 @@ function InvestSheet({ value, onClose }: { value: Partial<Investment> | null; on
     const val = x.value == null || String(x.value) === '' ? invested : Number(x.value) || 0
     if (!x.name?.trim()) return toast('Give it a name', '✏️')
     const cur = x.currency && x.currency !== getCurrency() ? x.currency : undefined
-    const row = { name: x.name.trim().slice(0, 60), kind: x.kind ?? 'other', invested, value: val, currency: cur, note: x.note?.trim() || undefined, updatedAt: Date.now() }
+    const row = { name: x.name.trim().slice(0, 60), kind: x.kind ?? 'other', invested, value: val, currency: cur, note: x.note?.trim() || undefined, photo: x.photo, updatedAt: Date.now() }
     if (x.id) await db.investments.update(x.id, row)
     else await db.investments.add({ ...row, createdAt: Date.now() })
     onClose()
@@ -251,6 +252,7 @@ function InvestSheet({ value, onClose }: { value: Partial<Investment> | null; on
         <label>Note (optional)</label>
         <input className="input" placeholder="Broker, account, maturity date…" value={x.note ?? ''} onChange={(e) => setX((p) => ({ ...p, note: e.target.value }))} />
       </div>
+      <AttachField value={x.photo} onChange={(photo) => setX((p) => ({ ...p, photo }))} />
       <button className="btn primary block" onClick={save}>
         <Icon name="check" /> Save
       </button>

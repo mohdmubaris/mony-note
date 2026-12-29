@@ -14,14 +14,18 @@ export interface ReceiptData {
   text: string
 }
 
+const isPdf = (f: File) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')
+async function openPdf(file: File) {
+  const pdfjs = await import('pdfjs-dist')
+  pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default
+  return pdfjs.getDocument({ data: await file.arrayBuffer() }).promise
+}
+
 export async function scanFile(file: File, onProgress?: (p: number, label: string) => void): Promise<ReceiptData> {
   let text = ''
-  if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+  if (isPdf(file)) {
     onProgress?.(0.1, 'Reading PDF…')
-    const pdfjs = await import('pdfjs-dist')
-    const worker = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default
-    pdfjs.GlobalWorkerOptions.workerSrc = worker
-    const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise
+    const pdf = await openPdf(file)
     for (let i = 1; i <= Math.min(pdf.numPages, 3); i++) {
       const page = await pdf.getPage(i)
       const content = await page.getTextContent()
@@ -164,6 +168,43 @@ export async function compressImage(file: File, max = 1200): Promise<string> {
   const c = document.createElement('canvas')
   c.width = Math.round(bmp.width * scale)
   c.height = Math.round(bmp.height * scale)
-  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height)
+  const g = c.getContext('2d')!
+  g.fillStyle = '#fff' // see-through pictures would turn black as JPEG
+  g.fillRect(0, 0, c.width, c.height)
+  g.drawImage(bmp, 0, 0, c.width, c.height)
+  bmp.close()
   return c.toDataURL('image/jpeg', 0.72)
+}
+
+/** A photo or PDF → one small picture. PDFs: the first 3 pages, one under the other. */
+export async function fileToAttachment(file: File): Promise<string> {
+  if (!isPdf(file)) return compressImage(file)
+  const pdf = await openPdf(file)
+  try {
+    const pages: HTMLCanvasElement[] = []
+    for (let i = 1; i <= Math.min(pdf.numPages, 3); i++) {
+      const page = await pdf.getPage(i)
+      const size = page.getViewport({ scale: 1 })
+      const viewport = page.getViewport({ scale: Math.min(1000 / size.width, 1600 / size.height) })
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.round(viewport.width)
+      canvas.height = Math.round(viewport.height)
+      await page.render({ canvas, canvasContext: canvas.getContext('2d')!, viewport }).promise
+      pages.push(canvas)
+    }
+    const all = document.createElement('canvas')
+    all.width = Math.max(...pages.map((p) => p.width))
+    all.height = pages.reduce((h, p) => h + p.height, 0)
+    const g = all.getContext('2d')!
+    g.fillStyle = '#fff'
+    g.fillRect(0, 0, all.width, all.height)
+    let y = 0
+    for (const p of pages) {
+      g.drawImage(p, 0, y)
+      y += p.height
+    }
+    return all.toDataURL('image/jpeg', 0.72)
+  } finally {
+    void pdf.loadingTask.destroy()
+  }
 }

@@ -3,7 +3,7 @@ import type { Transaction } from '../types'
 import { dayKey, todayISO } from './format'
 import { detectSubscriptions } from './insights'
 import { loanAfterPayment, nextDue } from './bills'
-import { migrateIds } from './syncCore'
+import { migrateIds, PHOTO_TABLES } from './syncCore'
 
 const TABLES = ['accounts', 'categories', 'transactions', 'budgets', 'goals', 'planned', 'inbox', 'rules', 'settings', 'widgets', 'people', 'debts', 'investments', 'water'] as const
 
@@ -21,7 +21,7 @@ export async function backupJson(includePhotos = false) {
   const out: Record<string, unknown[]> = {}
   for (const t of TABLES) {
     let rows = await db.table(t).toArray()
-    if (t === 'transactions' && !includePhotos) rows = rows.map((r: Transaction) => ({ ...r, photo: undefined }))
+    if (PHOTO_TABLES.has(t) && !includePhotos) rows = rows.map((r: object) => ({ ...r, photo: undefined }))
     if (t === 'settings') rows = rows.filter((r: { key: string }) => !['pin', 'fx', 'spaceIdentity', 'vaultKey', 'vaultSalt', 'icloudDir', 'icloudAuto', 'session'].includes(r.key))
     out[t] = rows
   }

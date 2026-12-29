@@ -9,7 +9,7 @@
  */
 import { db, getSetting, setSetting } from '../db'
 import { authConfigured, fb, firebaseApp } from './auth'
-import { migrateIds } from './syncCore'
+import { migrateIds, PHOTO_TABLES } from './syncCore'
 
 const TABLES = ['accounts', 'categories', 'transactions', 'budgets', 'goals', 'planned', 'rules', 'widgets', 'people', 'debts', 'spaces', 'investments', 'water'] as const
 const SKIP_SETTINGS = new Set(['pin', 'fx', 'session', 'vaultKey', 'vaultSalt', 'vault', 'seeded', 'icloudDir', 'icloudAuto'])
@@ -101,7 +101,8 @@ export async function backupNow() {
   if (!key || !salt) throw new Error('Set up cloud backup first.')
   const { store, m, uid } = await ctx()
   const data: Record<string, unknown[]> = {}
-  for (const t of TABLES) data[t] = await db.table(t).toArray()
+  // attachments never leave the device (privacy policy), and they would make the backup too big to upload
+  for (const t of TABLES) data[t] = (await db.table(t).toArray()).map((r) => (r.photo ? { ...r, photo: undefined } : r))
   data.settings = (await db.settings.toArray()).filter((s) => !SKIP_SETTINGS.has(s.key))
   const { iv, ct } = await seal(key, { v: 1, at: Date.now(), data })
   const check = await encrypt(key, new TextEncoder().encode(CHECK))
@@ -135,8 +136,12 @@ export async function restoreFromCloud(pass: string) {
   const json = await open(key, meta.get('iv'), ct)
   await db.transaction('rw', [...TABLES.map((t) => db.table(t)), db.settings], async () => {
     for (const t of TABLES) {
+      // attachments are not in the backup: keep the ones already on this device
+      const photos = new Map<unknown, string>()
+      if (PHOTO_TABLES.has(t)) await db.table(t).each((r) => void (r.photo && photos.set(r.id, r.photo)))
+      const rows = ((json.data[t] ?? []) as { id?: unknown; photo?: string }[]).map((r) => (!r.photo && photos.has(r.id) ? { ...r, photo: photos.get(r.id) } : r))
       await db.table(t).clear()
-      await db.table(t).bulkAdd(json.data[t] ?? [])
+      await db.table(t).bulkAdd(rows)
     }
     await db.settings.bulkPut(json.data.settings ?? [])
   })

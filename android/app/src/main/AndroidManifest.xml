@@ -69,7 +69,7 @@
         <!-- Quick add: pop-up, Quick Settings tile, widget -->
         <activity
             android:name=".capture.QuickAddActivity"
-            android:exported="true"
+            android:exported="false"
             android:excludeFromRecents="true"
             android:taskAffinity=""
             android:noHistory="true"

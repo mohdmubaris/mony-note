@@ -4,9 +4,10 @@ import { db } from '../db'
 import { learn, suggestCategory } from '../lib/capture'
 import { allCurrencies, currencyLabel, toBase } from '../lib/fx'
 import { getCurrency, money, toLocalISO, TYPE_META } from '../lib/format'
-import { compressImage, scanFile } from '../lib/ocr'
+import { fileToAttachment, scanFile } from '../lib/ocr'
 import { useData, useUI, type TxDraft } from '../store'
 import { TX_TYPES, type Category, type Goal, type Transaction, type TxType } from '../types'
+import { AttachField } from './AttachField'
 import { GoalSheet } from './GoalSheet'
 import { CategorySheet } from './CategorySheet'
 import { CategoryPicker } from './CategoryPicker'
@@ -207,7 +208,6 @@ function TxForm({ d, onTitle }: { d: TxDraft; onTitle: (t: string | null) => voi
     if (step === 'category') setDetails(true)
     setTimeout(() => document.querySelector('.split-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120)
   }
-  const fileRef = useRef<HTMLInputElement>(null)
   const scanRef = useRef<HTMLInputElement>(null)
 
   const accounts = data?.accounts.filter((a) => !a.archived) ?? []
@@ -303,7 +303,7 @@ function TxForm({ d, onTitle }: { d: TxDraft; onTitle: (t: string | null) => voi
     try {
       const [r, img] = await Promise.all([
         scanFile(file, (p, label) => setScan({ p, label })),
-        file.type.startsWith('image/') ? compressImage(file) : Promise.resolve(undefined),
+        fileToAttachment(file).catch(() => undefined),
       ])
       if (r.total) setAmountStr(String(r.total))
       if (r.currency) setCur(r.currency)
@@ -456,6 +456,7 @@ function TxForm({ d, onTitle }: { d: TxDraft; onTitle: (t: string | null) => voi
                   ))}
                 </div>
               )}
+              <AttachField compact value={photo} onChange={setPhoto} />
               <div className="qpad-top">
                 <motion.button whileTap={{ scale: 0.9 }} className={`qpad-key soft${note ? ' has' : ''}`} onClick={() => setDetails(true)} aria-label="Note & details">
                   <Icon name="message" size={24} />
@@ -536,14 +537,7 @@ function TxForm({ d, onTitle }: { d: TxDraft; onTitle: (t: string | null) => voi
               ))}
             </select>
           </div>
-          {photo && (
-            <div style={{ position: 'relative', marginBottom: 12 }}>
-              <img src={photo} alt="Attached receipt" style={{ width: '100%', maxHeight: 150, objectFit: 'cover', borderRadius: 16 }} />
-              <button className="icon-btn" style={{ position: 'absolute', top: 8, right: 8, width: 34, height: 34 }} onClick={() => setPhoto(undefined)} aria-label="Remove photo">
-                <Icon name="close" size={16} />
-              </button>
-            </div>
-          )}
+          <AttachField value={photo} onChange={setPhoto} />
           <button className="btn primary block" onClick={() => setDetails(false)}>
             Done
           </button>
@@ -649,25 +643,12 @@ function TxForm({ d, onTitle }: { d: TxDraft; onTitle: (t: string | null) => voi
         <button className="chip" onClick={() => scanRef.current?.click()}>
           <Icon name="scan" size={18} /> Scan receipt / PDF
         </button>
-        <button className="chip" onClick={() => fileRef.current?.click()}>
-          <Icon name="camera" size={18} /> {photo ? 'Change photo' : 'Photo'}
-        </button>
         {type === 'expense' && !d.id && (
           <button className={`chip split-chip${split.on ? ' on' : ''}`} onClick={openSplit}>
             👥 Split{splitCount ? ` · ${splitCount}` : ''}
           </button>
         )}
         <input ref={scanRef} hidden type="file" accept="image/*,application/pdf" capture={undefined} onChange={(e) => e.target.files?.[0] && onScan(e.target.files[0])} />
-        <input
-          ref={fileRef}
-          hidden
-          type="file"
-          accept="image/*"
-          onChange={async (e) => {
-            const f = e.target.files?.[0]
-            if (f) setPhoto(await compressImage(f))
-          }}
-        />
       </div>
       <AnimatePresence>
         {scan && (
@@ -681,14 +662,7 @@ function TxForm({ d, onTitle }: { d: TxDraft; onTitle: (t: string | null) => voi
           </motion.div>
         )}
       </AnimatePresence>
-      {photo && (
-        <div style={{ position: 'relative', marginBottom: 12 }}>
-          <img src={photo} alt="Attached receipt" style={{ width: '100%', maxHeight: 160, objectFit: 'cover', borderRadius: 16 }} />
-          <button className="icon-btn" style={{ position: 'absolute', top: 8, right: 8, width: 34, height: 34 }} onClick={() => setPhoto(undefined)} aria-label="Remove photo">
-            <Icon name="close" size={16} />
-          </button>
-        </div>
-      )}
+      <AttachField compact value={photo} onChange={setPhoto} />
 
       {/* Category / goal / to-account */}
       {type === 'transfer' ? (

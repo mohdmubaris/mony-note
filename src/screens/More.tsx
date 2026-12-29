@@ -234,7 +234,7 @@ export function More({ d }: { d: AppData }) {
         <Row icon="tag" color="#FF375F" title="Categories" chevron onClick={() => push('categories')} />
         <Row icon="flag" color="#30B0C7" title="Saving Goals" chevron onClick={() => push('goals')} />
         <Row icon="inbox" color="#0A84FF" title="Capture Inbox" end={d.inbox.length ? <span className="badge">{d.inbox.length}</span> : undefined} chevron onClick={() => push('inbox')} />
-        <Row icon="receipt" color="#30D158" title="Attached Photos" chevron onClick={() => push('photos')} />
+        <Row icon="receipt" color="#30D158" title="Attachments" chevron onClick={() => push('photos')} />
       </div>
 
       <div className="section-title sm">Settings</div>

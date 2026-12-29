@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useMemo, useRef, useState } from 'react'
+import { AttachField } from '../components/AttachField'
 import { Icon } from '../components/Icon'
 import { canPickContact, parseVCard, pickContact } from '../lib/contacts'
 import { Amount, ColorPick, confirmDialog, Empty, Reveal, Screen, Segmented, Sheet, spring, Toggle } from '../components/ui'
@@ -366,6 +367,7 @@ export function PersonDetail({ d, id }: { d: AppData; id: number }) {
                   <div className="sub">
                     {prettyDay(dayKey(x.date))}
                     {x.txId ? ' · 👛 in account' : ''}
+                    {x.photo ? ' · 📎' : ''}
                     {due && open && <span style={{ color: due.color }}> · {due.text}</span>}
                     {open && open.left < x.amount && <span> · {num(open.left)} left</span>}
                   </div>
@@ -437,6 +439,7 @@ function EntryForm({ d, entry, onClose }: { d: AppData; entry: Partial<Debt>; on
   const [date, setDate] = useState(entry.date ?? toLocalISO(new Date()))
   const [due, setDue] = useState(entry.dueDate ?? '')
   const [note, setNote] = useState(entry.note ?? '')
+  const [photo, setPhoto] = useState(entry.photo)
   const [inAccount, setInAccount] = useState(entry.id ? !!entry.txId : !!d.settings.ledgerAccountDefault)
   const [accountId, setAccountId] = useState<number | undefined>(entry.accountId ?? d.accounts.find((a) => !a.archived)?.id)
   const [shake, setShake] = useState(0)
@@ -482,7 +485,7 @@ function EntryForm({ d, entry, onClose }: { d: AppData; entry: Partial<Debt>; on
     }
     const pname = person?.name ?? newName.trim()
     await saveDebt(
-      { ...(entry as Debt), personId: pid, kind, amount: amt, currency: entryCur, date, dueDate: due || undefined, note: note.trim() || undefined, accountId: inAccount ? accountId : undefined, createdAt: entry.createdAt ?? Date.now() },
+      { ...(entry as Debt), personId: pid, kind, amount: amt, currency: entryCur, date, dueDate: due || undefined, note: note.trim() || undefined, photo, accountId: inAccount ? accountId : undefined, createdAt: entry.createdAt ?? Date.now() },
       { recordInAccount: inAccount, personName: pname, currency: entryCur },
     )
     const ledgerCur = entryCur
@@ -606,6 +609,8 @@ function EntryForm({ d, entry, onClose }: { d: AppData; entry: Partial<Debt>; on
         <label>Note (optional)</label>
         <input className="input" placeholder={kind === 'gave' ? 'e.g. Rent share, dinner, emergency' : 'e.g. Borrowed for car repair'} value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
+
+      <AttachField value={photo} onChange={setPhoto} />
 
       <div className="list mb">
         <div className="row">

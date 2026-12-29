@@ -101,6 +101,8 @@ export interface Goal {
 
 export interface Planned {
   id?: number
+  /** optional attachment (photo or PDF as a compressed picture); stays on this device */
+  photo?: string
   type: TxType
   amount: number
   categoryId?: number
@@ -280,6 +282,8 @@ export interface Person {
  */
 export interface Debt {
   id?: number
+  /** optional attachment (photo or PDF as a compressed picture); stays on this device */
+  photo?: string
   personId: number
   kind: 'gave' | 'got'
   /** in this entry's own currency (`currency`) — never converted */
@@ -388,6 +392,8 @@ export interface WaterSettings {
 export type InvestmentKind = 'stocks' | 'funds' | 'gold' | 'crypto' | 'deposit' | 'property' | 'retirement' | 'other'
 export interface Investment {
   id?: number
+  /** optional attachment (photo or PDF as a compressed picture); stays on this device */
+  photo?: string
   name: string
   kind: InvestmentKind
   /** money put in */

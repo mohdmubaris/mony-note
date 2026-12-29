@@ -1217,6 +1217,18 @@ textarea.input {
   transform-origin: left center;
 }
 
+/* optional attachment on an entry */
+.attach-row { display: flex; align-items: center; gap: 8px; }
+.attach.compact { margin-bottom: 8px; }
+.attach.compact .attach-row { justify-content: center; }
+.attach-add { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; width: 100%; border-radius: 14px; border: 1.5px dashed color-mix(in srgb, var(--text) 22%, transparent); color: var(--text-2); font-size: 15px; font-weight: 600; }
+.attach.compact .attach-add { min-height: 40px; font-size: 14px; }
+.attach-add:disabled { opacity: 0.6; }
+.attach-view { display: inline-flex; align-items: center; gap: 10px; flex: 1; min-width: 0; font-weight: 600; font-size: 15px; color: var(--text); }
+.attach-view img { width: 48px; height: 48px; object-fit: cover; object-position: top; border-radius: 12px; }
+.attach.compact .attach-view img { width: 40px; height: 40px; border-radius: 10px; }
+.attach-x { width: 40px; height: 40px; }
+
 /* ───────── Money burst animation ───────── */
 .burst {
   position: fixed;
